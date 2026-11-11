@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, ExternalLink, FileText, Newspaper, Video } from 'lucide-react';
-import TagChip from '../components/TagChip';
+import { ArrowUpRight, Check } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
 
 interface Tag { skillId: string; relevance: number }
 interface Captured { id: number; title: string; type: string; url: string | null; capturedAt: string; passages: number; tags: Tag[]; aligned: boolean }
 interface Primer { id: number; title: string; skill: string; difficulty: number; reviewStatus: string }
 interface Library { captured: Captured[]; core: Primer[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
 
-const TYPE_ICON: Record<string, typeof Video> = { youtube: Video, article: Newspaper, pdf: FileText };
 const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF' };
+
+// The Library's look follows the HypeWire news-platform reference: a cream page, condensed
+// display type and pastel blocks. There are no photos, so each skill gets a colour.
+const PASTELS = ['bg-pastel-sky', 'bg-pastel-lavender', 'bg-pastel-yellow', 'bg-pastel-pink', 'bg-pastel-mint', 'bg-pastel-clay'];
+// How many skills the hero lists as big one-click filters.
+const HERO_SKILLS = 4;
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const pill = 'rounded-full border-0 bg-white px-[10px] py-[3px] text-[11px] font-medium text-foreground shadow-none hover:bg-white';
 
 export default function LibraryPage() {
   const [data, setData] = useState<Library | null>(null);
   const [error, setError] = useState('');
+  const [skill, setSkill] = useState('all');
 
   const load = useCallback(() => {
     fetch('/api/library').then(r => r.json()).then(res => { setData(res); setError(''); }).catch(() => setError('The API is not reachable.'));
@@ -28,70 +39,169 @@ export default function LibraryPage() {
   if (error) return <p className="text-rose">{error}</p>;
   if (!data) return <p className="text-ink-tertiary">Loading your Library…</p>;
 
+  const name = (id: string) => data.skills.find(s => s.id === id)?.name ?? id;
+  const pastel = (id?: string) => PASTELS[Math.max(0, data.skills.findIndex(s => s.id === id)) % PASTELS.length];
+  const aligned = (t: Tag) => t.relevance >= data.alignmentThreshold;
+  const topSkill = (source: Captured) => source.tags[0]?.skillId;
+  const meta = (source: Captured) =>
+    `${TYPE_LABEL[source.type] ?? source.type} · ${day(source.capturedAt)} · ${source.passages} ${source.passages === 1 ? 'passage' : 'passages'}`;
+
+  const capturedSkills = [...new Set(data.captured.flatMap(s => s.tags.filter(aligned).map(t => t.skillId)))];
+  // Skills the student has captured on come first, so the hero's big filters are their own.
+  const heroSkills = [...capturedSkills, ...data.skills.map(s => s.id).filter(id => !capturedSkills.includes(id))].slice(0, HERO_SKILLS);
+  const captured = skill === 'all' ? data.captured : data.captured.filter(s => s.tags.some(t => t.skillId === skill && aligned(t)));
+  const core = skill === 'all' ? data.core : data.core.filter(p => p.skill === skill);
+  const [latest] = captured;
+
+  const Cover = ({ skillId, label, className, size = 'md' }: { skillId?: string; label: string; className?: string; size?: 'sm' | 'md' | 'lg' }) => (
+    <div className={cn('relative flex items-center justify-center overflow-hidden rounded-[14px]', pastel(skillId), className)}>
+      <svg aria-hidden viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full text-foreground/15">
+        {[30, 55, 80, 105, 130].map(r => <circle key={r} cx="100" cy="100" r={r} fill="none" stroke="currentColor" strokeWidth="1" />)}
+      </svg>
+      <span className={cn('relative px-md text-center font-display font-semibold uppercase leading-none text-foreground',
+        size === 'sm' ? 'text-[11px]' : size === 'lg' ? 'text-[34px]' : 'text-[24px]')}>
+        {label}
+      </span>
+    </div>
+  );
+
+  // Relevance of the source to each skill. Filled means aligned (at or above the threshold).
+  const Tags = ({ source, max = 3 }: { source: Captured; max?: number }) => (
+    source.tags.length === 0
+      ? <p className="text-[12px] text-muted-foreground">No skills matched.</p>
+      : (
+        <div className="flex flex-wrap gap-xs">
+          {source.tags.slice(0, max).map(t => (
+            <Badge key={t.skillId} variant={aligned(t) ? 'default' : 'outline'}
+              className={cn('rounded-full px-[9px] py-[2px] text-[11px] font-medium shadow-none', !aligned(t) && 'text-muted-foreground')}>
+              {name(t.skillId)} {Math.round(t.relevance * 100)}%
+            </Badge>
+          ))}
+        </div>
+      )
+  );
+
+  const Aligned = ({ source, className }: { source: Captured; className?: string }) => (
+    <Badge className={cn(pill, 'gap-[3px]', !source.aligned && 'bg-transparent text-muted-foreground ring-1 ring-inset ring-border hover:bg-transparent', className)}>
+      {source.aligned ? <><Check size={11} />Aligned</> : 'Not aligned'}
+    </Badge>
+  );
+
+  const SectionTitle = ({ children, count }: { children: React.ReactNode; count: number }) => (
+    <h2 className="flex items-baseline gap-sm font-display text-[26px] font-semibold uppercase leading-none tracking-tight">
+      {children}<span className="font-sans text-[13px] font-medium normal-case tracking-normal text-muted-foreground">{count}</span>
+    </h2>
+  );
+
   return (
-    <section className="space-y-xl">
-      <header className="space-y-sm">
-        <h1 className="font-serif text-3xl">Library</h1>
-        <p className="text-md text-ink-secondary">What you sent with the extension, tagged against the skills map. A source is aligned when a skill scores {data.alignmentThreshold.toFixed(2)} or higher.</p>
+    <section className="hype rounded-[28px] bg-background px-xl py-2xl font-sans sm:px-2xl">
+      <header className="flex flex-wrap items-center justify-between gap-md">
+        <p className="font-display text-[13px] font-medium uppercase tracking-wide">Your library</p>
+        <Badge className="rounded-full border-0 bg-pastel-lavender px-md py-[4px] text-[12px] font-medium text-foreground shadow-none hover:bg-pastel-lavender">
+          {data.captured.length} {data.captured.length === 1 ? 'capture' : 'captures'} · {data.core.length} primers
+        </Badge>
       </header>
 
-      <div className="space-y-sm">
-        <h2 className="text-sm uppercase tracking-wider text-ink-tertiary">Your captures ({data.captured.length})</h2>
-        {data.captured.length === 0 && <p className="text-ink-tertiary">Nothing yet. Open a video, article or PDF and click Send to ComeUnity in the extension.</p>}
-        {data.captured.map(source => {
-          const Icon = TYPE_ICON[source.type] ?? FileText;
-          return (
-            <article key={source.id} className="space-y-sm rounded-lg border border-subtle bg-surface p-lg">
-              <div className="flex flex-wrap items-start justify-between gap-sm">
-                <div className="flex min-w-0 items-start gap-sm">
-                  <Icon size={15} className="mt-[3px] shrink-0 text-ink-tertiary" />
-                  <div className="min-w-0 space-y-xs">
-                    <p className="font-semibold">
-                      {source.title}
-                      {source.url && (
-                        <a href={source.url} target="_blank" rel="noreferrer" aria-label={`Open ${source.title}`} className="ml-sm inline-block align-middle text-ink-tertiary hover:text-teal">
-                          <ExternalLink size={12} />
-                        </a>
-                      )}
-                    </p>
-                    <p className="font-mono text-xs text-ink-tertiary">
-                      {TYPE_LABEL[source.type] ?? source.type} · {new Date(source.capturedAt).toLocaleDateString()} · {source.passages} {source.passages === 1 ? 'passage' : 'passages'}
-                    </p>
+      <div className="grid items-center gap-2xl py-3xl lg:grid-cols-[1fr_auto_1fr]">
+        <div className="space-y-lg">
+          <h1 className="font-display text-[72px] font-semibold uppercase leading-[0.92] tracking-tight xl:text-[104px]">Your<br />shelf</h1>
+          <p className="max-w-[36ch] text-[14px] leading-relaxed text-muted-foreground">
+            What you sent with the extension, tagged against the skills map. A source is aligned when a skill
+            scores {Math.round(data.alignmentThreshold * 100)}% or higher.
+          </p>
+        </div>
+
+        <div className="relative mx-auto w-[280px] sm:w-[320px]">
+          <div aria-hidden className="absolute inset-0 rotate-[14deg] rounded-[18px] bg-pastel-pink" />
+          <div aria-hidden className="absolute inset-0 rotate-[8deg] rounded-[18px] bg-pastel-mint" />
+          <div aria-hidden className="absolute inset-0 -rotate-[5deg] rounded-[18px] bg-pastel-lavender" />
+          <article className="relative space-y-md rounded-[18px] bg-pastel-sky p-sm pb-lg">
+            {latest ? (
+              <>
+                <div className="relative">
+                  <Cover skillId={topSkill(latest)} label={topSkill(latest) ? name(topSkill(latest)!) : 'Capture'} size="lg" className="aspect-[5/4] bg-white/60" />
+                  <Badge className={cn(pill, 'absolute left-sm top-sm')}>Latest capture</Badge>
+                  <Aligned source={latest} className="absolute right-sm top-sm bg-white ring-0" />
+                </div>
+                <div className="space-y-sm px-sm">
+                  <p className="text-[11px] text-foreground/70">{meta(latest)}</p>
+                  <div className="flex items-end justify-between gap-md">
+                    <h2 className="font-display text-[22px] font-medium leading-tight">{latest.title}</h2>
+                    {latest.url && (
+                      <a href={latest.url} target="_blank" rel="noreferrer" aria-label={`Open ${latest.title}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background hover:bg-foreground/80">
+                        <ArrowUpRight size={15} />
+                      </a>
+                    )}
                   </div>
                 </div>
-                <span className={`rounded-sm px-sm py-[2px] text-xs font-semibold ${source.aligned ? 'bg-teal text-canvas' : 'border border-subtle text-ink-tertiary'}`}>
-                  {source.aligned ? 'Aligned' : 'Not aligned'}
-                </span>
-              </div>
-              {source.tags.length > 0
-                ? <div className="flex flex-wrap gap-xs">{source.tags.map(t => <TagChip key={t.skillId} tag={t} skills={data.skills} threshold={data.alignmentThreshold} />)}</div>
-                : <p className="text-sm text-ink-tertiary">No skills matched.</p>}
-            </article>
-          );
-        })}
+              </>
+            ) : (
+              <>
+                <Cover label="Empty" size="lg" className="aspect-[5/4] bg-white/60" />
+                <p className="px-sm text-[13px] leading-relaxed">
+                  {skill === 'all'
+                    ? 'Nothing captured yet. Open a video, article or PDF and click Send to ComeUnity in the extension.'
+                    : `No capture is aligned on ${name(skill)} yet.`}
+                </p>
+              </>
+            )}
+          </article>
+        </div>
+
+        <nav aria-label="Top skills" className="flex flex-row flex-wrap gap-x-lg lg:flex-col lg:items-end">
+          {heroSkills.map(id => (
+            <button key={id} aria-pressed={skill === id} onClick={() => setSkill(skill === id ? 'all' : id)}
+              className={cn('font-display text-[30px] font-semibold uppercase leading-[1.15] tracking-tight transition-colors xl:text-[44px]',
+                skill === id ? 'rounded-full bg-pastel-sky px-md text-foreground' : 'text-foreground/15 hover:text-foreground/50')}>
+              {name(id)}
+            </button>
+          ))}
+        </nav>
       </div>
 
-      <div className="space-y-sm">
-        <h2 className="text-sm uppercase tracking-wider text-ink-tertiary">Core curriculum ({data.core.length})</h2>
-        <p className="text-base text-ink-secondary">Primers shared by every student. Reading one here does not change your sprint cards.</p>
-        <div className="grid gap-md md:grid-cols-2">
-          {data.skills.map(skill => {
-            const primers = data.core.filter(p => p.skill === skill.id);
-            if (!primers.length) return null;
-            return (
-              <div key={skill.id} className="space-y-xs rounded-lg border border-subtle bg-surface p-lg">
-                <h3 className="font-semibold">{skill.name}</h3>
-                <ul className="space-y-xs">
-                  {primers.map(primer => (
-                    <li key={primer.id} className="flex items-start gap-sm text-base text-ink-secondary">
-                      <BookOpen size={13} className="mt-[4px] shrink-0 text-ink-tertiary" />
-                      <span>{primer.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+      <ToggleGroup type="single" value={skill} onValueChange={v => setSkill(v || 'all')} aria-label="Skills" className="flex-wrap justify-start gap-sm">
+        {['all', ...data.skills.map(s => s.id)].map(id => (
+          <ToggleGroupItem key={id} value={id}
+            className="h-auto rounded-full bg-secondary px-lg py-[7px] text-[13px] font-medium text-foreground hover:bg-secondary/70 hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+            {id === 'all' ? 'All' : name(id)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+
+      {captured.length > 0 && (
+        <div className="space-y-lg pt-2xl">
+          <SectionTitle count={captured.length}>Your captures</SectionTitle>
+          <div className="grid gap-lg md:grid-cols-2">
+            {captured.map(source => (
+              <article key={source.id} className="flex items-center gap-md">
+                <Cover skillId={topSkill(source)} label={TYPE_LABEL[source.type] ?? source.type} size="sm" className="h-[76px] w-[76px] shrink-0" />
+                <div className="min-w-0 space-y-xs">
+                  <p className="flex flex-wrap items-center gap-sm text-[11px] text-muted-foreground">{meta(source)}<Aligned source={source} /></p>
+                  <h3 className="font-display text-[19px] font-medium leading-tight">
+                    {source.url
+                      ? <a href={source.url} target="_blank" rel="noreferrer" className="hover:underline">{source.title} <ArrowUpRight size={13} className="inline align-baseline" /></a>
+                      : source.title}
+                  </h3>
+                  <Tags source={source} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-lg pt-2xl">
+        <SectionTitle count={core.length}>Core curriculum</SectionTitle>
+        <p className="text-[13px] text-muted-foreground">Primers shared by every student. Reading one does not change your sprint cards. Open them from the Feed.</p>
+        <div className="grid gap-x-lg gap-y-xl sm:grid-cols-2 lg:grid-cols-4">
+          {core.map(primer => (
+            <article key={primer.id} className="space-y-sm">
+              <Cover skillId={primer.skill} label={name(primer.skill)} className="aspect-[4/3]" />
+              <p className="text-[11px] text-muted-foreground">Primer · Difficulty {primer.difficulty} of 5</p>
+              <h3 className="font-display text-[18px] font-medium leading-tight">{primer.title}</h3>
+            </article>
+          ))}
         </div>
       </div>
     </section>

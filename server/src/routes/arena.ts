@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import { studentId } from '../auth';
 import { cardForSkill, dailySet, dailySetCard } from '../arena/dailySet';
 import { chunkQuestions, ensureChunkQuestions, testableChunks } from '../arena/generate';
 import { latestAttempt, loadQuestion, publicQuestion } from '../arena/questions';
@@ -13,11 +14,10 @@ import { loadBoard } from './sprint';
 // the adaptive ratings, and a card that meets its mastery bar moves to Done.
 export function arenaRoutes(db: DB) {
   const router = Router();
-  const userId = config.users.demoUserId;
   const chat = () => (llmConfigured() ? chatJSON : null);
 
   // A captured source as a run of passages, each with its own short test.
-  const runs = () => {
+  const runs = (userId: number) => {
     const bySource = new Map<number, { sourceId: number; title: string; capturedAt: string; sections: any[] }>();
     for (const chunk of testableChunks(db, userId)) {
       const questions = chunkQuestions(db, userId, chunk.chunkId);
@@ -37,6 +37,7 @@ export function arenaRoutes(db: DB) {
   };
 
   router.get('/today', async (_req, res, next) => {
+    const userId = studentId(res);
     try {
       res.json({ ...(await dailySet(db, userId, chat())), xp: xpSummary(db, userId), llmConfigured: llmConfigured() });
     } catch (err) {
@@ -45,11 +46,13 @@ export function arenaRoutes(db: DB) {
   });
 
   router.get('/runs', (_req, res) => {
-    res.json({ runs: runs(), skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(), xp: xpSummary(db, userId) });
+    const userId = studentId(res);
+    res.json({ runs: runs(userId), skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(), xp: xpSummary(db, userId) });
   });
 
   // Entering a passage writes its questions the first time, then reuses them.
   router.post('/runs/sections/:chunkId', async (req, res, next) => {
+    const userId = studentId(res);
     try {
       const chunk = testableChunks(db, userId).find(c => c.chunkId === Number(req.params.chunkId));
       if (!chunk) return res.status(404).json({ error: 'No such passage.' });
@@ -65,6 +68,7 @@ export function arenaRoutes(db: DB) {
   });
 
   router.post('/answer', async (req, res, next) => {
+    const userId = studentId(res);
     try {
       const question = loadQuestion(db, userId, Number(req.body?.questionId));
       if (!question) return res.status(404).json({ error: 'No such question.' });

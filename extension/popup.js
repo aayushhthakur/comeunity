@@ -51,6 +51,8 @@ function showPasteBox(message) {
 async function send(text) {
   const res = await fetch(`${API}/api/capture`, {
     method: 'POST',
+    // Sends the ComeUnity session cookie, so the capture lands in the signed-in student's lake.
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: tab.url, title: tab.title.replace(/ - YouTube$/, ''), type, text }),
   }).catch(() => { throw new Error('ComeUnity is not running. Start it with npm run dev.'); });

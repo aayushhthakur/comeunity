@@ -1,8 +1,11 @@
 import express from 'express';
 import cors from 'cors';
+import { config } from '@comeunity/shared';
 import type { DB } from './db';
+import { authenticate, requireAdmin, requireStudent, requireUser } from './auth';
 import { llmConfigured } from './llm';
 import { adminRoutes } from './routes/admin';
+import { authRoutes } from './routes/auth';
 import { arenaRoutes } from './routes/arena';
 import { batchRoutes } from './routes/batch';
 import { captureRoutes } from './routes/capture';
@@ -15,11 +18,12 @@ import { sprintRoutes } from './routes/sprint';
 import { studentRoutes } from './routes/student';
 
 // The Express app, built separately from listen() so route tests can mount it.
-export function createApp(db: DB) {
+// `openAccess` skips sign-in for those tests; the real server never sets it.
+export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean } = {}) {
   const app = express();
   // The web app reaches the API through the Vite proxy. Only the extension calls it
   // cross-origin, so an ordinary website can't post into a student's lake.
-  app.use(cors({ origin: /^chrome-extension:\/\// }));
+  app.use(cors({ origin: /^chrome-extension:\/\//, credentials: true }));
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -27,17 +31,27 @@ export function createApp(db: DB) {
     res.json({ ok: true, service: 'comeunity', llmConfigured: llmConfigured(), seeded });
   });
 
-  app.use('/api/lake', lakeRoutes(db));
-  app.use('/api/admin', adminRoutes(db));
-  app.use('/api/student', studentRoutes(db));
-  app.use('/api/capture', captureRoutes(db));
-  app.use('/api/library', libraryRoutes(db));
-  app.use('/api/sprint', sprintRoutes(db));
-  app.use('/api/feed', feedRoutes(db));
-  app.use('/api/arena', arenaRoutes(db));
-  app.use('/api/graph', graphRoutes(db));
-  app.use('/api/batch', batchRoutes(db));
-  app.use('/api/clock', clockRoutes(db));
+  app.use(authenticate(db, openAccess));
+  app.use('/api/auth', authRoutes(db));
+
+  // A capture goes to the signed-in student. The extension has no sign-in of its
+  // own, so one that arrives without a student's session goes to the demo student.
+  app.use('/api/capture', (_req, res, next) => {
+    if (res.locals.studentId === undefined && config.auth.captureFallsBackToDemoStudent) res.locals.studentId = config.users.demoUserId;
+    if (res.locals.studentId === undefined) return res.status(401).json({ error: 'Sign in to ComeUnity first.' });
+    next();
+  }, captureRoutes(db));
+
+  app.use('/api/admin', requireAdmin, adminRoutes(db));
+  app.use('/api/lake', requireUser, lakeRoutes(db));
+  app.use('/api/batch', requireUser, batchRoutes(db));
+  app.use('/api/student', requireStudent, studentRoutes(db));
+  app.use('/api/library', requireStudent, libraryRoutes(db));
+  app.use('/api/sprint', requireStudent, sprintRoutes(db));
+  app.use('/api/feed', requireStudent, feedRoutes(db));
+  app.use('/api/arena', requireStudent, arenaRoutes(db));
+  app.use('/api/graph', requireStudent, graphRoutes(db));
+  app.use('/api/clock', requireStudent, clockRoutes(db));
 
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     console.error(err);

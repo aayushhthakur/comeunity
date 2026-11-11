@@ -10,6 +10,16 @@ export const config = {
     lakeUserId: 0,
     demoUserId: 1,
   },
+  auth: {
+    cookieName: 'comeunity_session',
+    sessionDays: 30,
+    minPasswordLength: 8,
+    // The sign-in screen offers the seeded demo student without a password.
+    demoSignIn: true,
+    // The extension has no sign-in of its own. A capture that arrives without a
+    // student's session goes to the demo student.
+    captureFallsBackToDemoStudent: true,
+  },
   lake: {
     // A source counts as aligned if any skill scores at or above this.
     alignmentThreshold: 0.6,

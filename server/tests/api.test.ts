@@ -20,7 +20,7 @@ const post = (path: string, body?: unknown) => fetch(base + path, {
 beforeAll(async () => {
   db = openDb(':memory:');
   await seedAll(db, { embedder: localEmbedder, cachePath: null });
-  server = createApp(db).listen(0);
+  server = createApp(db, { openAccess: true }).listen(0);
   base = `http://localhost:${(server.address() as { port: number }).port}`;
 });
 

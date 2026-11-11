@@ -37,7 +37,7 @@ function setup() {
     ctx.db = openDb(':memory:');
     await seedAll(ctx.db, { embedder: localEmbedder, cachePath: null });
     ctx.db.prepare(`UPDATE questions SET review_status = 'approved' WHERE layer = 'generic'`).run();
-    ctx.server = createApp(ctx.db).listen(0);
+    ctx.server = createApp(ctx.db, { openAccess: true }).listen(0);
     ctx.base = `http://localhost:${(ctx.server.address() as { port: number }).port}`;
   });
   afterAll(() => {
@@ -220,7 +220,7 @@ describe('batch readiness, the demo clock and demo reset', () => {
   beforeAll(async () => {
     db = openDb(':memory:');
     await seedAll(db, { embedder: localEmbedder, cachePath: null });
-    server = createApp(db).listen(0);
+    server = createApp(db, { openAccess: true }).listen(0);
     base = `http://localhost:${(server.address() as { port: number }).port}`;
   });
   afterAll(() => { server.close(); db.close(); });

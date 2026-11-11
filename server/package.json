@@ -9,6 +9,7 @@
     "seed": "tsx --env-file-if-exists=../.env src/seed/cli.ts",
     "seed:reset": "tsx --env-file-if-exists=../.env src/seed/cli.ts --reset",
     "demo:reset": "tsx --env-file-if-exists=../.env src/seed/cli.ts --demo",
+    "seed:admin": "tsx --env-file-if-exists=../.env src/seed/cli.ts --admin",
     "demo:capture": "tsx src/seed/demoCapture.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

@@ -53,7 +53,95 @@
   --ease-enter: cubic-bezier(0.16, 1, 0.30, 1);
 }
 
+/* shadcn/ui tokens, as "H S% L%" for hsl(). :root maps them onto the dark app
+   theme above; .hype is the cream theme the Library uses and .paper is the
+   newsprint theme the Feed uses. */
+:root {
+  --background: 240 22% 4%;
+  --foreground: 225 27% 94%;
+  --card: 240 20% 8%;
+  --card-foreground: 225 27% 94%;
+  --popover: 240 16% 13%;
+  --popover-foreground: 225 27% 94%;
+  --primary: 168 100% 42%;
+  --primary-foreground: 240 22% 4%;
+  --secondary: 240 17% 10%;
+  --secondary-foreground: 225 27% 94%;
+  --muted: 240 17% 10%;
+  --muted-foreground: 220 11% 48%;
+  --accent: 240 16% 13%;
+  --accent-foreground: 225 27% 94%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 10% 16%;
+  --input: 240 10% 16%;
+  --ring: 168 100% 42%;
+}
+
+.hype {
+  --background: 40 45% 96%;
+  --foreground: 0 0% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --primary: 0 0% 9%;
+  --primary-foreground: 40 45% 96%;
+  --secondary: 42 48% 89%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 42 48% 89%;
+  --muted-foreground: 0 0% 36%;
+  --accent: 49 93% 67%;
+  --accent-foreground: 0 0% 9%;
+  --border: 40 22% 82%;
+  --input: 40 22% 82%;
+  --ring: 0 0% 9%;
+  color: hsl(var(--foreground));
+}
+
+.paper {
+  --background: 42 38% 92%;
+  --foreground: 30 12% 10%;
+  --card: 42 38% 92%;
+  --card-foreground: 30 12% 10%;
+  --popover: 42 38% 92%;
+  --popover-foreground: 30 12% 10%;
+  --primary: 30 12% 10%;
+  --primary-foreground: 42 38% 92%;
+  --secondary: 40 30% 86%;
+  --secondary-foreground: 30 12% 10%;
+  --muted: 40 30% 86%;
+  --muted-foreground: 30 8% 34%;
+  --accent: 40 30% 86%;
+  --accent-foreground: 30 12% 10%;
+  --border: 30 12% 10%;
+  --input: 30 12% 10%;
+  --ring: 30 12% 10%;
+  color: hsl(var(--foreground));
+  /* Faint fibres and an uneven wash, so the sheet reads as newsprint and not a flat fill. */
+  background-image:
+    radial-gradient(1200px 600px at 20% 0%, rgba(255, 255, 255, 0.35), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(60, 45, 20, 0.018) 0 1px, transparent 1px 3px);
+}
+
+.paper .drop-cap::first-letter {
+  float: left;
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 900;
+  font-size: 3.6em;
+  line-height: 0.82;
+  padding: 0.06em 0.08em 0 0;
+}
+
 @layer base {
+  .hype, .hype * {
+    border-color: hsl(var(--border));
+  }
+
+  .paper, .paper * {
+    border-color: hsl(var(--border));
+  }
+
   * {
     box-sizing: border-box;
     margin: 0;

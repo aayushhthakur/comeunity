@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import { studentId } from '../auth';
 import { now } from '../clock';
 import { skillGraph } from '../graph';
 import { sourceAlignment } from '../lake/ingest';
@@ -74,9 +75,9 @@ export async function buildFeed(db: DB, userId: number) {
 
 export function feedRoutes(db: DB) {
   const router = Router();
-  const userId = config.users.demoUserId;
 
   router.get('/', async (_req, res, next) => {
+    const userId = studentId(res);
     try {
       const student = loadStudent(db, userId);
       res.json({
@@ -94,6 +95,7 @@ export function feedRoutes(db: DB) {
   // Opening an item returns its text and records the read. It never moves a card:
   // reading is not proof.
   router.post('/:sourceId/open', (req, res) => {
+    const userId = studentId(res);
     const item = db.prepare(`
       SELECT id, title, type, url, lake, body FROM sources
       WHERE id = @id AND review_status != 'rejected' AND (lake = 'generic' OR (lake = 'personal' AND user_id = @userId))`)

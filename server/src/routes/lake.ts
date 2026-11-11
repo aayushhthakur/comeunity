@@ -35,7 +35,7 @@ export function lakeRoutes(db: DB) {
       const limit = Number(req.query.limit) || undefined;
       const domain = req.query.domain ? String(req.query.domain) : undefined;
       const skillId = req.query.skill ? String(req.query.skill) : undefined;
-      const hits = await retrieve(db, { userId: config.users.demoUserId, query, domain, skillId, limit });
+      const hits = await retrieve(db, { userId: res.locals.user.id, query, domain, skillId, limit });
       res.json({ query, hits });
     } catch (err) {
       next(err);

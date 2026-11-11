@@ -34,7 +34,8 @@ function SkillPicker({ skills, selected, onChange, label }: { skills: Skill[]; s
   );
 }
 
-export default function OnboardingPage() {
+// `onDone` is passed the first time round, when saving is what lets the student into the app.
+export default function OnboardingPage({ onDone }: { onDone?: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [name, setName] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -77,6 +78,7 @@ export default function OnboardingPage() {
       });
       const body = await res.json();
       if (!res.ok) return setError(body.error ?? 'Your choices were not saved.');
+      if (onDone) return onDone();
       await loadMatched();
       setSaved(true);
     } catch {
@@ -93,8 +95,11 @@ export default function OnboardingPage() {
   return (
     <section className="space-y-xl">
       <header className="space-y-sm">
-        <h1 className="font-serif text-3xl">What are you working towards?</h1>
-        <p className="text-md text-ink-secondary">Demo profile: {name}. Your choices decide which content ComeUnity draws on for you.</p>
+        <h1 className="font-serif text-3xl">{onDone ? `Welcome, ${name}. What are you working towards?` : 'What are you working towards?'}</h1>
+        <p className="text-md text-ink-secondary">
+          {onDone ? 'Pick at least one interest to get started. ' : `Signed in as ${name}. `}
+          Your choices decide which content ComeUnity draws on for you{onDone ? ', and you can change them later under Preferences.' : '.'}
+        </p>
       </header>
 
       <div className="space-y-sm">
@@ -133,7 +138,7 @@ export default function OnboardingPage() {
 
       <div className="flex flex-wrap items-center gap-md">
         <button onClick={save} disabled={saving} className="rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? 'Saving…' : onDone ? 'Save and continue' : 'Save'}
         </button>
         {saved && <span role="status" className="text-base text-teal">Saved.</span>}
         {error && <span role="alert" className="text-base text-rose">{error}</span>}

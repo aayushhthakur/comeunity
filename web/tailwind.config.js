@@ -1,3 +1,5 @@
+import animate from 'tailwindcss-animate';
+
 /** @type {import('tailwindcss').Config} */
 // Ported from StratEdge. Mirrors src/ported/stratedge/design/tokens.js so a Tailwind class and an inline style resolve
 // to the same value. Colours point at the CSS custom properties in index.css,
@@ -30,6 +32,24 @@ export default {
         blue:    { light: '#60A5FA', DEFAULT: '#3B82F6', deep: '#1D4ED8' },
         rose:    { light: '#F87171', DEFAULT: '#EF4444', deep: '#B91C1C' },
 
+        // shadcn/ui tokens (components in src/components/ui). Values are set in
+        // index.css: the dark app theme on :root, the cream feed theme on .hype.
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        border:     'hsl(var(--border))',
+        input:      'hsl(var(--input))',
+        ring:       'hsl(var(--ring))',
+        card:        { DEFAULT: 'hsl(var(--card))',        foreground: 'hsl(var(--card-foreground))' },
+        popover:     { DEFAULT: 'hsl(var(--popover))',     foreground: 'hsl(var(--popover-foreground))' },
+        primary:     { DEFAULT: 'hsl(var(--primary))',     foreground: 'hsl(var(--primary-foreground))' },
+        secondary:   { DEFAULT: 'hsl(var(--secondary))',   foreground: 'hsl(var(--secondary-foreground))' },
+        muted:       { DEFAULT: 'hsl(var(--muted))',       foreground: 'hsl(var(--muted-foreground))' },
+        accent:      { DEFAULT: 'hsl(var(--accent))',      foreground: 'hsl(var(--accent-foreground))' },
+        destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+
+        // Pastel blocks used by the feed (after the HypeWire reference).
+        pastel: { lavender: '#B9B0F7', yellow: '#F9DC5C', pink: '#F5A9C8', mint: '#C9F2A7', sky: '#B5DAF7', clay: '#E0764F' },
+
         // Retained so any not-yet-migrated page keeps compiling.
         'teal-brand':  '#00D4AA',
         'amber-brand': '#F59E0B',
@@ -48,6 +68,9 @@ export default {
       fontFamily: {
         serif: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
         sans:  ['"DM Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Oswald"', '"Arial Narrow"', 'ui-sans-serif', 'sans-serif'],
+        headline: ['"Playfair Display"', 'Georgia', 'ui-serif', 'serif'],
+        body: ['"Newsreader"', 'Georgia', 'ui-serif', 'serif'],
         mono:  ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
 
@@ -127,5 +150,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [animate],
 }

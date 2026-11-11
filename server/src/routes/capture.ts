@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import { studentId } from '../auth';
 import { getEmbedder } from '../llm';
 import { refreshPersonalEdges } from '../lake/edges';
 import { ingestSource, loadSkills, sourceAlignment } from '../lake/ingest';
@@ -13,9 +14,9 @@ type CaptureType = (typeof TYPES)[number];
 // goes through the same pipeline as primers and lands in that student's own lake.
 export function captureRoutes(db: DB) {
   const router = Router();
-  const userId = config.users.demoUserId;
 
   router.post('/', async (req, res, next) => {
+    const userId = studentId(res);
     try {
       const { url, title, type } = req.body ?? {};
       const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';

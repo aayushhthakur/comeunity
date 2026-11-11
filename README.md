@@ -11,7 +11,7 @@ shows. Learning apps track what you consumed; ComeUnity tracks what you can actu
 
 ```bash
 npm install
-cp .env.example .env   # add GEMINI_API_KEY (optional, see below)
+cp .env.example .env   # set ADMIN_PASSWORD; GEMINI_API_KEY is optional (see below)
 npm run demo:reset     # builds the lake and puts the app in the demo's starting state
 npm run dev            # API on :4100, web on :5173
 npm test
@@ -21,7 +21,8 @@ npm test
 |---|---|
 | `npm run seed` | Builds the lake and seed data. Safe to re-run; changes nothing that exists. |
 | `npm run seed:reset` | Empties every table and seeds again. The question bank is back to `needs_review`. |
-| `npm run demo:reset` | `seed:reset`, then approves the bank and primers so the Arena has questions. |
+| `npm run demo:reset` | `seed:reset`, then approves the bank and primers so the Arena has questions. Keeps sign-ins (see below). |
+| `npm run seed:admin` | Creates the admin sign-in from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, or changes its password. |
 | `npm run demo:capture` | Sends the stand-in market entry transcript as a capture (needs `npm run dev`). |
 
 Resets work in place, so `npm run dev` can stay running. The Admin screen has the same
@@ -99,6 +100,28 @@ auto-generated captions).
    readiness measure across the whole batch.
 
 `npm run demo:reset` puts everything back.
+
+## Sign-in
+
+- **Students** create an account on the sign-in screen (name, email, password). A new
+  student sees only the onboarding screen until they save at least one interest. After
+  that it never appears again; the same form is under the Preferences icon in the header.
+  Interests and goal are stored against their own `user_id`, and they start with an empty
+  sprint board and Library.
+- **The demo student** has the seeded history and no password. **Continue as the demo
+  student** on the sign-in screen opens it (`auth.demoSignIn` in `config.ts`).
+- **The admin** is one account, created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`
+  by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
+  It sees Admin, Lake and Batch. Students do not get the Admin tab, `/admin` sends them
+  Home, and every `/api/admin` route answers 403 for them.
+- **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token
+  in an HttpOnly cookie, stored hashed, valid for `auth.sessionDays`.
+- **The extension** sends the session cookie, so a capture lands in the signed-in
+  student's lake. With no session it goes to the demo student
+  (`auth.captureFallsBackToDemoStudent`), which keeps `npm run demo:capture` working.
+- **Resets:** `demo:reset` and the Admin reset button keep accounts, sessions, interests
+  and goals, and clear what students did (captures, cards, answers). `seed:reset` removes
+  student accounts too.
 
 ## Batch, admin and the demo clock
 
@@ -231,8 +254,9 @@ Both are a first version. Neither has been validated against outcomes.
 
 ## Known limitations
 
-- **One seeded user.** Every table carries `user_id`, but there is no sign-in and the
-  app always runs as the demo student.
+- **Basic sign-in.** There is no email verification, password reset or sign-in
+  throttling, and the session cookie is not marked Secure (the demo runs on localhost).
+  Students can open the Batch tab, which shows the synthetic batch.
 - **Seed content is AI-drafted.** Primers, the question bank and the stand-in transcript
   are original drafts marked for review. `demo:reset` approves them in bulk for the demo;
   no subject expert has checked them.
@@ -247,5 +271,5 @@ Both are a first version. Neither has been validated against outcomes.
   only hook for them.
 - **Brain games and Progress tabs** are ported StratEdge screens on stub data and are not
   part of the loop.
-- **No admin sign-in.** The reset endpoint is guarded only by a custom header. Do not
-  expose the server beyond localhost.
+- **Localhost only.** The sign-in is demo grade (see above). Do not expose the server
+  beyond localhost.

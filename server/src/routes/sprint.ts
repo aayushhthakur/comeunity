@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import { studentId } from '../auth';
 import { now } from '../clock';
 import { isRetestDue } from '../engine/retest';
 import { breakDownGoal } from '../sprint/breakdown';
@@ -30,8 +31,7 @@ export function loadBoard(db: DB, userId: number) {
 
 export function sprintRoutes(db: DB) {
   const router = Router();
-  const userId = config.users.demoUserId;
-  const board = () => ({
+  const board = (userId: number) => ({
     cards: loadBoard(db, userId),
     states: CARD_STATES,
     skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
@@ -40,16 +40,17 @@ export function sprintRoutes(db: DB) {
     masteryBar: config.mastery.minAverageScore,
   });
 
-  router.get('/', (_req, res) => res.json(board()));
+  router.get('/', (_req, res) => res.json(board(studentId(res))));
 
   // A student can plan and start a card. They can't finish one: Done takes a passed
   // test, and Ready to verify takes captured content on the card's skill.
   router.patch('/cards/:id', (req, res) => {
+    const userId = studentId(res);
     const card = db.prepare('SELECT id, status FROM sprint_cards WHERE id = ? AND user_id = ?').get(Number(req.params.id), userId) as { id: number; status: string } | undefined;
     if (!card) return res.status(404).json({ error: 'No such card.' });
     const status = req.body?.status;
     if (!CARD_STATES.includes(status)) return res.status(400).json({ error: `status must be one of ${CARD_STATES.join(', ')}` });
-    if (status === card.status) return res.json(board());
+    if (status === card.status) return res.json(board(userId));
     if (status === 'done') return res.status(409).json({ error: 'Only a passed test moves a card to Done.' });
     if (card.status === 'done') return res.status(409).json({ error: 'A finished card only reopens if a re-test is failed.' });
     if (status === 'ready_to_verify') {
@@ -57,10 +58,11 @@ export function sprintRoutes(db: DB) {
       if (!linked) return res.status(409).json({ error: 'A card is ready to verify once you capture something aligned to its skill.' });
     }
     db.prepare('UPDATE sprint_cards SET status = ? WHERE id = ?').run(status, card.id);
-    res.json(board());
+    res.json(board(userId));
   });
 
   router.post('/cards', (req, res) => {
+    const userId = studentId(res);
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const skillId = req.body?.skillId;
     const points = Number(req.body?.storyPoints);
@@ -70,15 +72,16 @@ export function sprintRoutes(db: DB) {
     const { lastInsertRowid } = db.prepare(`INSERT INTO sprint_cards (user_id, title, skill_ids, story_points, status) VALUES (?, ?, ?, ?, 'backlog')`)
       .run(userId, title, JSON.stringify([skillId]), points);
     matchCardToSources(db, userId, Number(lastInsertRowid));
-    res.status(201).json(board());
+    res.status(201).json(board(userId));
   });
 
   // Goal to cards: adds a backlog card for each goal skill that has none.
   router.post('/breakdown', async (_req, res, next) => {
+    const userId = studentId(res);
     try {
       const result = await breakDownGoal(db, userId);
       if ('error' in result) return res.status(409).json({ error: result.error });
-      res.json({ ...result, ...board() });
+      res.json({ ...result, ...board(userId) });
     } catch (err) {
       next(err);
     }

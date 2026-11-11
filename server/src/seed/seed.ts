@@ -9,6 +9,7 @@ import { questionStartRating, updateRatings } from '../engine/elo';
 import { evaluateMastery } from '../engine/mastery';
 import { nextRetestAt, applyRetestResult } from '../engine/retest';
 import { levelForXp, weakSkills, xpForAnswer } from '../engine/xp';
+import { ensureAdmin } from '../auth';
 import { CACHE_PATH, demoPersonalText, seedEdges, seedPrimers, seedQuestions, seedSkills } from './content';
 
 const { lakeUserId: LAKE, demoUserId: DEMO } = config.users;
@@ -32,6 +33,7 @@ export interface SeedOptions {
   embedder?: Embedder;
   cachePath?: string | null; // null = no cache file (tests)
   now?: number;
+  admin?: boolean; // false = the caller creates the admin sign-in itself
 }
 
 export function isSeeded(db: DB): boolean {
@@ -52,12 +54,38 @@ export function wipe(db: DB) {
 // The state the demo script starts from: a fresh seed, clock at day 0, and the
 // AI-drafted bank and primers approved. That approval stands in for the human
 // review a real deployment needs; the Admin screen says so.
+// People who signed up keep their sign-in, interests and goal. Everything else
+// they did (captures, cards, answers) goes with the rest of the reset.
 export async function resetToDemo(db: DB, opts: SeedOptions = {}) {
+  const kept = keepAccounts(db);
   wipe(db);
-  const result = await seedAll(db, opts);
+  const result = await seedAll(db, { ...opts, admin: false });
+  kept.restore();
+  ensureAdmin(db);
   db.prepare(`UPDATE questions SET review_status = 'approved' WHERE layer = 'generic' AND review_status = 'needs_review'`).run();
   db.prepare(`UPDATE sources SET review_status = 'approved' WHERE type = 'primer' AND review_status = 'needs_review'`).run();
   return result;
+}
+
+// Tables that make up a signed-up person, in insert order.
+const ACCOUNT_TABLES = ['users', 'accounts', 'app_clock', 'student_interests', 'student_goals', 'student_goal_skills', 'sessions'];
+
+function keepAccounts(db: DB) {
+  const mine = `user_id IN (SELECT user_id FROM accounts WHERE email IS NOT NULL)`;
+  const rows = ACCOUNT_TABLES.map(table => ({ table, rows: db.prepare(`SELECT * FROM ${table} WHERE ${mine}`).all() as Record<string, unknown>[] }));
+  // Sessions of the seeded demo student survive too, so a reset does not sign the presenter out.
+  rows.push({ table: 'sessions', rows: db.prepare('SELECT * FROM sessions WHERE user_id = ?').all(DEMO) as Record<string, unknown>[] });
+  return {
+    restore: () => db.transaction(() => {
+      for (const { table, rows: list } of rows) {
+        for (const row of list) {
+          const cols = Object.keys(row);
+          db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(row));
+        }
+      }
+      db.prepare(`UPDATE app_clock SET day_offset = 0`).run();
+    })(),
+  };
 }
 
 export async function seedAll(db: DB, opts: SeedOptions = {}) {
@@ -98,6 +126,7 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
   seedBatch(db);
 
   if (cachePath && cache) saveCache(cachePath, cache);
+  if (opts.admin !== false) ensureAdmin(db);
   return summary(db);
 }
 
@@ -106,6 +135,9 @@ function seedUsers(db: DB) {
   insert.run(LAKE, LAKE, 'Generic lake', 'system');
   insert.run(DEMO, DEMO, 'Demo Student', 'student');
   db.prepare('INSERT INTO app_clock (user_id, day_offset) VALUES (?, 0)').run(DEMO);
+  // The demo student arrives with interests chosen, so onboarding is already done.
+  const at = new Date().toISOString();
+  db.prepare(`INSERT INTO accounts (user_id, role, onboarded_at, created_at) VALUES (?, 'student', ?, ?)`).run(DEMO, at, at);
 }
 
 function seedSkillMap(db: DB) {
