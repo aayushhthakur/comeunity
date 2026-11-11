@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import BrainCanvas, { type BrainCluster, type BrainLenses, type BrainLinkDatum, type BrainNodeDatum } from '../ported/gryphon/BrainCanvas';
+import NeuralBrain, { type BrainEdge, type BrainSkill } from '../components/NeuralBrain';
 
 type State = 'demonstrated' | 'untested' | 'untouched';
 interface Node {
@@ -17,11 +17,6 @@ interface Plan {
 }
 
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
-const lenses: BrainLenses = { recency: false, gap: false, cluster: false, dendrites: false, myelin: false, nucleus: false, labels: 'always' };
-// Node size on the canvas for skills with no mastery to show.
-const SIZE: Record<State, number> = { demonstrated: 0, untested: 3.5, untouched: 2 };
-// Regions of the ported canvas, in the order skills are placed on them.
-const REGIONS = ["parietal", "frontal", "prefrontal", "temporal", "cerebellum", "occipital", "corpus_callosum", "basal_ganglia", "cortex"];
 const STATE_LABEL: Record<State, string> = { demonstrated: 'Tested', untested: 'Consumed, not tested', untouched: 'No content, no tests' };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -56,19 +51,19 @@ export default function GraphPage() {
 
   const canvas = useMemo(() => {
     if (!graph) return null;
-    // One region of the canvas per skill, so the nodes spread out instead of piling up in one lobe.
-    const clusters: BrainCluster[] = graph.nodes.map((n, i) => ({ id: n.skillId, label: n.name, lobe: REGIONS[i % REGIONS.length] }));
-    const nodes: BrainNodeDatum[] = graph.nodes.map(n => {
-      const score = n.mastery === null ? SIZE[n.state] : n.mastery * 10;
-      return {
-        id: n.skillId, label: n.name, clusterId: n.skillId, score, state: n.state,
-        subScores: { depth: score, relevance: score, context: score }, selfScore: score,
-        inputs: [], lastUpdated: '', maturity: score / 10, milestones: 0,
-      };
-    });
-    // The canvas draws 'manual' links dashed, which marks the student's own edges.
-    const links: BrainLinkDatum[] = graph.edges.map(e => ({ source: e.from, target: e.to, weight: e.weight, type: e.origin === 'personal' ? 'manual' : 'related' }));
-    return { clusters, nodes, links };
+    // One neuron per skill. The figures are shown at the neuron's terminals once zoomed in.
+    const skills: BrainSkill[] = graph.nodes.map(n => ({
+      id: n.skillId, name: n.name, state: n.state, mastery: n.mastery,
+      figures: [
+        n.mastery !== null && `Mastery ${Math.round(n.mastery * 100)}%`,
+        n.rating !== null && `Rating ${n.rating}`,
+        n.attempts > 0 && plural(n.attempts, 'answer'),
+        n.captures > 0 && plural(n.captures, 'capture'),
+        n.primersRead > 0 && `${plural(n.primersRead, 'primer')} read`,
+      ].filter((f): f is string => Boolean(f)),
+    }));
+    const edges: BrainEdge[] = graph.edges.map(e => ({ from: e.from, to: e.to, weight: e.weight, personal: e.origin === 'personal' }));
+    return { skills, edges };
   }, [graph]);
 
   if (error) return <p className="text-sm text-rose">{error}</p>;
@@ -84,7 +79,8 @@ export default function GraphPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Skills graph</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          A skill is filled in only once you have been tested on it. Reading or capturing something draws a ring, not a fill.
+          Each skill is one neuron. Zoom into the brain to see a skill's own network. A neuron lights up only once you
+          have been tested on it: reading or capturing something draws a ring, not a fill.
         </p>
         <p className="font-mono text-xs text-ink-tertiary">
           {tested} of {graph.nodes.length} skills tested · {graph.blindSpots.untested.length} consumed but not tested · {graph.blindSpots.untouched.length} untouched
@@ -93,12 +89,10 @@ export default function GraphPage() {
 
       <div className="grid gap-lg lg:grid-cols-[1fr_18rem]">
         <div ref={box} className="overflow-hidden rounded-lg border border-subtle">
-          {/* Mounted only once the width is known: the canvas sets up its layout forces on mount. */}
-          {width > 0 && <BrainCanvas
-            clusters={canvas.clusters} nodes={canvas.nodes} links={canvas.links}
-            selectedId={selected} onSelectNode={setSelected}
-            lenses={lenses} width={width} height={520}
-            searchHit={null} fireTrigger={0}
+          {width > 0 && <NeuralBrain
+            skills={canvas.skills} edges={canvas.edges}
+            selectedId={selected} onSelect={setSelected}
+            width={width} height={560}
           />}
         </div>
 
@@ -106,11 +100,11 @@ export default function GraphPage() {
           <div className="space-y-sm">
             <p className={kicker}>Legend</p>
             <ul className="space-y-xs text-sm text-ink-secondary">
-              <li className="flex items-center gap-sm"><span className="h-3 w-3 rounded-full bg-teal" />Filled: tested. Size and colour show mastery.</li>
-              <li className="flex items-center gap-sm"><span className="h-3 w-3 rounded-full border-2 border-amber" />Hollow ring: consumed, not tested.</li>
-              <li className="flex items-center gap-sm"><span className="h-3 w-3 rounded-full border border-dashed border-ink-tertiary" />Dashed outline: nothing yet.</li>
-              <li className="flex items-center gap-sm"><span className="h-0 w-4 border-t border-ink-secondary" />Solid line: shared link, fixed weight.</li>
-              <li className="flex items-center gap-sm"><span className="h-0 w-4 border-t border-dashed border-teal" />Dashed line: your link, from captures covering both skills.</li>
+              <li className="flex items-center gap-sm"><span className="h-3 w-3 shrink-0 rounded-full bg-[#ecf3ff]" />Bright cell body: tested. Brightness and lit synapses show mastery.</li>
+              <li className="flex items-center gap-sm"><span className="h-3 w-3 shrink-0 rounded-full border-2 border-[#ffbe6e]" />Hollow ring: consumed, not tested.</li>
+              <li className="flex items-center gap-sm"><span className="h-3 w-3 shrink-0 rounded-full border border-dashed border-ink-tertiary" />Dashed, sparse neuron: nothing yet.</li>
+              <li className="flex items-center gap-sm"><span className="h-0 w-4 shrink-0 border-t border-[#ecf3ff]" />Solid line: shared link, fixed weight.</li>
+              <li className="flex items-center gap-sm"><span className="h-0 w-4 shrink-0 border-t border-dashed border-[#78e6d7]" />Dashed line: your link, from captures covering both skills.</li>
             </ul>
             <p className="text-xs text-ink-tertiary">Mastery is the score the adaptive rating model expects from you on a mid-difficulty question.</p>
           </div>

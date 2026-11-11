@@ -90,6 +90,20 @@ export const config = {
     // A skill's mastery on the graph is the score the rating model expects on a
     // question of this difficulty. Proposed.
     referenceDifficulty: 3,
+    // The brain view: every skill is drawn as one neuron inside a brain outline.
+    brain: {
+      // Reach of a neuron's dendrites, in canvas units (the brain is about 900 wide).
+      neuronRadius: 200,
+      // Main dendrites grown from each cell body, and how many times they may fork.
+      dendrites: 8,
+      branchDepth: 4,
+      // Zoom, relative to the whole brain fitting the view, at which a neuron's
+      // terminals and figures appear.
+      detailZoom: 1.7,
+      // Zoom the view moves to when a skill is selected, and the furthest zoom allowed.
+      focusZoom: 2.6,
+      maxZoom: 6,
+    },
   },
   batch: {
     // A student counts as ready on a skill when the rating model expects at least
