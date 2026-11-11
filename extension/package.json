@@ -1,0 +1,10 @@
+{
+  "name": "@comeunity/extension",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Chrome MV3 extension. Load this folder unpacked at chrome://extensions.",
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "pdfjs-dist": "^6.5.438"
+  }
+}

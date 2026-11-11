@@ -1,0 +1,13 @@
+[
+  { "from": "market-entry", "to": "pricing", "weight": 0.8 },
+  { "from": "pricing", "to": "competitive-dynamics", "weight": 0.8 },
+  { "from": "market-entry", "to": "competitive-dynamics", "weight": 0.7 },
+  { "from": "profitability", "to": "pricing", "weight": 0.8 },
+  { "from": "profitability", "to": "operations", "weight": 0.8 },
+  { "from": "mna", "to": "growth", "weight": 0.8 },
+  { "from": "mna", "to": "market-sizing", "weight": 0.5 },
+  { "from": "growth", "to": "market-entry", "weight": 0.7 },
+  { "from": "growth", "to": "market-sizing", "weight": 0.6 },
+  { "from": "market-entry", "to": "market-sizing", "weight": 0.7 },
+  { "from": "mna", "to": "profitability", "weight": 0.5 }
+]

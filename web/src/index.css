@@ -1,0 +1,457 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Custom properties mirror src/design/tokens.js. Edit VALUES there, keep these
+   in sync — JSX inline styles read the JS object, stylesheets read these vars,
+   and both must agree.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg-canvas:  #07070B;
+  --bg-sunken:  #0B0B12;
+  --bg-surface: #101018;
+  --bg-raised:  #16161F;
+  --bg-overlay: #1C1C27;
+  --bg-scrim:   rgba(4, 4, 8, 0.72);
+
+  --text-primary:    #ECEEF4;
+  --text-secondary:  #A9B1C2;
+  --text-tertiary:   #6E7789;
+  --text-quaternary: #4B5364;
+  --text-on-accent:  #07070B;
+
+  --border-subtle:  rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.10);
+  --border-strong:  rgba(255, 255, 255, 0.16);
+
+  --accent-teal:       #00D4AA;
+  --accent-teal-light: #3BEFCB;
+  --accent-teal-deep:  #00A585;
+  --accent-amber:      #F59E0B;
+  --accent-violet:     #8B5CF6;
+  --accent-emerald:    #10B981;
+  --accent-blue:       #3B82F6;
+  --accent-rose:       #EF4444;
+
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-ui:      "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-e1: 0 1px 2px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.04);
+  --shadow-e2: 0 2px 6px -2px rgba(0,0,0,0.50), 0 10px 28px -12px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.05);
+  --shadow-e3: 0 4px 12px -4px rgba(0,0,0,0.55), 0 24px 60px -20px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.06);
+
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.30, 1);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-secondary);
+    overflow-x: hidden;
+    /* Two very low-opacity accent washes keep the canvas from reading as dead
+       black under the cards. They are fixed, so they do not travel on scroll. */
+    background-image:
+      radial-gradient(900px 480px at 78% -10%, rgba(0, 212, 170, 0.055), transparent 70%),
+      radial-gradient(760px 420px at 8% 4%, rgba(139, 92, 246, 0.045), transparent 68%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  /* Numerals should never wobble in width when a counter ticks. */
+  body { font-variant-numeric: tabular-nums; }
+
+  ::selection {
+    background: rgba(0, 212, 170, 0.26);
+    color: var(--text-primary);
+  }
+
+  /* A single visible focus treatment for every interactive element. The double
+     ring (canvas gap + accent) stays legible on any surface in the ramp. */
+  :focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--bg-canvas),
+      0 0 0 4px var(--accent-teal);
+    border-radius: var(--radius-sm);
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    /* Inset via a transparent border so the thumb reads as a slim pill. */
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 170, 0.45); background-clip: content-box; }
+}
+
+@layer components {
+  /* ── Surfaces ───────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-e2);
+    position: relative;
+  }
+
+  /* Legacy alias — pages not yet migrated keep working and pick up the new look. */
+  .glass-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-e2);
+    position: relative;
+  }
+
+  .card-interactive,
+  .glass-card-hover {
+    transition:
+      transform var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard),
+      background-color var(--motion-base) var(--ease-standard);
+  }
+
+  .card-interactive:hover,
+  .glass-card-hover:hover {
+    background: var(--bg-raised);
+    border-color: rgba(0, 212, 170, 0.22);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-e3), 0 0 24px -8px rgba(0, 212, 170, 0.30);
+  }
+
+  .card-interactive:active,
+  .glass-card-hover:active { transform: translateY(0); }
+
+  /* A hairline of accent light along the top edge. Used on hero/feature cards
+     only — it is the "this one matters" signal, so it must stay rare. */
+  .card-lit::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(0, 212, 170, 0.55) 30%,
+      rgba(0, 212, 170, 0.55) 70%,
+      transparent
+    );
+  }
+
+  .well {
+    background: var(--bg-sunken);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  /* ── Type ───────────────────────────────────────────────────────────────── */
+  .display-title {
+    font-family: var(--font-display);
+    font-size: 34px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  /* The eyebrow above a card title. Deliberately NEUTRAL: when every eyebrow in
+     the app was accent-teal, the accent stopped meaning anything. Colour is now
+     reserved for data and state. */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+
+  .stat-number {
+    font-family: var(--font-mono);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .mono-figure {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  /* ── Controls ───────────────────────────────────────────────────────────── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: linear-gradient(180deg, var(--accent-teal-light), var(--accent-teal));
+    color: var(--text-on-accent);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    padding: 10px 20px;
+    border-radius: var(--radius-md);
+    border: none;
+    cursor: pointer;
+    /* Inner top highlight + tight coloured drop = a button with a light source. */
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 2px 8px -2px rgba(0, 212, 170, 0.45);
+    transition: transform var(--motion-fast) var(--ease-standard),
+                box-shadow var(--motion-base) var(--ease-standard),
+                filter var(--motion-base) var(--ease-standard);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    filter: saturate(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 6px 18px -4px rgba(0, 212, 170, 0.5);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px 20px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    cursor: pointer;
+    transition: background-color var(--motion-base) var(--ease-standard),
+                border-color var(--motion-base) var(--ease-standard);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: var(--border-strong);
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    color: var(--text-tertiary);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: color var(--motion-base) var(--ease-standard),
+                background-color var(--motion-base) var(--ease-standard);
+  }
+
+  .btn-ghost:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .input-field {
+    background: var(--bg-sunken);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    padding: 10px 14px;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    width: 100%;
+    outline: none;
+    transition: border-color var(--motion-base) var(--ease-standard),
+                box-shadow var(--motion-base) var(--ease-standard);
+  }
+
+  .input-field:focus {
+    border-color: rgba(0, 212, 170, 0.5);
+    box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.14);
+  }
+
+  .input-field::placeholder { color: var(--text-quaternary); }
+
+  /* ── Progress ───────────────────────────────────────────────────────────── */
+  .progress-bar {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-teal-deep), var(--accent-teal-light));
+    border-radius: 999px;
+    transition: width 900ms var(--ease-enter);
+  }
+
+  /* ── Tags ───────────────────────────────────────────────────────────────── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .tag-teal   { background: rgba(0, 212, 170, 0.12);  color: #3BEFCB; border: 1px solid rgba(0, 212, 170, 0.24); }
+  .tag-amber  { background: rgba(245, 158, 11, 0.12); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.24); }
+  .tag-green  { background: rgba(16, 185, 129, 0.12); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.24); }
+  .tag-red    { background: rgba(239, 68, 68, 0.12);  color: #F87171; border: 1px solid rgba(239, 68, 68, 0.24); }
+  .tag-purple { background: rgba(139, 92, 246, 0.12); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.24); }
+
+  /* ── Sidebar ────────────────────────────────────────────────────────────── */
+  .sidebar-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: color var(--motion-fast) var(--ease-standard),
+                background-color var(--motion-fast) var(--ease-standard);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    border: 1px solid transparent;
+  }
+
+  .sidebar-item:hover {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text-primary);
+  }
+
+  .sidebar-item.active {
+    background: linear-gradient(90deg, rgba(0, 212, 170, 0.14), rgba(0, 212, 170, 0.03));
+    color: var(--accent-teal-light);
+  }
+
+  /* Active rail marker — a lit edge rather than a full border box, so the item
+     reads as selected without gaining a competing outline. */
+  .sidebar-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 18px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent-teal);
+    box-shadow: 0 0 12px rgba(0, 212, 170, 0.8);
+  }
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────────────────── */
+@keyframes breathe {
+  0%, 100% { transform: scale(1);    opacity: 0.6; }
+  50%      { transform: scale(1.35); opacity: 1; }
+}
+
+@keyframes breatheRing {
+  0%, 100% { transform: scale(1);   opacity: 0.2; }
+  50%      { transform: scale(1.5); opacity: 0.5; }
+}
+
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+@keyframes slideUp {
+  0%   { transform: translateY(12px); opacity: 0; }
+  100% { transform: translateY(0);    opacity: 1; }
+}
+
+@keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+
+.breathing-circle { animation: breathe 8s ease-in-out infinite; }
+.breathing-ring   { animation: breatheRing 8s ease-in-out infinite; }
+
+.page-enter { animation: slideUp 420ms var(--ease-enter) both; }
+
+/* Staggered entrance for grid children. Depth of 8 covers the widest row we
+   render; anything beyond simply arrives with the last delay. */
+.stagger > * { animation: slideUp 420ms var(--ease-enter) both; }
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 45ms; }
+.stagger > *:nth-child(3) { animation-delay: 90ms; }
+.stagger > *:nth-child(4) { animation-delay: 135ms; }
+.stagger > *:nth-child(5) { animation-delay: 180ms; }
+.stagger > *:nth-child(6) { animation-delay: 225ms; }
+.stagger > *:nth-child(n+7) { animation-delay: 270ms; }
+
+.recharts-tooltip-wrapper { outline: none; }
+
+/* Respect the OS setting — the entrance animations and lifts are decoration. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.local
+server/data/*.db
+server/data/*.db-*
+.DS_Store
+extension/vendor/
+brag-output/

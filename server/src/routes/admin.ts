@@ -1,0 +1,112 @@
+import { Router } from 'express';
+import type { DB } from '../db';
+import { resetToDemo } from '../seed/seed';
+
+const STATUSES = ['approved', 'needs_review', 'rejected'];
+
+// Human review of AI-drafted generic content. This is the only way a question
+// reaches `approved`. No auth: the demo runs locally with one operator.
+export function adminRoutes(db: DB) {
+  const router = Router();
+
+  router.get('/questions', (req, res) => {
+    const { status, skill } = req.query;
+    const rows = (db.prepare(`
+      SELECT q.id, q.slug, q.skill_id AS skillId, s.name AS skillName, q.case_type AS caseType, q.difficulty,
+             q.story_points AS storyPoints, q.format, q.prompt, q.options, q.answer_key AS answerKey, q.rubric,
+             q.review_status AS reviewStatus, q.created_by AS createdBy
+      FROM questions q JOIN skills s ON s.id = q.skill_id
+      WHERE q.layer = 'generic'
+        AND (@status IS NULL OR q.review_status = @status)
+        AND (@skill IS NULL OR q.skill_id = @skill)
+      ORDER BY s.name, q.difficulty, q.id`).all({ status: status ?? null, skill: skill ?? null }) as any[])
+      .map(q => ({
+        ...q,
+        options: q.options ? JSON.parse(q.options) : null,
+        answerKey: JSON.parse(q.answerKey),
+        rubric: q.rubric ? JSON.parse(q.rubric) : null,
+      }));
+    res.json({ questions: rows, counts: counts(db, 'questions', `layer = 'generic'`) });
+  });
+
+  router.get('/primers', (_req, res) => {
+    const primers = db.prepare(`
+      SELECT s.id, s.slug, s.title, s.primary_skill AS skillId, k.name AS skillName, s.difficulty, s.body,
+             s.review_status AS reviewStatus, s.created_by AS createdBy
+      FROM sources s JOIN skills k ON k.id = s.primary_skill
+      WHERE s.type = 'primer' ORDER BY k.name, s.difficulty, s.id`).all();
+    res.json({ primers, counts: counts(db, 'sources', `type = 'primer'`) });
+  });
+
+  // Approved bank questions per skill and difficulty, so a reviewer can see where
+  // the bank is thin before a daily set runs short.
+  router.get('/coverage', (_req, res) => {
+    const rows = db.prepare(`
+      SELECT s.id AS skillId, s.name AS skillName, q.difficulty, q.review_status AS status, COUNT(*) AS n
+      FROM questions q JOIN skills s ON s.id = q.skill_id
+      WHERE q.layer = 'generic' GROUP BY s.id, q.difficulty, q.review_status`).all() as { skillId: string; skillName: string; difficulty: number; status: string; n: number }[];
+    const skills = db.prepare('SELECT id, name FROM skills ORDER BY name').all() as { id: string; name: string }[];
+    res.json({
+      skills: skills.map(s => ({
+        skillId: s.id, name: s.name,
+        byDifficulty: [1, 2, 3, 4, 5].map(difficulty => {
+          const of = (status: string) => rows.find(r => r.skillId === s.id && r.difficulty === difficulty && r.status === status)?.n ?? 0;
+          return { difficulty, approved: of('approved'), needsReview: of('needs_review'), rejected: of('rejected') };
+        }),
+      })),
+    });
+  });
+
+  // Questions written from students' own captures. They stay in that student's
+  // personal layer; this list is for oversight and nothing here promotes them.
+  router.get('/generated', (_req, res) => {
+    const rows = (db.prepare(`
+      SELECT q.id, q.user_id AS userId, u.name AS studentName, q.skill_id AS skillId, s.name AS skillName, q.difficulty, q.format,
+             q.prompt, q.options, q.answer_key AS answerKey, q.rubric, q.created_by AS createdBy, src.title AS sourceTitle
+      FROM questions q JOIN skills s ON s.id = q.skill_id JOIN users u ON u.id = q.user_id
+      LEFT JOIN chunks c ON c.id = q.source_chunk_id LEFT JOIN sources src ON src.id = c.source_id
+      WHERE q.layer = 'personal' ORDER BY q.id DESC`).all() as any[])
+      .map(q => ({
+        ...q,
+        options: q.options ? JSON.parse(q.options) : null,
+        answerKey: JSON.parse(q.answerKey),
+        rubric: q.rubric ? JSON.parse(q.rubric) : null,
+      }));
+    res.json({ questions: rows });
+  });
+
+  // Back to the state the demo script starts from. Everything the demo student
+  // did since the last reset is deleted. The custom header keeps another website
+  // from triggering this with a plain cross-site form post.
+  router.post('/demo-reset', async (req, res, next) => {
+    if (req.get('X-ComeUnity-Confirm') !== 'demo-reset') return res.status(400).json({ error: 'confirmation header missing' });
+    try {
+      res.json({ ok: true, seed: await resetToDemo(db) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  const review = (table: 'questions' | 'sources', scope: string) => {
+    router.post(`/${table === 'questions' ? 'questions' : 'primers'}/bulk-approve`, (_req, res) => {
+      const { changes } = db.prepare(`UPDATE ${table} SET review_status = 'approved' WHERE ${scope} AND review_status = 'needs_review'`).run();
+      res.json({ changed: changes, counts: counts(db, table, scope) });
+    });
+    router.post(`/${table === 'questions' ? 'questions' : 'primers'}/:id/review`, (req, res) => {
+      const { status } = req.body ?? {};
+      if (!STATUSES.includes(status)) return res.status(400).json({ error: `status must be one of ${STATUSES.join(', ')}` });
+      const { changes } = db.prepare(`UPDATE ${table} SET review_status = ? WHERE id = ? AND ${scope}`).run(status, req.params.id);
+      if (!changes) return res.status(404).json({ error: 'not found' });
+      res.json({ id: Number(req.params.id), reviewStatus: status, counts: counts(db, table, scope) });
+    });
+  };
+  review('questions', `layer = 'generic'`);
+  review('sources', `type = 'primer'`);
+
+  return router;
+}
+
+function counts(db: DB, table: string, scope: string) {
+  const rows = db.prepare(`SELECT review_status AS status, COUNT(*) AS n FROM ${table} WHERE ${scope} GROUP BY review_status`).all() as { status: string; n: number }[];
+  return Object.fromEntries(STATUSES.map(s => [s, rows.find(r => r.status === s)?.n ?? 0]));
+}

@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Check, RotateCcw, Undo2, X } from 'lucide-react';
+import AnimatedTabs from '../ported/stratedge/components/AnimatedTabs';
+
+type Status = 'approved' | 'needs_review' | 'rejected';
+type Counts = Record<Status, number>;
+interface Question {
+  id: number; skillId: string; skillName: string; difficulty: number; storyPoints: number; format: string; prompt: string;
+  options: string[] | null; answerKey: any; rubric: string[] | null; reviewStatus: Status;
+}
+interface Primer { id: number; title: string; skillName: string; difficulty: number; body: string; reviewStatus: Status }
+interface Generated extends Omit<Question, 'reviewStatus' | 'storyPoints'> { studentName: string; sourceTitle: string | null; createdBy: string }
+interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: number; approved: number; needsReview: number; rejected: number }[] }
+type Kind = 'questions' | 'primers' | 'generated';
+
+const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }];
+// Fewer approved questions than this at a skill and difficulty is flagged as thin.
+const THIN = 1;
+const FILTERS = [
+  { id: 'needs_review', label: 'Needs review' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'rejected', label: 'Rejected' },
+];
+
+function answerText(q: Pick<Question, 'format' | 'options' | 'answerKey'>): string {
+  if (q.format === 'mcq') return q.options?.[q.answerKey.correct] ?? '';
+  if (q.format === 'numeric') return `${q.answerKey.value}${q.answerKey.unit ? ` ${q.answerKey.unit}` : ''}`;
+  return q.answerKey.model_answer;
+}
+
+const reviewButton = 'flex items-center gap-xs rounded-sm border border-subtle px-sm py-xs text-sm';
+
+function ReviewButtons({ current, onReview }: { current: Status; onReview: (status: Status) => void }) {
+  if (current !== 'needs_review') {
+    return (
+      <div className="flex shrink-0 gap-xs">
+        <button onClick={() => onReview('needs_review')} className={`${reviewButton} hover:border-amber hover:text-amber`}><Undo2 size={12} /> Back to review</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 gap-xs">
+      <button onClick={() => onReview('approved')} aria-label="Approve" className="flex items-center gap-xs rounded-sm border border-subtle px-sm py-xs text-sm hover:border-teal hover:text-teal"><Check size={12} /> Approve</button>
+      <button onClick={() => onReview('rejected')} aria-label="Reject" className="flex items-center gap-xs rounded-sm border border-subtle px-sm py-xs text-sm hover:border-rose hover:text-rose"><X size={12} /> Reject</button>
+    </div>
+  );
+}
+
+export default function AdminPage({ onReset }: { onReset?: () => void }) {
+  const [kind, setKind] = useState<Kind>('questions');
+  const [filter, setFilter] = useState<Status>('needs_review');
+  const [skill, setSkill] = useState('');
+  const [items, setItems] = useState<(Question | Primer)[]>([]);
+  const [generated, setGenerated] = useState<Generated[]>([]);
+  const [coverage, setCoverage] = useState<Coverage[]>([]);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [error, setError] = useState('');
+  const [resetting, setResetting] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [res, cover] = await Promise.all([
+        fetch(`/api/admin/${kind}`).then(r => r.json()),
+        fetch('/api/admin/coverage').then(r => r.json()),
+      ]);
+      if (kind === 'generated') setGenerated(res.questions);
+      else { setItems(res[kind]); setCounts(res.counts); }
+      setCoverage(cover.skills);
+      setError('');
+    } catch {
+      setError('The API is not reachable.');
+    }
+  }, [kind]);
+
+  const resetDemo = async () => {
+    if (!window.confirm('Reset to the demo state? Everything the demo student has done since the last reset is deleted.')) return;
+    setResetting(true);
+    const res = await fetch('/api/admin/demo-reset', { method: 'POST', headers: { 'X-ComeUnity-Confirm': 'demo-reset' } }).catch(() => null);
+    setResetting(false);
+    if (!res?.ok) return setError('The reset did not run.');
+    onReset ? onReset() : await load();
+  };
+
+  useEffect(() => { load(); }, [load]);
+
+  const post = async (path: string, body?: unknown) => {
+    const res = await fetch(`/api/admin/${kind}/${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}),
+    });
+    if (!res.ok) setError('That change was not saved.');
+    await load();
+  };
+
+  const visible = items.filter(item => item.reviewStatus === filter && (kind !== 'questions' || !skill || (item as Question).skillId === skill));
+  const shownGenerated = generated.filter(q => !skill || q.skillId === skill);
+  const empty = kind === 'generated' ? shownGenerated.length === 0 : visible.length === 0;
+
+  return (
+    <section className="space-y-lg">
+      <header className="space-y-sm">
+        <h1 className="font-serif text-3xl">Admin review</h1>
+        <p className="max-w-2xl text-md text-ink-secondary">All generic content is AI-drafted and starts as needs review. Only what a person approves here goes into students' daily question sets.</p>
+      </header>
+
+      <details className="rounded-lg border border-subtle bg-surface p-lg">
+        <summary className="cursor-pointer text-base">Approved bank questions by skill and difficulty</summary>
+        <table className="mt-md w-full text-sm">
+          <thead>
+            <tr className="border-b border-subtle text-left font-mono text-xs text-ink-tertiary">
+              <th className="py-xs font-normal">Skill</th>
+              {[1, 2, 3, 4, 5].map(d => <th key={d} className="py-xs text-right font-normal">Difficulty {d}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {coverage.map(c => (
+              <tr key={c.skillId} className="border-b border-subtle">
+                <td className="py-xs">{c.name}</td>
+                {c.byDifficulty.map(d => (
+                  <td key={d.difficulty} className={`py-xs text-right font-mono ${d.approved < THIN ? 'text-amber' : ''}`}
+                    title={`${d.needsReview} need review, ${d.rejected} rejected`}>
+                    {d.approved}{d.needsReview > 0 && <span className="text-ink-tertiary"> +{d.needsReview}</span>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-sm text-xs text-ink-tertiary">Approved, then +waiting for review. Amber means no approved question there. A card needs one question of difficulty 4 or above to reach Done.</p>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-md">
+        <AnimatedTabs items={KINDS} value={kind} onChange={(id: string) => setKind(id as Kind)} ariaLabel="Content type" />
+        {kind !== 'generated' && <AnimatedTabs
+          size="sm"
+          items={FILTERS.map(f => ({ ...f, label: `${f.label} (${counts?.[f.id as Status] ?? 0})` }))}
+          value={filter}
+          onChange={(id: string) => setFilter(id as Status)}
+          ariaLabel="Review status"
+        />}
+        {kind !== 'primers' && (
+          <select value={skill} onChange={e => setSkill(e.target.value)} aria-label="Skill"
+            className="rounded-md border border-subtle bg-surface px-md py-xs text-sm">
+            <option value="">All skills</option>
+            {coverage.map(c => <option key={c.skillId} value={c.skillId}>{c.name}</option>)}
+          </select>
+        )}
+        <div className="ml-auto flex flex-wrap gap-sm">
+          {kind !== 'generated' && (
+            <button
+              onClick={() => post('bulk-approve')}
+              disabled={!counts?.needs_review}
+              className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas disabled:opacity-40"
+            >
+              Approve all {counts?.needs_review ?? 0} for the demo
+            </button>
+          )}
+          <button onClick={resetDemo} disabled={resetting}
+            className="flex items-center gap-xs rounded-md border border-subtle px-lg py-sm text-base hover:border-rose hover:text-rose disabled:opacity-40">
+            <RotateCcw size={14} /> {resetting ? 'Resetting…' : 'Reset to demo state'}
+          </button>
+        </div>
+      </div>
+
+      {kind === 'generated' && (
+        <p className="max-w-2xl text-sm text-ink-secondary">
+          Questions written from a student's own captures. They are asked only to that student and never enter the shared bank, so there is nothing to approve here.
+        </p>
+      )}
+      {error && <p className="text-rose">{error}</p>}
+      {!error && empty && <p className="text-ink-tertiary">Nothing here.</p>}
+
+      <div className="space-y-sm">
+        {kind === 'questions' && (visible as Question[]).map(q => (
+          <article key={q.id} className="space-y-sm rounded-lg border border-subtle bg-surface p-lg">
+            <div className="flex items-start justify-between gap-md">
+              <div className="space-y-xs">
+                <p className="font-mono text-xs text-ink-tertiary">{q.skillName} · difficulty {q.difficulty} · {q.storyPoints} pts · {q.format}</p>
+                <p className="text-md">{q.prompt}</p>
+              </div>
+              <ReviewButtons current={filter} onReview={status => post(`${q.id}/review`, { status })} />
+            </div>
+            {q.options && <ol className="list-decimal pl-lg text-base text-ink-secondary">{q.options.map(o => <li key={o}>{o}</li>)}</ol>}
+            <p className="text-base"><span className="text-ink-tertiary">Answer: </span>{answerText(q)}</p>
+            {q.answerKey.explanation && <p className="text-sm text-ink-secondary">{q.answerKey.explanation}</p>}
+            {q.rubric && <ul className="list-disc pl-lg text-sm text-ink-secondary">{q.rubric.map(r => <li key={r}>{r}</li>)}</ul>}
+          </article>
+        ))}
+        {kind === 'generated' && shownGenerated.map(q => (
+          <article key={q.id} className="space-y-sm rounded-lg border border-subtle bg-surface p-lg">
+            <p className="font-mono text-xs text-ink-tertiary">
+              {q.studentName} · {q.skillName} · difficulty {q.difficulty} · {q.format}
+              {q.sourceTitle && ` · from "${q.sourceTitle}"`}
+            </p>
+            <p className="text-md">{q.prompt}</p>
+            {q.options && <ol className="list-decimal pl-lg text-base text-ink-secondary">{q.options.map(o => <li key={o}>{o}</li>)}</ol>}
+            <p className="text-base"><span className="text-ink-tertiary">Answer: </span>{answerText(q)}</p>
+          </article>
+        ))}
+        {kind === 'primers' && (visible as Primer[]).map(p => (
+          <article key={p.id} className="space-y-sm rounded-lg border border-subtle bg-surface p-lg">
+            <div className="flex items-start justify-between gap-md">
+              <div className="space-y-xs">
+                <p className="font-mono text-xs text-ink-tertiary">{p.skillName} · difficulty {p.difficulty}</p>
+                <p className="text-md font-semibold">{p.title}</p>
+              </div>
+              <ReviewButtons current={filter} onReview={status => post(`${p.id}/review`, { status })} />
+            </div>
+            <p className="whitespace-pre-line text-base text-ink-secondary">{p.body}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

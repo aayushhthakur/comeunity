@@ -1,0 +1,101 @@
+import { config } from '@comeunity/shared';
+import type { DB } from '../db';
+import type { Embedder } from '../llm';
+import { chunkText } from './chunk';
+import { contentHash, type LakeCache } from './cache';
+import { tagChunk, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
+import { fromBlob, toBlob } from './vector';
+
+export interface IngestInput {
+  userId: number;
+  lake: 'generic' | 'personal' | 'professor';
+  title: string;
+  type: 'primer' | 'youtube' | 'article' | 'pdf' | 'slides' | 'video';
+  text: string;
+  url?: string | null;
+  slug?: string | null;
+  primarySkill?: string | null;
+  difficulty?: number | null;
+  reviewStatus: 'approved' | 'needs_review' | 'rejected';
+  createdBy: 'human' | 'ai' | 'student' | 'professor';
+  capturedAt: string;
+}
+
+export function loadSkills(db: DB): SkillRef[] {
+  return (db.prepare('SELECT id, name, description, keywords FROM skills ORDER BY id').all() as any[])
+    .map(s => ({ ...s, keywords: JSON.parse(s.keywords) }));
+}
+
+// The one store-and-tag pipeline: chunk, embed, tag, write. Generic primers and
+// captured content both go through it, so the lake is built by the real code.
+export async function ingestSource(
+  db: DB,
+  input: IngestInput,
+  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache },
+) {
+  const { embedder, skills, cache } = deps;
+  const chunks = chunkText(input.text);
+
+  const resolved: { text: string; hash: string; vector: Buffer; model: string; tags: Tags }[] = [];
+  const toEmbed: number[] = [];
+  for (const [i, text] of chunks.entries()) {
+    const hash = contentHash(text);
+    const hit = cache?.[hash];
+    // An offline run reuses whatever is cached. A live run replaces offline vectors.
+    const usableEmbedding = hit && (hit.embedModel === embedder.model || !embedder.live);
+    const usableTags = hit && (hit.tagger !== LOCAL_TAGGER || activeTagger() === LOCAL_TAGGER);
+    const tags = usableTags ? hit.tags : await tagChunk(text, skills, input.primarySkill ?? undefined);
+    resolved.push({
+      text, hash, tags,
+      vector: usableEmbedding ? Buffer.from(hit.embedding, 'base64') : Buffer.alloc(0),
+      model: usableEmbedding ? hit.embedModel : embedder.model,
+    });
+    if (!usableEmbedding) toEmbed.push(i);
+  }
+
+  if (toEmbed.length) {
+    const vectors = await embedder.embed(toEmbed.map(i => resolved[i].text));
+    toEmbed.forEach((i, n) => { resolved[i].vector = toBlob(vectors[n]); });
+  }
+
+  const write = db.transaction(() => {
+    const { lastInsertRowid: sourceId } = db.prepare(`
+      INSERT INTO sources (user_id, lake, url, slug, title, type, primary_skill, difficulty, body, review_status, created_by, captured_at)
+      VALUES (@userId, @lake, @url, @slug, @title, @type, @primarySkill, @difficulty, @text, @reviewStatus, @createdBy, @capturedAt)
+    `).run({ url: null, slug: null, primarySkill: null, difficulty: null, ...input });
+
+    const insertChunk = db.prepare(`
+      INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insertTag = db.prepare('INSERT INTO chunk_skill_tags (user_id, chunk_id, skill_id, relevance) VALUES (?, ?, ?, ?)');
+    resolved.forEach((chunk, ord) => {
+      const { lastInsertRowid: chunkId } = insertChunk.run(
+        input.userId, sourceId, input.lake, ord, chunk.text, chunk.hash, chunk.vector, chunk.model);
+      for (const [skillId, relevance] of Object.entries(chunk.tags)) {
+        insertTag.run(input.userId, chunkId, skillId, relevance);
+      }
+      if (cache) {
+        cache[chunk.hash] = {
+          embedding: chunk.vector.toString('base64'),
+          embedModel: chunk.model,
+          tags: chunk.tags,
+          tagger: cache[chunk.hash]?.tags === chunk.tags ? cache[chunk.hash].tagger : activeTagger(),
+        };
+      }
+    });
+    return Number(sourceId);
+  });
+
+  return write();
+}
+
+// Best relevance per skill across a source's passages; the source is aligned if
+// any skill reaches the threshold.
+export function sourceAlignment(db: DB, sourceId: number) {
+  const rows = db.prepare(`
+    SELECT t.skill_id AS skillId, MAX(t.relevance) AS relevance
+    FROM chunk_skill_tags t JOIN chunks c ON c.id = t.chunk_id
+    WHERE c.source_id = ? GROUP BY t.skill_id ORDER BY relevance DESC`).all(sourceId) as { skillId: string; relevance: number }[];
+  return { tags: rows, aligned: rows.some(r => r.relevance >= config.lake.alignmentThreshold) };
+}
+

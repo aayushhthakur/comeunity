@@ -1,0 +1,20 @@
+[
+  { "id": "profitability", "name": "Profitability", "domain": "consulting", "description": "Diagnose why profit moved by breaking it into revenue and cost drivers and isolating the root cause.",
+    "keywords": ["profit", "profitability", "margin", "revenue", "fixed cost", "variable cost", "break-even", "contribution", "cost structure"] },
+  { "id": "market-entry", "name": "Market entry", "domain": "consulting", "description": "Decide whether, where and how a company should enter a new market or geography.",
+    "keywords": ["market entry", "enter", "entry", "new market", "entrant", "barrier", "barriers", "joint venture", "greenfield", "geography", "localisation"] },
+  { "id": "mna", "name": "M&A", "domain": "consulting", "description": "Evaluate acquisitions and mergers: strategic fit, valuation, synergies and integration risk.",
+    "keywords": ["acquisition", "acquire", "acquirer", "merger", "m&a", "target", "synergy", "synergies", "due diligence", "integration", "valuation", "premium"] },
+  { "id": "pricing", "name": "Pricing", "domain": "consulting", "description": "Set and change prices using cost, value and competitor reference points, and read elasticity.",
+    "keywords": ["price", "pricing", "elasticity", "willingness to pay", "discount", "premium", "value-based", "bundle", "price war"] },
+  { "id": "growth", "name": "Growth strategy", "domain": "consulting", "description": "Find and prioritise sources of growth across customers, products, channels and geographies.",
+    "keywords": ["growth", "grow", "ansoff", "adjacency", "adjacent", "cross-sell", "upsell", "retention", "churn", "share of wallet", "new segment"] },
+  { "id": "market-sizing", "name": "Market sizing / estimation", "domain": "consulting", "description": "Estimate quantities top-down or bottom-up with stated assumptions and a sanity check.",
+    "keywords": ["market size", "market sizing", "estimate", "estimation", "top-down", "bottom-up", "assumption", "sanity check", "population", "tam"] },
+  { "id": "operations", "name": "Operations", "domain": "consulting", "description": "Improve throughput, capacity, quality and cost in a process by locating the bottleneck.",
+    "keywords": ["operations", "bottleneck", "throughput", "capacity", "utilisation", "inventory", "supply chain", "lead time", "process", "lean", "quality"] },
+  { "id": "competitive-dynamics", "name": "Competitive dynamics", "domain": "consulting", "description": "Read industry structure and anticipate how rivals respond to a move.",
+    "keywords": ["competitor", "competitors", "competitive", "rival", "rivals", "five forces", "industry structure", "moat", "retaliation", "market share", "game theory"] },
+  { "id": "fit", "name": "Fit / behavioural", "domain": "consulting", "description": "Tell structured, specific stories about leadership, teamwork, failure and motivation.",
+    "keywords": ["behavioural", "fit interview", "star", "leadership", "teamwork", "conflict", "failure", "motivation", "why consulting", "feedback"] }
+]

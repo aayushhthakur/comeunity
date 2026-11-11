@@ -1,0 +1,1134 @@
+[
+ {
+  "slug": "prof-first-branch",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "A retailer's profit fell 15% while revenue stayed flat. Which branch of the profit tree should you examine next?",
+  "options": [
+   "Price per unit",
+   "Sales volume",
+   "Costs",
+   "Customer satisfaction"
+  ],
+  "answer_key": {
+   "correct": 2,
+   "explanation": "Profit = revenue - cost. If revenue is flat, the fall must come from cost."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-contribution",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A product sells at 50 and has a variable cost of 30 per unit. What is the contribution per unit?",
+  "answer_key": {
+   "value": 20,
+   "unit": "per unit",
+   "explanation": "50 - 30 = 20."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-breakeven",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A business has annual fixed costs of 900,000. Price is 120 per unit and variable cost is 75 per unit. How many units must it sell a year to break even?",
+  "answer_key": {
+   "value": 20000,
+   "unit": "units",
+   "explanation": "Contribution = 45. 900,000 / 45 = 20,000."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-mix-margin",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "Product A has a 40% margin and product B a 10% margin. Next year sales are 40 of A and 60 of B, with margins unchanged. What is the blended margin, in percent?",
+  "answer_key": {
+   "value": 22,
+   "unit": "percent",
+   "explanation": "Profit = 16 + 6 = 22 on sales of 100."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-mix-diagnosis",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "Every product in a company held its margin last year, yet the company's total margin fell. What is the most likely explanation?",
+  "options": [
+   "Fixed costs fell",
+   "Sales shifted toward lower-margin products",
+   "Prices rose across the range",
+   "The market grew"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Stable product margins with a falling total point to mix shift."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-automation",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A plant sells 200,000 units at 50, with variable cost 20 and fixed cost 4 million a year, for a profit of 2 million. Automation adds 1 million to fixed cost and cuts variable cost by 4 per unit. How many units must it sell to keep profit at 2 million?",
+  "answer_key": {
+   "value": 205882,
+   "unit": "units",
+   "explanation": "New contribution = 34. Required contribution = 5m + 2m = 7m. 7,000,000 / 34 = 205,882."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-bakery-case",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "open",
+  "prompt": "A regional bakery chain's operating margin fell from 14% to 9% in two years while revenue grew 10%. Lay out how you would diagnose this, and state the first three data cuts you would ask for.",
+  "rubric": [
+   "Structures the problem as revenue and cost drivers before asking for data",
+   "Asks for cuts by product, store or channel rather than only company totals",
+   "Tests mix shift as well as cost inflation",
+   "Compares with a benchmark such as competitors or prior years",
+   "Ends with how the finding would change the recommendation"
+  ],
+  "answer_key": {
+   "model_answer": "Split margin into price, mix and cost per unit. Ask for margin by product line, by store cohort (new vs old), and cost per unit by input over two years. Growth may have come from new low-margin stores or products. Compare with competitors to separate industry from company effects."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "prof-steel-case",
+  "skill": "profitability",
+  "case_type": "profitability",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A steel maker's profit fell 30% in a year when demand was flat, input costs rose 12% and two rivals kept their margins. Give your hypothesis tree and a recommendation for what you would do if the cause proved to be poor raw-material contracts.",
+  "rubric": [
+   "Uses the rivals' stable margins to rule out a purely external cause",
+   "Builds a tree that isolates price, volume, mix and cost",
+   "Quantifies or asks to quantify the size of each driver",
+   "Distinguishes one-time from structural causes",
+   "Recommendation addresses the stated root cause with short and long-term actions"
+  ],
+  "answer_key": {
+   "model_answer": "Rivals held margin under the same input inflation, so the cause is company-specific: procurement terms, lower pass-through pricing or weaker mix. If contracts are the cause, renegotiate or re-tender in the short term and move to indexed long-term contracts or backward integration in the long term."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-first-question",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "A client asks whether to enter a new country. Which question should come first?",
+  "options": [
+   "Should we use a joint venture?",
+   "Is the market attractive, and can we win there?",
+   "Who should run the local office?",
+   "What should our launch campaign say?"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Establish the prize and the ability to win before discussing entry mode."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-mode-regulation",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "A country's rules require foreign firms to hold less than 50% of local operations. Which entry mode best fits?",
+  "options": [
+   "Wholly owned greenfield",
+   "Full acquisition",
+   "Joint venture with a local partner",
+   "Pure exporting with no local presence"
+  ],
+  "answer_key": {
+   "correct": 2,
+   "explanation": "A foreign ownership cap points toward a joint venture if local presence is needed."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-share-needed",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A market is worth 2,000 crore a year. The client needs 150 crore of annual revenue to break even there. What market share does that require, in percent?",
+  "answer_key": {
+   "value": 7.5,
+   "unit": "percent",
+   "explanation": "150 / 2,000 = 7.5%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-barrier-advantage",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "Which barrier makes the strongest case for this client entering a market?",
+  "options": [
+   "A barrier that blocks everyone equally",
+   "A barrier that blocks rivals but that the client can already clear",
+   "No barriers at all",
+   "A barrier that only the client faces"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "An asymmetric barrier protects the client once it is in."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-payback",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "Entering a 500 crore market costs 60 crore upfront. The client expects 8% share at a 25% contribution margin, with 4 crore of annual fixed cost. Ignoring discounting, how many years is the payback?",
+  "answer_key": {
+   "value": 10,
+   "unit": "years",
+   "explanation": "Revenue 40, contribution 10, less fixed 4 = 6 a year. 60 / 6 = 10 years."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-retaliation",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "An entry plan assumes 1 million units at a price of 100, variable cost 70 and fixed cost 15 million, for a profit of 15 million. If incumbents respond and price falls 15%, what is annual profit in millions, with volume unchanged?",
+  "answer_key": {
+   "value": 0,
+   "unit": "million",
+   "explanation": "New price 85, contribution 15, total 15m, less 15m fixed = 0.",
+   "tolerance_abs": 0.5
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-skincare-case",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "open",
+  "prompt": "An Indian direct-to-consumer skincare brand wants to enter South-East Asia next year. How would you decide whether to go, and which country first?",
+  "rubric": [
+   "Separates market attractiveness from ability to win",
+   "Names criteria to compare countries rather than picking one by instinct",
+   "Identifies what the brand's advantage would and would not carry over",
+   "Addresses entry mode only after establishing the case",
+   "Gives a clear recommendation with conditions or a first test"
+  ],
+  "answer_key": {
+   "model_answer": "Score countries on segment size, growth, online channel maturity, regulation and competition. Test whether the brand's advantage (formulation, cost, community) carries over. Start with a low-commitment test through marketplaces in the best-scoring country, with clear gates for scaling."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "entry-hospital-case",
+  "skill": "market-entry",
+  "case_type": "market_entry",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A private hospital chain in metros is considering entry into tier-2 Indian cities, where incomes are lower, specialists are scarce and a few trusted local hospitals dominate. Should it enter, and how?",
+  "rubric": [
+   "Tests the economics at realistic local prices rather than metro prices",
+   "Identifies specialist supply as a constraint and proposes how to address it",
+   "Considers acquiring or partnering with a trusted local hospital versus building",
+   "Anticipates how the incumbents would respond",
+   "States a recommendation, the conditions and how success would be measured"
+  ],
+  "answer_key": {
+   "model_answer": "Enter selectively, in cities with enough insured or paying patients. Acquire or partner with a trusted local hospital rather than build, as trust and specialists are the barriers. Use a hub and spoke model for specialists from metro sites, and require a break-even share before expanding."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-floor",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "Which reference point sets the long-run floor for a price?",
+  "options": [
+   "Customer value",
+   "Competitor price",
+   "Cost",
+   "The list price"
+  ],
+  "answer_key": {
+   "correct": 2,
+   "explanation": "Below cost, each sale loses money."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-ceiling",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "A machine saves a customer 10 lakh a year compared with their next-best alternative. What does that figure represent for pricing?",
+  "options": [
+   "The cost floor",
+   "The ceiling set by customer value",
+   "The competitor reference",
+   "The variable cost"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Value relative to the next-best alternative caps what the customer will pay."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-elasticity-calc",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A 5% price rise causes a 15% drop in volume. What is the size of the price elasticity, ignoring the sign?",
+  "answer_key": {
+   "value": 3,
+   "unit": "",
+   "explanation": "15 / 5 = 3."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-max-loss",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A product sells at 200 with variable cost 140. If price rises by 20, what is the largest percentage volume drop the company can absorb without total contribution falling?",
+  "answer_key": {
+   "value": 25,
+   "unit": "percent",
+   "explanation": "Contribution goes from 60 to 80. 60 / 80 = 0.75, so volume can fall 25%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-cut-volume",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A product sells at 100 with variable cost 70. If price is cut by 10%, by what percentage must volume rise to keep total contribution the same?",
+  "answer_key": {
+   "value": 50,
+   "unit": "percent",
+   "explanation": "Contribution goes from 30 to 20. 30 / 20 = 1.5, so volume must rise 50%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-war-response",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "A rival cuts price by 10%. What should you establish before responding?",
+  "options": [
+   "Whether your own list price is rounded",
+   "Whether the rival can sustain it and whether customers will actually switch",
+   "Whether your advertising agency agrees",
+   "Whether the cut was announced publicly"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Matching a cut that cannot last, or that moves few customers, gives away margin for nothing."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-pocket",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "List price is 1,000. The customer gets a 15% invoice discount, a 5% rebate on the invoice price, and the company pays freight of 40 per unit. What is the pocket price per unit?",
+  "answer_key": {
+   "value": 767.5,
+   "unit": "per unit",
+   "explanation": "Invoice 850. Rebate 42.5 leaves 807.5. Less freight 40 = 767.5."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "pricing-saas-case",
+  "skill": "pricing",
+  "case_type": "pricing",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A B2B software firm charges per seat. Large customers are consolidating seats and revenue per customer is falling, while usage per seat is rising fast. Should it move to usage-based pricing? Explain how you would decide and how you would roll it out.",
+  "rubric": [
+   "Connects the pricing metric to the value customers receive",
+   "Models the revenue impact by customer segment, including who loses",
+   "Considers budget predictability from the buyer's view",
+   "Addresses migration of existing customers and competitor response",
+   "Reaches a clear recommendation, such as a hybrid, with a phased rollout"
+  ],
+  "answer_key": {
+   "model_answer": "Usage tracks value better here, but pure usage makes customer budgets unpredictable. Recommend a hybrid: a platform fee with included usage, then overage. Model it across segments, test it on new customers first, then migrate existing accounts with a transition period and price protection."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-top-down",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "What does a top-down estimate start from?",
+  "options": [
+   "A single store or customer",
+   "A large known number that is then filtered",
+   "A competitor's annual report only",
+   "A survey of the client's staff"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Top-down filters a large known number; bottom-up multiplies from one unit."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-toothpaste",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A city has 10 million people. 90% brush daily and each uses 6 tubes of toothpaste a year. How many tubes are sold a year, in millions?",
+  "answer_key": {
+   "value": 54,
+   "unit": "million",
+   "explanation": "10m x 0.9 x 6 = 54m."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-sanity",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "Your estimate implies that a typical household spends a third of its income on bottled water. What should you do?",
+  "options": [
+   "Present it, since the arithmetic is right",
+   "Revisit the assumptions, as the result fails a per-household check",
+   "Round it to a simpler number",
+   "Add more customer segments"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "A result that fails a per-person or per-household check means an assumption is wrong."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-car-wash",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A city has 5 million people and an average household size of 5. 60% of households own a car, each washed twice a month at 200 per wash. What is the annual car-wash market, in crore? (1 crore = 10 million)",
+  "answer_key": {
+   "value": 288,
+   "unit": "crore",
+   "explanation": "1m households x 0.6 = 600k cars. x 24 washes = 14.4m washes. x 200 = 2.88bn = 288 crore."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-salon",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A city has 400 salons with 4 chairs each. A chair can do 2 haircuts an hour, salons open 10 hours a day, and chairs are used 50% of the time. How many haircuts happen a day?",
+  "answer_key": {
+   "value": 16000,
+   "unit": "haircuts",
+   "explanation": "400 x 4 x 2 x 10 x 0.5 = 16,000."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-cab-reconcile",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A city has 20,000 cabs serving 300,000 trips a day. A cab can do 25 trips a day at full use. If demand doubles and you want cabs at 75% utilisation, how many additional cabs are needed?",
+  "answer_key": {
+   "value": 12000,
+   "unit": "cabs",
+   "explanation": "Demand 600,000. Per cab: 25 x 0.75 = 18.75. Needs 32,000 cabs, so 12,000 more."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-ev-chargers",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "open",
+  "prompt": "Estimate how many public EV charging points India would need in five years. State your method and assumptions, and sanity-check the answer.",
+  "rubric": [
+   "Chooses and states a clear top-down or bottom-up route",
+   "Segments by vehicle type, as two-wheelers and cars behave differently",
+   "States assumptions with units at each step",
+   "Accounts for home charging and charger utilisation",
+   "Performs a sanity check and names the most sensitive assumption"
+  ],
+  "answer_key": {
+   "model_answer": "Estimate the EV fleet by type, then the share of energy needing public charging, then sessions per day, divided by sessions per charger at a realistic utilisation. Most two-wheelers charge at home. Check against the ratio of EVs per charger in other markets, and name fleet size as the most sensitive input."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "sizing-uniforms",
+  "skill": "market-sizing",
+  "case_type": "estimation",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "Estimate the annual spend on school uniforms in India, then say how that number would change your advice to a textile company weighing entry.",
+  "rubric": [
+   "Builds from enrolled students, split by school type or income",
+   "Includes uniform sets per year and price per set with units",
+   "Reconciles or checks the result with a second route or a per-student check",
+   "Identifies the fragmented or addressable portion, not only the total",
+   "Links the number to a recommendation about the entry decision"
+  ],
+  "answer_key": {
+   "model_answer": "Enrolled students x share in schools requiring uniforms x sets per year x price per set, with separate lines for government and private schools. Government supply is often tendered, so the addressable pool is smaller than the total. Use the addressable portion and likely margin to judge entry."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-value-test",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "When does an acquisition create value for the buyer's shareholders?",
+  "options": [
+   "When revenue of the combined firm rises",
+   "When synergies exceed the premium paid",
+   "When the target is profitable",
+   "When the deal is paid in shares"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "The buyer gains only if synergies are worth more than the premium over standalone value."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-premium-pct",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A target worth 800 on its own is bought for 1,000. What is the acquisition premium, in percent?",
+  "answer_key": {
+   "value": 25,
+   "unit": "percent",
+   "explanation": "200 / 800 = 25%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-synergy-reliability",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "Which synergies should you generally trust most in a deal model?",
+  "options": [
+   "Revenue from cross-selling",
+   "Cost from removing duplicated functions",
+   "Revenue from brand halo",
+   "Revenue from entering new markets later"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Cost synergies are within management's control; revenue synergies rely on customers changing behaviour."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-synergy-needed",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A target worth 500 alone is bought for 650, with 30 of one-off integration cost. What present value of synergies does the deal need to break even?",
+  "answer_key": {
+   "value": 180,
+   "unit": "",
+   "explanation": "Premium 150 + integration 30 = 180."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-red-flag",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "Which diligence finding most threatens a deal's valuation?",
+  "options": [
+   "The target uses a different accounting software",
+   "Two customers provide half of revenue and can exit on a change of ownership",
+   "The target's office lease renews next year",
+   "The target has a different logo style"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Concentrated revenue that can leave on change of control is a direct valuation risk."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-max-premium",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A deal delivers cost synergies of 40 a year in perpetuity starting next year, valued at a 10% discount rate, with 60 of one-off integration cost. What is the largest premium the buyer can pay before the deal destroys value?",
+  "answer_key": {
+   "value": 340,
+   "unit": "",
+   "explanation": "PV = 40 / 0.10 = 400. Less 60 = 340."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "mna-logistics-case",
+  "skill": "mna",
+  "case_type": "mna",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A large logistics company wants to buy a fast-growing route-optimisation software start-up at 12 times revenue. Should it? What would you check, and how would you integrate it if you went ahead?",
+  "rubric": [
+   "Tests the rationale against alternatives such as partnering or building",
+   "Assesses whether the high price is justified by value specific to this buyer",
+   "Names key risks such as talent loss, and the loss of rival logistics customers",
+   "Gives a view on how far to integrate, keeping the start-up's speed",
+   "States a clear recommendation or maximum price"
+  ],
+  "answer_key": {
+   "model_answer": "Ask if a commercial partnership gives most of the benefit. Value the savings on the buyer's own network, plus revenue at risk because rival customers may leave. If buying, keep the start-up separate, with retention for key engineers. Walk away above the value justified by own-network savings."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-ansoff-cell",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "A bank starts selling insurance to its existing savings customers. Which Ansoff move is this?",
+  "options": [
+   "Market penetration",
+   "Product development",
+   "Market development",
+   "Diversification"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "New product, existing customers."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-ltv",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A customer contributes 1,200 a year and annual churn is 20%. Using the simple formula and ignoring discounting, what is lifetime value?",
+  "answer_key": {
+   "value": 6000,
+   "unit": "",
+   "explanation": "1,200 / 0.20 = 6,000."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-cac-decision",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "A customer is worth 6,000 over their lifetime and costs 7,500 to acquire. What follows?",
+  "options": [
+   "Scale the channel, since growth matters most",
+   "Each new customer destroys value until cost falls or value rises",
+   "Lifetime value is irrelevant to the decision",
+   "Raise the marketing budget to spread the cost"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Acquisition cost above lifetime value means faster growth creates bigger losses."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-gap",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "Revenue is 500 and the target is 800 in three years. The current business grows 10% a year. How much revenue must new initiatives supply in year three?",
+  "answer_key": {
+   "value": 134.5,
+   "unit": "",
+   "explanation": "500 x 1.1^3 = 665.5. 800 - 665.5 = 134.5."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-churn-mix",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A firm has 1,000 customers: 200 from a discount campaign with 50% churn and 800 others with 10% churn. What is overall churn, in percent?",
+  "answer_key": {
+   "value": 18,
+   "unit": "percent",
+   "explanation": "100 + 80 = 180 lost of 1,000 = 18%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "growth-dairy-case",
+  "skill": "growth",
+  "case_type": "growth",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A regional dairy brand wants to double revenue in five years. Its home state is near saturation in milk but under-indexed in curd and paneer. Build the growth plan and prioritise it.",
+  "rubric": [
+   "Sizes the gap between the current path and the target",
+   "Considers options close to the core before distant moves",
+   "Ranks options on size, ability to win and speed",
+   "Accounts for shared assets such as cold chain and distribution",
+   "Recommends two or three moves in sequence, with milestones"
+  ],
+  "answer_key": {
+   "model_answer": "Size the gap first. Prioritise value-added products in the home state, as they share cold chain and carry better margins. Then expand to neighbouring states reachable by the existing cold chain. Treat distant categories as later options, with gates based on share and margin."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-throughput",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A line has three steps with capacities of 120, 75 and 90 units an hour. What is the line's output per hour?",
+  "answer_key": {
+   "value": 75,
+   "unit": "units per hour",
+   "explanation": "The slowest step sets throughput."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-non-bottleneck",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "What happens if you double the speed of a step that is not the bottleneck?",
+  "options": [
+   "Output doubles",
+   "Output rises by half",
+   "Output is unchanged, and work queues elsewhere",
+   "Quality always falls"
+  ],
+  "answer_key": {
+   "correct": 2,
+   "explanation": "Throughput is set by the bottleneck."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-fixed-per-unit",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "numeric",
+  "prompt": "A plant has fixed cost of 12 million a year. What is fixed cost per unit when it makes 1 million units?",
+  "answer_key": {
+   "value": 12,
+   "unit": "per unit",
+   "explanation": "12m / 1m = 12."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-utilisation",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "numeric",
+  "prompt": "A call centre has 40 agents who can each handle 6 calls an hour, and it receives 180 calls an hour. What is utilisation, in percent?",
+  "answer_key": {
+   "value": 75,
+   "unit": "percent",
+   "explanation": "Capacity 240. 180 / 240 = 75%."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-high-utilisation",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "Why might a service centre running at 98% utilisation be a problem?",
+  "options": [
+   "Staff are underused",
+   "Queues grow sharply, since variation has nowhere to go",
+   "Fixed cost per unit is too high",
+   "Demand must be falling"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Near full capacity, small variations create long waits."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-landed-cost",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A far supplier costs 100 per unit, plus freight 6, duty of 10% of the unit price, holding 8 and markdowns 12. A near supplier costs 125 per unit, plus freight 2, no duty, holding 3 and markdowns 4. How much lower is the near supplier's total landed cost per unit?",
+  "answer_key": {
+   "value": 2,
+   "unit": "per unit",
+   "explanation": "Far: 100 + 6 + 10 + 8 + 12 = 136. Near: 125 + 2 + 3 + 4 = 134. Difference 2.",
+   "tolerance_abs": 0.01
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "ops-hospital-case",
+  "skill": "operations",
+  "case_type": "operations",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "A hospital's outpatient wait has doubled to two hours with no rise in patient numbers. Doctors say they are overloaded, while lab machines sit idle for much of the day. Diagnose this and recommend action.",
+  "rubric": [
+   "Maps the patient flow step by step",
+   "Locates the bottleneck with evidence rather than accepting the stated cause",
+   "Considers variation and scheduling, not only capacity",
+   "Prefers low-cost fixes before adding capacity",
+   "Gives a recommendation with a measure to track"
+  ],
+  "answer_key": {
+   "model_answer": "Map registration, consult, lab, report review and billing. Idle labs suggest work is held upstream, perhaps by batching or by doctors reviewing reports between consults. Fix scheduling and create a separate report review slot before hiring. Track door-to-doctor time and queue length by hour."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "comp-substitute",
+  "skill": "competitive-dynamics",
+  "case_type": "competitive_dynamics",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "For an airline serving business travellers, what are video calls?",
+  "options": [
+   "A new entrant",
+   "A substitute",
+   "A supplier",
+   "A buyer"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "They meet the same need from outside the industry."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "comp-dilemma",
+  "skill": "competitive-dynamics",
+  "case_type": "competitive_dynamics",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "mcq",
+  "prompt": "Two firms each gain by cutting price if the other does not, but both end up worse off if both cut. What is this situation?",
+  "options": [
+   "A natural monopoly",
+   "A prisoner's dilemma",
+   "A first-mover advantage",
+   "Vertical integration"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Individually rational moves produce a jointly worse outcome."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "comp-matched-cut",
+  "skill": "competitive-dynamics",
+  "case_type": "competitive_dynamics",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "numeric",
+  "prompt": "A firm sells 1 million units at 100, with variable cost 60. It cuts price to 90, a rival matches at once, and its volume stays the same. By how much does its annual contribution fall, in millions?",
+  "answer_key": {
+   "value": 10,
+   "unit": "million",
+   "explanation": "Contribution falls from 40m to 30m."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "comp-telecom-case",
+  "skill": "competitive-dynamics",
+  "case_type": "competitive_dynamics",
+  "difficulty": 5,
+  "story_points": 5,
+  "format": "open",
+  "prompt": "You advise the number three player in a telecom market. The leader has just launched a cheap bundle aimed at your best customers. What are your options, how will the leader react to each, and what do you recommend?",
+  "rubric": [
+   "Assesses the leader's incentives and ability to sustain the bundle",
+   "Considers targeted responses as well as an across-the-board price cut",
+   "Reasons through the leader's likely reaction to each option",
+   "Quantifies, or asks to quantify, the customers and margin at risk",
+   "Recommends a response that avoids an unwinnable price war"
+  ],
+  "answer_key": {
+   "model_answer": "A blanket match is unwinnable against the leader's scale. Quantify the at-risk base and offer targeted retention to contested customers, and differentiate on an area the leader finds hard to copy. Reason through how the leader responds, and avoid moves it can match cheaply."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "fit-star-weight",
+  "skill": "fit",
+  "case_type": "behavioural",
+  "difficulty": 1,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "In a STAR answer, which part should get the most time?",
+  "options": [
+   "Situation",
+   "Task",
+   "Action",
+   "The company background"
+  ],
+  "answer_key": {
+   "correct": 2,
+   "explanation": "Interviewers want to know what you personally did."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "fit-i-vs-we",
+  "skill": "fit",
+  "case_type": "behavioural",
+  "difficulty": 2,
+  "story_points": 1,
+  "format": "mcq",
+  "prompt": "Why say \"I\" instead of \"we\" in a behavioural answer?",
+  "options": [
+   "It sounds more confident",
+   "It shows your personal contribution, which is what is being assessed",
+   "Teamwork does not matter",
+   "Interviewers dislike group projects"
+  ],
+  "answer_key": {
+   "correct": 1,
+   "explanation": "Team outcomes do not show your own part."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "fit-failure",
+  "skill": "fit",
+  "case_type": "behavioural",
+  "difficulty": 3,
+  "story_points": 2,
+  "format": "open",
+  "prompt": "Tell me about a time you failed. Answer as you would in an interview.",
+  "rubric": [
+   "Describes a real failure with real consequences, not a disguised strength",
+   "Takes ownership without blaming others",
+   "Explains what was misjudged",
+   "Shows a specific change in behaviour afterwards",
+   "Is concise and structured, at about two minutes"
+  ],
+  "answer_key": {
+   "model_answer": "A strong answer names a specific failure, states the speaker's own misjudgment, gives the consequence, and ends with a later situation where the lesson was applied."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ },
+ {
+  "slug": "fit-persuasion",
+  "skill": "fit",
+  "case_type": "behavioural",
+  "difficulty": 4,
+  "story_points": 3,
+  "format": "open",
+  "prompt": "Tell me about a time you changed the mind of someone senior who disagreed with you. What did you do, and what happened?",
+  "rubric": [
+   "Sets out the other person's view fairly",
+   "Shows how the speaker found out what mattered to that person",
+   "Names the specific evidence or approach used",
+   "Gives a quantified or concrete result",
+   "Reflects on what they would repeat or change"
+  ],
+  "answer_key": {
+   "model_answer": "A strong answer describes the senior person's concern fairly, shows evidence tailored to that concern, gives a concrete outcome, and reflects on the approach."
+  },
+  "review_status": "needs_review",
+  "created_by": "ai"
+ }
+]

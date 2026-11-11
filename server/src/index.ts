@@ -1,0 +1,12 @@
+import { config } from '@comeunity/shared';
+import { createApp } from './app';
+import { openDb } from './db';
+import { isSeeded } from './seed/seed';
+
+const db = openDb();
+if (!isSeeded(db)) console.warn('Database is empty. Run `npm run seed` to build the generic lake.');
+
+const port = Number(process.env.API_PORT) || config.server.port;
+createApp(db).listen(port, () => {
+  console.log(`ComeUnity API listening on http://localhost:${port}`);
+});

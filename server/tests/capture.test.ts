@@ -1,0 +1,200 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Server } from 'node:http';
+import { config } from '@comeunity/shared';
+import { createApp } from '../src/app';
+import { openDb, type DB } from '../src/db';
+import { localEmbedder } from '../src/llm';
+import { retrieve } from '../src/lake/retrieve';
+import { seedAll } from '../src/seed/seed';
+
+const DEMO = config.users.demoUserId;
+const EXTENSION = join(import.meta.dirname, '../../extension');
+
+const MARKET_ENTRY_TEXT = `Should a company enter a new market? Start with barriers to entry, then the entry mode:
+a joint venture, an acquisition or a greenfield build. Ask how the incumbent will respond to a new entrant, and
+whether the new geography needs localisation. Market entry decisions turn on these barriers. Pricing matters too:
+a price war with a rival can erase the case for entry, so test elasticity and willingness to pay early.`;
+const UNALIGNED_TEXT = 'Sourdough starters need feeding twice a day. Keep the jar somewhere warm, discard half, and add equal parts flour and water until the dough doubles.';
+
+let db: DB;
+let server: Server;
+let base: string;
+
+const request = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => fetch(base + path, {
+  method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
+}).then(async r => ({ status: r.status, headers: r.headers, body: await r.json() as any }));
+const capture = (over: object = {}) => request('POST', '/api/capture', {
+  url: 'https://www.youtube.com/watch?v=test1', title: 'Market entry in 10 minutes', type: 'youtube', text: MARKET_ENTRY_TEXT, ...over,
+});
+
+beforeAll(async () => {
+  db = openDb(':memory:');
+  await seedAll(db, { embedder: localEmbedder, cachePath: null });
+  server = createApp(db).listen(0);
+  base = `http://localhost:${(server.address() as { port: number }).port}`;
+});
+
+afterAll(() => {
+  server.close();
+  db.close();
+});
+
+describe('capture', () => {
+  it('stores a capture in the student\'s personal lake, tagged and aligned', async () => {
+    const { status, body } = await capture();
+    expect(status).toBe(201);
+    expect(body.duplicate).toBe(false);
+    expect(body.source.aligned).toBe(true);
+    expect(body.source.tags[0].skillId).toBe('market-entry');
+    expect(body.source.tags[0].relevance).toBeGreaterThanOrEqual(config.lake.alignmentThreshold);
+
+    const row = db.prepare('SELECT user_id AS userId, lake, created_by AS createdBy, type FROM sources WHERE id = ?').get(body.source.id);
+    expect(row).toEqual({ userId: DEMO, lake: 'personal', createdBy: 'student', type: 'youtube' });
+    const chunks = db.prepare('SELECT user_id AS userId, lake FROM chunks WHERE source_id = ?').all(body.source.id) as any[];
+    expect(chunks.length).toBeGreaterThan(0);
+    expect(chunks.every(c => c.userId === DEMO && c.lake === 'personal')).toBe(true);
+  });
+
+  it('makes the capture findable through the one retrieval lookup, for its owner only', async () => {
+    const asOwner = await retrieve(db, { userId: DEMO, query: 'barriers to entry joint venture', embedder: localEmbedder, limit: 100 });
+    expect(asOwner.some(h => h.sourceTitle === 'Market entry in 10 minutes')).toBe(true);
+    const asOther = await retrieve(db, { userId: 1002, query: 'barriers to entry joint venture', embedder: localEmbedder, limit: 100 });
+    expect(asOther.some(h => h.sourceTitle === 'Market entry in 10 minutes')).toBe(false);
+  });
+
+  it('updates the personal edges from co-occurring skills', async () => {
+    const edges = db.prepare(`SELECT from_skill AS "from", to_skill AS "to" FROM skill_edges WHERE user_id = ? AND origin = 'personal'`).all(DEMO) as any[];
+    expect(edges.some(e => [e.from, e.to].includes('market-entry') && [e.from, e.to].includes('pricing'))).toBe(true);
+  });
+
+  it('never finishes a card or changes attempts', async () => {
+    const snapshot = () => JSON.stringify({
+      done: db.prepare(`SELECT id FROM sprint_cards WHERE user_id = ? AND status = 'done' ORDER BY id`).all(DEMO),
+      attempts: db.prepare('SELECT COUNT(*) n FROM attempts').get(),
+    });
+    const before = snapshot();
+    await capture({ url: 'https://example.com/entry-2', title: 'More on market entry' });
+    expect(snapshot()).toBe(before);
+  });
+
+  it('marks content that fits no skill as not aligned, and still stores it', async () => {
+    const { status, body } = await capture({ url: 'https://example.com/bread', title: 'Sourdough', type: 'article', text: UNALIGNED_TEXT });
+    expect(status).toBe(201);
+    expect(body.source.aligned).toBe(false);
+  });
+
+  it('does not store the same URL twice', async () => {
+    const count = () => (db.prepare('SELECT COUNT(*) n FROM sources').get() as any).n;
+    const before = count();
+    const { status, body } = await capture();
+    expect(status).toBe(200);
+    expect(body.duplicate).toBe(true);
+    expect(body.source.tags.length).toBeGreaterThan(0);
+    expect(count()).toBe(before);
+  });
+
+  it('accepts pasted text with no URL', async () => {
+    const { status } = await capture({ url: undefined, title: 'Pasted transcript' });
+    expect(status).toBe(201);
+  });
+
+  it('rejects bad input without storing anything', async () => {
+    const count = () => (db.prepare('SELECT COUNT(*) n FROM sources').get() as any).n;
+    const before = count();
+    expect((await capture({ url: 'https://x.test/1', type: 'primer' })).status).toBe(400);
+    expect((await capture({ url: 'https://x.test/2', title: '  ' })).status).toBe(400);
+    expect((await capture({ url: 'https://x.test/3', text: 'too short' })).status).toBe(400);
+    expect((await capture({ url: 'https://x.test/4', text: 'x'.repeat(config.capture.maxChars + 1) })).status).toBe(413);
+    expect((await capture({ url: 12 })).status).toBe(400);
+    expect(count()).toBe(before);
+  });
+
+  it('allows the extension to call it cross-origin, but not an ordinary website', async () => {
+    const preflight = (origin: string) => fetch(`${base}/api/capture`, {
+      method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+    }).then(r => r.headers.get('access-control-allow-origin'));
+    expect(await preflight('chrome-extension://abcdefgh')).toBe('chrome-extension://abcdefgh');
+    expect(await preflight('https://evil.example')).toBeNull();
+  });
+});
+
+describe('library', () => {
+  it('lists the student\'s captures with tags and badges, newest first, apart from the core curriculum', async () => {
+    const { body } = await request('GET', '/api/library');
+    expect(body.captured.some((s: any) => s.title === 'Growth for mature consumer brands (synthetic)')).toBe(true);
+    expect(body.captured.every((s: any) => typeof s.aligned === 'boolean' && Array.isArray(s.tags) && s.passages > 0)).toBe(true);
+    const dates = body.captured.map((s: any) => s.capturedAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(body.core).toHaveLength(25);
+    expect(body.alignmentThreshold).toBe(config.lake.alignmentThreshold);
+  });
+
+  it('hides a rejected primer from the core curriculum', async () => {
+    const { body: { core } } = await request('GET', '/api/library');
+    await request('POST', `/api/admin/primers/${core[0].id}/review`, { status: 'rejected' });
+    const after = await request('GET', '/api/library');
+    expect(after.body.core.some((p: any) => p.id === core[0].id)).toBe(false);
+  });
+});
+
+describe('onboarding', () => {
+  const titles = async () => {
+    const { body } = await request('GET', '/api/student/retrieval?limit=500');
+    return new Set<string>(body.hits.map((h: any) => h.sourceTitle));
+  };
+
+  it('saving changes what the retrieval function returns', async () => {
+    await request('PUT', '/api/student', { interests: ['operations'], goal: null });
+    const operations = await titles();
+    await request('PUT', '/api/student', { interests: ['fit'], goal: null });
+    const fit = await titles();
+    expect(operations.size).toBeGreaterThan(0);
+    expect(fit.size).toBeGreaterThan(0);
+    expect([...fit].some(t => !operations.has(t))).toBe(true);
+
+    const saved = await request('PUT', '/api/student', { interests: ['fit'], goal: { type: 'exam', title: ' Finals ', skillIds: ['mna'] } });
+    expect(saved.body.goal).toEqual({ type: 'exam', title: 'Finals', skillIds: ['mna'] });
+    expect((await titles()).size).toBeGreaterThan(fit.size);
+  });
+
+  it('clears a goal and its skills', async () => {
+    await request('PUT', '/api/student', { interests: ['fit'], goal: { type: 'role', title: 'Consultant', skillIds: ['mna'] } });
+    const { body } = await request('PUT', '/api/student', { interests: ['fit'], goal: null });
+    expect(body.goal).toBeNull();
+    expect((db.prepare('SELECT COUNT(*) n FROM student_goal_skills WHERE user_id = ?').get(DEMO) as any).n).toBe(0);
+  });
+
+  it('requires interests from the skills map and a complete goal, and keeps the old profile on failure', async () => {
+    await request('PUT', '/api/student', { interests: ['fit'], goal: null });
+    const bad = [
+      { interests: [] },
+      {},
+      { interests: ['not-a-skill'] },
+      { interests: ['fit'], goal: { type: 'hobby', title: 'x', skillIds: ['fit'] } },
+      { interests: ['fit'], goal: { type: 'role', title: '  ', skillIds: ['fit'] } },
+      { interests: ['fit'], goal: { type: 'role', title: 'x', skillIds: [] } },
+      { interests: ['fit'], goal: { type: 'role', title: 'x', skillIds: ['not-a-skill'] } },
+    ];
+    for (const body of bad) expect((await request('PUT', '/api/student', body)).status, JSON.stringify(body)).toBe(400);
+    expect((await request('GET', '/api/student')).body.interests).toEqual(['fit']);
+  });
+});
+
+describe('extension', () => {
+  const manifest = JSON.parse(readFileSync(join(EXTENSION, 'manifest.json'), 'utf8'));
+
+  it('has no way to capture on its own', () => {
+    expect(manifest.content_scripts).toBeUndefined();
+    expect(manifest.background).toBeUndefined();
+    expect(manifest.permissions.sort()).toEqual(['activeTab', 'scripting']);
+    expect(manifest.host_permissions).toEqual(['http://localhost:4100/*']);
+  });
+
+  it('has its page-reading libraries after install', () => {
+    for (const file of ['Readability.js', 'pdf.min.mjs', 'pdf.worker.min.mjs']) {
+      expect(existsSync(join(EXTENSION, 'vendor', file)), file).toBe(true);
+    }
+  });
+});

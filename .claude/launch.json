@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "comeunity", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--prefix", "/Users/ayushthakur/comeunity"], "port": 5173 }
+  ]
+}
