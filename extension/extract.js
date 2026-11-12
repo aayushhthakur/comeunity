@@ -57,3 +57,18 @@ export function readArticle() {
 export function pageContentType() {
   return document.contentType;
 }
+
+// What the student has highlighted on the page, if anything.
+export function readSelection() {
+  return (window.getSelection()?.toString() ?? '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+}
+
+// A Google Doc draws its text on a canvas, so there is nothing on the page to read.
+// The document's own plain-text export is fetched instead, as the signed-in reader.
+export async function readGoogleDoc() {
+  const id = location.pathname.match(/\/document\/d\/([^/]+)/)?.[1];
+  if (!id) return null;
+  const res = await fetch(`/document/d/${id}/export?format=txt`);
+  if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('text/plain')) return null;
+  return (await res.text()).replace(/^\uFEFF/, '').trim();
+}

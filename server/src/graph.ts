@@ -22,7 +22,7 @@ export function skillGraph(db: DB, userId: number) {
   const primersRead = counts(`
     SELECT t.skill_id AS skillId, COUNT(DISTINCT c.source_id) AS n
     FROM source_reads r JOIN chunks c ON c.source_id = r.source_id JOIN chunk_skill_tags t ON t.chunk_id = c.id
-    WHERE r.user_id = ? AND c.lake = 'generic' AND t.relevance >= ? GROUP BY t.skill_id`, userId, threshold);
+    WHERE r.user_id = ? AND c.lake IN ('generic', 'professor') AND t.relevance >= ? GROUP BY t.skill_id`, userId, threshold);
 
   const ratings = skillRatings(db, userId);
   // Mastery is the score the rating model expects on a reference question.

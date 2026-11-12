@@ -5,7 +5,7 @@ import { ArrowLeft, Check, ChevronRight, X } from 'lucide-react';
 interface Question {
   id: number; skillId: string; skillName: string; format: 'mcq' | 'numeric' | 'open'; prompt: string;
   options: string[] | null; unit: string | null; difficulty: number; storyPoints: number; layer: string;
-  source: { chunkId: number; sourceId: number; title: string } | null;
+  source: { chunkId: number; sourceId: number; title: string; lake: string } | null;
 }
 interface Attempt { score: number; correct: number; xpAwarded: number }
 type Part = 'generic' | 'personal' | 'gap' | 'retest';
@@ -17,7 +17,7 @@ interface Today {
   mix: { size: number; personalShare: number; taggedChunks: number; fullGraphChunks: number; counts: Record<Part, number>; approvedBank: number };
 }
 interface Section { chunkId: number; number: number; skillId: string; opening: string; questions: number; answered: number; passed: boolean }
-interface Run { sourceId: number; title: string; capturedAt: string; sections: Section[] }
+interface Run { sourceId: number; title: string; lake: string; capturedAt: string; sections: Section[] }
 interface Result {
   score: number; correct: boolean; gradedBy: 'exact' | 'tolerance' | 'gemini' | 'offline'; feedback: string;
   citation: { sourceTitle: string; excerpt: string } | null;
@@ -27,7 +27,7 @@ interface Result {
   cardChange: CardChange | null;
 }
 
-const PART_LABEL: Record<Part, string> = { generic: 'Bank', personal: 'From your capture', gap: 'Gap', retest: 'Re-test' };
+const PART_LABEL: Record<Part, string> = { generic: 'Bank', personal: 'From your material', gap: 'Gap', retest: 'Re-test' };
 const GRADED_BY: Record<Result['gradedBy'], string> = {
   exact: 'Scored exactly', tolerance: 'Scored within tolerance', gemini: 'Graded against the rubric', offline: 'Graded offline',
 };
@@ -150,7 +150,7 @@ function Runner({ title, items, onExit, onXp }: { title: string; items: Item[]; 
           {item.part ? `${PART_LABEL[item.part]} · ` : ''}{q.skillName} · difficulty {q.difficulty} · {q.storyPoints} pt
         </p>
         <h2 className="whitespace-pre-line font-serif text-xl">{q.prompt}</h2>
-        {q.source && <p className="text-xs text-ink-tertiary">Written from your capture: {q.source.title}</p>}
+        {q.source && <p className="text-xs text-ink-tertiary">Written from {q.source.lake === 'professor' ? "your professor's material" : 'your capture'}: {q.source.title}</p>}
 
         {q.format === 'mcq' && (
           <div className="space-y-xs" role="radiogroup" aria-label="Options">
@@ -329,14 +329,17 @@ export default function ArenaPage() {
 
       <div className="space-y-md">
         <div className="space-y-[2px]">
-          <h2 className="font-serif text-2xl">Test what you captured</h2>
-          <p className="text-sm text-ink-secondary">Each capture is split into passages. Every passage gets its own short test: quick checks, then one question to explain in your own words.</p>
+          <h2 className="font-serif text-2xl">Test what you captured and what your professor set</h2>
+          <p className="text-sm text-ink-secondary">Each source is split into passages. A professor's passage is not shown before its test. Every passage gets its own short test: quick checks, then one question to explain in your own words.</p>
         </div>
-        {runs.length === 0 && <p className="text-ink-tertiary">No captured passages to test yet. Send an article or a transcript with the extension.</p>}
+        {runs.length === 0 && <p className="text-ink-tertiary">No passages to test yet. Send an article or a transcript with the extension.</p>}
         {runs.map(run => (
           <article key={run.sourceId} className="space-y-sm rounded-sm border border-subtle bg-surface p-lg">
             <div className="flex flex-wrap items-baseline justify-between gap-sm">
-              <h3 className="font-serif text-xl">{run.title}</h3>
+              <h3 className="font-serif text-xl">
+                {run.title}
+                {run.lake === 'professor' && <span className="ml-sm font-mono text-xs text-teal">From your professor</span>}
+              </h3>
               <span className="font-mono text-xs text-ink-tertiary">{run.sections.filter(s => s.passed).length} of {run.sections.length} passages passed</span>
             </div>
             <ol className="space-y-xs">
@@ -348,7 +351,7 @@ export default function ArenaPage() {
                       {section.passed ? <Check size={12} /> : section.number}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{section.opening}</span>
+                      <span className="block truncate text-sm">{section.opening || `Passage ${section.number}`}</span>
                       <span className="font-mono text-xs text-ink-tertiary">
                         {skillName(section.skillId)} · {opening === section.chunkId ? 'writing questions…' : section.questions === 0 ? 'not started' : `${section.answered} of ${section.questions} answered`}
                       </span>

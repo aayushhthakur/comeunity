@@ -71,7 +71,7 @@ async function passageFor(db: DB, userId: number, q: QuestionRow) {
       SELECT c.id AS chunkId, c.text, s.id AS sourceId, s.title AS sourceTitle
       FROM chunks c JOIN sources s ON s.id = c.source_id WHERE c.id = ?`).get(q.source_chunk_id) as { chunkId: number; text: string; sourceId: number; sourceTitle: string } | undefined;
   }
-  const [hit] = await retrieve(db, { userId, skillId: q.skill_id, query: q.prompt, limit: 1 });
+  const [hit] = await retrieve(db, { userId, owners: ['system', 'professor', 'student'], skillId: q.skill_id, query: q.prompt, limit: 1 });
   return hit;
 }
 

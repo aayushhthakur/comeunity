@@ -9,10 +9,10 @@ import { questionStartRating, updateRatings } from '../engine/elo';
 import { evaluateMastery } from '../engine/mastery';
 import { nextRetestAt, applyRetestResult } from '../engine/retest';
 import { levelForXp, weakSkills, xpForAnswer } from '../engine/xp';
-import { ensureAdmin } from '../auth';
-import { CACHE_PATH, demoPersonalText, seedEdges, seedPrimers, seedQuestions, seedSkills } from './content';
+import { ensureAdmin, ensureProfessor } from '../auth';
+import { CACHE_PATH, demoPersonalText, demoProfessorText, seedEdges, seedPrimers, seedQuestions, seedSkills } from './content';
 
-const { lakeUserId: LAKE, demoUserId: DEMO } = config.users;
+const { lakeUserId: LAKE, demoUserId: DEMO, demoProfessorId: PROFESSOR } = config.users;
 const DAY_MS = 86_400_000;
 const BATCH_SIZE = 30;
 // M&A is left out of interests, so demo step 4 can serve it as a gap.
@@ -62,6 +62,7 @@ export async function resetToDemo(db: DB, opts: SeedOptions = {}) {
   const result = await seedAll(db, { ...opts, admin: false });
   kept.restore();
   ensureAdmin(db);
+  ensureProfessor(db);
   db.prepare(`UPDATE questions SET review_status = 'approved' WHERE layer = 'generic' AND review_status = 'needs_review'`).run();
   db.prepare(`UPDATE sources SET review_status = 'approved' WHERE type = 'primer' AND review_status = 'needs_review'`).run();
   return result;
@@ -80,7 +81,8 @@ function keepAccounts(db: DB) {
       for (const { table, rows: list } of rows) {
         for (const row of list) {
           const cols = Object.keys(row);
-          db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(row));
+          // The seeded professor is already back, so their users row is skipped.
+          db.prepare(`INSERT OR IGNORE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(row));
         }
       }
       db.prepare(`UPDATE app_clock SET day_offset = 0`).run();
@@ -120,14 +122,31 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
   }, { embedder, skills, cache });
   refreshPersonalEdges(db, DEMO);
 
+  await seedProfessorLake(db, { embedder, cache, now: nowMs });
+
   seedDemoHistory(db, nowMs);
   // The seeded capture links to its card through the real match stage.
   matchAllSources(db, DEMO);
   seedBatch(db);
 
   if (cachePath && cache) saveCache(cachePath, cache);
-  if (opts.admin !== false) ensureAdmin(db);
+  if (opts.admin !== false) { ensureAdmin(db); ensureProfessor(db); }
   return summary(db);
+}
+
+// Professor lake: the seeded professor and one AI-drafted lecture note. Students
+// never list it; it reaches them through answers and tests. Safe to run on a
+// database seeded before the professor lake existed.
+export async function seedProfessorLake(db: DB, opts: { embedder?: Embedder; cache?: LakeCache; now?: number } = {}) {
+  if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(PROFESSOR)) return false;
+  db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)').run(PROFESSOR, PROFESSOR, 'Demo Professor', 'professor');
+  await ingestSource(db, {
+    userId: PROFESSOR, lake: 'professor', type: 'slides',
+    title: 'Lecture 6: Setting a price (synthetic)', text: demoProfessorText(),
+    reviewStatus: 'needs_review', createdBy: 'ai',
+    capturedAt: new Date((opts.now ?? Date.now()) - 5 * DAY_MS).toISOString(),
+  }, { embedder: opts.embedder ?? getEmbedder(), skills: loadSkills(db), cache: opts.cache });
+  return true;
 }
 
 function seedUsers(db: DB) {

@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from './db';
 
-export type Role = 'student' | 'admin';
+export type Role = 'student' | 'admin' | 'professor';
 export interface SessionUser { id: number; name: string; email: string | null; role: Role; onboarded: boolean }
 
 const DAY_MS = 86_400_000;
@@ -43,12 +43,12 @@ export function validateSignUp(body: any): { name: string; email: string; passwo
 }
 
 // A new person: their users row, their account and, for a student, their clock.
-// An admin is stored with owner_type 'professor', so student lookups never match one.
+// Admins and professors are stored with owner_type 'professor', so student lookups never match one.
 export function createAccount(db: DB, input: { name: string; email: string; password: string; role: Role }): SessionUser {
   return db.transaction(() => {
     const { next } = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS next FROM users').get() as { next: number };
     db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)')
-      .run(next, next, input.name, input.role === 'admin' ? 'professor' : 'student');
+      .run(next, next, input.name, input.role === 'student' ? 'student' : 'professor');
     db.prepare('INSERT INTO accounts (user_id, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(next, input.email.toLowerCase(), hashPassword(input.password), input.role, new Date().toISOString());
     if (input.role === 'student') db.prepare('INSERT INTO app_clock (user_id, day_offset) VALUES (?, 0)').run(next);
@@ -75,6 +75,26 @@ export function ensureAdmin(db: DB, env: NodeJS.ProcessEnv = process.env) {
   if (existing && existing.role !== 'admin') return `not created: ${email} already belongs to a student`;
   if (existing) db.prepare('UPDATE accounts SET password_hash = ? WHERE user_id = ?').run(hashPassword(password), existing.id);
   else createAccount(db, { name: env.ADMIN_NAME?.trim() || 'Admin', email, password, role: 'admin' });
+  return email;
+}
+
+// The professor sign-in also comes from .env. It is attached to the seeded professor,
+// so the seeded professor-lake material is theirs to see and add to.
+export function ensureProfessor(db: DB, env: NodeJS.ProcessEnv = process.env) {
+  const email = env.PROFESSOR_EMAIL?.trim().toLowerCase();
+  const password = env.PROFESSOR_PASSWORD ?? '';
+  if (!email || !password) return 'not created: set PROFESSOR_EMAIL and PROFESSOR_PASSWORD in .env, then run `npm run seed:admin`';
+  const existing = db.prepare('SELECT user_id AS id, role FROM accounts WHERE email = ?').get(email) as { id: number; role: Role } | undefined;
+  if (existing && existing.role !== 'professor') return `not created: ${email} already belongs to another account`;
+  const seeded = config.users.demoProfessorId;
+  if (existing) {
+    db.prepare('UPDATE accounts SET password_hash = ? WHERE user_id = ?').run(hashPassword(password), existing.id);
+  } else if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(seeded) && !db.prepare('SELECT 1 FROM accounts WHERE user_id = ?').get(seeded)) {
+    db.prepare(`INSERT INTO accounts (user_id, email, password_hash, role, created_at) VALUES (?, ?, ?, 'professor', ?)`)
+      .run(seeded, email, hashPassword(password), new Date().toISOString());
+  } else {
+    createAccount(db, { name: env.PROFESSOR_NAME?.trim() || 'Professor', email, password, role: 'professor' });
+  }
   return email;
 }
 
@@ -116,16 +136,18 @@ export function setSessionCookie(res: Response, token: string | null) {
 // ---------- middleware ----------
 
 // Reads the session cookie. `openAccess` is for route tests only: every request
-// is then the demo student and may also use the admin routes.
+// is then the demo student and may also use the admin and professor routes.
 export function authenticate(db: DB, openAccess = false) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (openAccess) {
       res.locals.user = { ...loadUser(db, config.users.demoUserId)!, role: 'admin' };
       res.locals.studentId = config.users.demoUserId;
+      res.locals.professorId = config.users.demoProfessorId;
     } else {
       const token = sessionToken(req);
       res.locals.user = token ? sessionUser(db, token) : null;
       if (res.locals.user?.role === 'student') res.locals.studentId = res.locals.user.id;
+      if (res.locals.user?.role === 'professor') res.locals.professorId = res.locals.user.id;
     }
     next();
   };
@@ -145,6 +167,15 @@ export const requireAdmin = (_req: Request, res: Response, next: NextFunction) =
   if (res.locals.user.role !== 'admin') return res.status(403).json({ error: 'This is for admins only.' });
   next();
 };
+
+export const requireProfessor = (_req: Request, res: Response, next: NextFunction) => {
+  if (!res.locals.user) return res.status(401).json({ error: 'Sign in first.' });
+  if (res.locals.professorId === undefined) return res.status(403).json({ error: 'This is for professors.' });
+  next();
+};
+
+// The professor a request acts for. Only valid behind requireProfessor.
+export const professorId = (res: Response): number => res.locals.professorId;
 
 // The student a request acts for. Only valid behind requireStudent.
 export const studentId = (res: Response): number => res.locals.studentId;

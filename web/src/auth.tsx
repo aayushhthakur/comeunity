@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export interface SessionUser { id: number; name: string; email: string | null; role: 'student' | 'admin'; onboarded: boolean }
+export interface SessionUser { id: number; name: string; email: string | null; role: 'student' | 'admin' | 'professor'; onboarded: boolean }
 
 interface Auth {
   user: SessionUser | null;

@@ -31,7 +31,8 @@ function link(db: DB, userId: number, card: CardRow, sourceId: number, aligned: 
 }
 
 // The match stage. Captured content that is aligned on one of a card's skills is
-// linked to the card and moves it to Ready to verify. Generic primers never do.
+// linked to the card and moves it to Ready to verify. Generic and professor material
+// does so only when an answer cites it: see matchCitedSources.
 export function matchSourceToCards(db: DB, userId: number, sourceId: number) {
   const owned = db.prepare(`SELECT 1 FROM sources WHERE id = ? AND user_id = ? AND lake = 'personal'`).get(sourceId, userId);
   if (!owned) return [];
@@ -39,6 +40,23 @@ export function matchSourceToCards(db: DB, userId: number, sourceId: number) {
   if (!aligned.length) return [];
   const cards = db.prepare('SELECT id, skill_ids, status FROM sprint_cards WHERE user_id = ? ORDER BY id').all(userId) as CardRow[];
   return db.transaction(() => cards.map(card => link(db, userId, card, sourceId, aligned)).filter(r => r !== null))();
+}
+
+// Generic and professor material moves a card only this way: the student asked a
+// question and the answer cited it. Still Ready to verify, never Done.
+export function matchCitedSources(db: DB, userId: number, sourceIds: number[]) {
+  const results = new Map<number, { cardId: number; moved: boolean }>();
+  db.transaction(() => {
+    for (const sourceId of sourceIds) {
+      const aligned = alignedTags(db, sourceId);
+      const cards = db.prepare('SELECT id, skill_ids, status FROM sprint_cards WHERE user_id = ? ORDER BY id').all(userId) as CardRow[];
+      for (const card of cards) {
+        const linked = link(db, userId, card, sourceId, aligned);
+        if (linked) results.set(card.id, { cardId: card.id, moved: linked.moved || Boolean(results.get(card.id)?.moved) });
+      }
+    }
+  })();
+  return [...results.values()];
 }
 
 // A new card picks up whatever the student has already captured on its skills.

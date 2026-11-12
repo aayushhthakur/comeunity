@@ -9,6 +9,8 @@ export const config = {
     // Reserved system owner of the generic lake.
     lakeUserId: 0,
     demoUserId: 1,
+    // The seeded professor, who owns the seeded professor-lake material.
+    demoProfessorId: 2,
   },
   auth: {
     cookieName: 'comeunity_session',
@@ -32,19 +34,39 @@ export const config = {
     minChars: 100,
     maxChars: 400_000,
   },
+  upload: {
+    // Files a student can add to their personal lake from the Library.
+    maxBytes: 20 * 1024 * 1024,
+    extensions: ['pdf', 'docx', 'txt', 'md'],
+  },
   retrieval: {
     // With a goal set, a passage on one of the student's interests ranks this much
     // higher. Proposed: not yet calibrated.
     interestBoost: 0.15,
   },
+  ask: {
+    // Passages from the three lakes handed to the model for one answer.
+    passages: 6,
+    // With the live embedder, a passage scoring below this against the question is
+    // not handed to the model. Proposed: not yet calibrated.
+    minScore: 0.45,
+    // Without the LLM, passages are re-ranked by the words they share with the
+    // question: how many are looked at, and how many words a cited sentence must share.
+    offlineCandidates: 60,
+    offlineMinShared: 2,
+    // Longest excerpt of a source shown under an answer.
+    quoteChars: 220,
+    // Sources cited when the answer is put together without the LLM.
+    offlineCitations: 3,
+    maxQuestionChars: 500,
+    // Past questions listed on the Ask screen.
+    historyLimit: 20,
+  },
   feed: {
-    // Minimum share of the feed, when a goal is set, for skills not yet tested. Proposed.
-    minGapShare: 0.2,
-    // Sources shown in the feed, and how many passages are ranked to find them.
+    // Newest captures shown in the feed.
     limit: 12,
-    // Share of the feed held for the student's own captures, newest first.
-    captureShare: 0.25,
-    candidatePassages: 400,
+    // Days of Arena answers shown, one story per day.
+    arenaDays: 7,
     excerptChars: 260,
   },
   sprint: {

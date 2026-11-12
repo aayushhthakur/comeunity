@@ -220,7 +220,11 @@ describe('arena API', () => {
   });
 
   it('runs a capture passage by passage and writes each test once', async () => {
-    const { runs } = (await request('GET', '/api/arena/runs')).body;
+    const all = (await request('GET', '/api/arena/runs')).body.runs as any[];
+    // The professor's lecture is tested too, but its passages are not shown.
+    const lecture = all.find(r => r.lake === 'professor');
+    expect(lecture.sections.every((s: any) => s.opening === '')).toBe(true);
+    const runs = all.filter(r => r.lake === 'personal');
     expect(runs).toHaveLength(1);
     const [section] = runs[0].sections;
     const first = await request('POST', `/api/arena/runs/sections/${section.chunkId}`);
@@ -233,7 +237,7 @@ describe('arena API', () => {
     const open = first.body.items.find((i: any) => i.question.format === 'open');
     const rubric = JSON.parse((db.prepare('SELECT rubric FROM questions WHERE id = ?').get(open.question.id) as any).rubric) as string[];
     await answer(open.question.id, rubric.join(' '));
-    const after = (await request('GET', '/api/arena/runs')).body.runs[0].sections[0];
+    const after = (await request('GET', '/api/arena/runs')).body.runs.find((r: any) => r.lake === 'personal').sections[0];
     expect(after).toMatchObject({ answered: first.body.items.length, passed: true });
   });
 

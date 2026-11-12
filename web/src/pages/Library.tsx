@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Upload } from 'lucide-react';
+import { config } from '@comeunity/shared';
 import { Badge } from '@/components/ui/badge';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 
 interface Tag { skillId: string; relevance: number }
 interface Captured { id: number; title: string; type: string; url: string | null; capturedAt: string; passages: number; tags: Tag[]; aligned: boolean }
-interface Primer { id: number; title: string; skill: string; difficulty: number; reviewStatus: string }
-interface Library { captured: Captured[]; core: Primer[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
+interface Library { captured: Captured[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
 
-const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF' };
+interface Uploaded { name: string; state: 'reading' | 'saved' | 'duplicate' | 'failed'; note: string }
+
+const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF', doc: 'Document' };
+const FILE_TYPES = config.upload.extensions.map(e => `.${e}`);
+const MAX_MB = config.upload.maxBytes / 1024 / 1024;
 
 // The Library's look follows the HypeWire news-platform reference: a cream page, condensed
 // display type and pastel blocks. There are no photos, so each skill gets a colour.
@@ -24,6 +28,9 @@ export default function LibraryPage() {
   const [data, setData] = useState<Library | null>(null);
   const [error, setError] = useState('');
   const [skill, setSkill] = useState('all');
+  const [uploads, setUploads] = useState<Uploaded[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
     fetch('/api/library').then(r => r.json()).then(res => { setData(res); setError(''); }).catch(() => setError('The API is not reachable.'));
@@ -35,6 +42,32 @@ export default function LibraryPage() {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
+
+  // Files go up one at a time: the server reads each one, keeps its text and tags it.
+  const uploadFiles = async (files: File[]) => {
+    for (const file of files) {
+      const set = (state: Uploaded['state'], note: string) =>
+        setUploads(list => [{ name: file.name, state, note }, ...list.filter(u => u.name !== file.name)]);
+      set('reading', 'Reading and tagging…');
+      if (file.size > config.upload.maxBytes) { set('failed', `That file is too large. The limit is ${MAX_MB} MB.`); continue; }
+      try {
+        const res = await fetch('/api/library/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+          body: file,
+        });
+        const body = await res.json();
+        if (!res.ok) { set('failed', body.error ?? 'The file was not saved.'); continue; }
+        const moved = (body.cards as { title: string; moved: boolean }[]).filter(c => c.moved).map(c => c.title);
+        set(body.duplicate ? 'duplicate' : 'saved', body.duplicate
+          ? 'Already on your shelf.'
+          : `${body.source.aligned ? 'Aligned' : 'Saved, not aligned to a skill'}.${moved.length ? ` Ready to verify: ${moved.join(', ')}.` : ''}`);
+        load();
+      } catch {
+        set('failed', 'The API is not reachable.');
+      }
+    }
+  };
 
   if (error) return <p className="text-rose">{error}</p>;
   if (!data) return <p className="text-ink-tertiary">Loading your Library…</p>;
@@ -50,7 +83,6 @@ export default function LibraryPage() {
   // Skills the student has captured on come first, so the hero's big filters are their own.
   const heroSkills = [...capturedSkills, ...data.skills.map(s => s.id).filter(id => !capturedSkills.includes(id))].slice(0, HERO_SKILLS);
   const captured = skill === 'all' ? data.captured : data.captured.filter(s => s.tags.some(t => t.skillId === skill && aligned(t)));
-  const core = skill === 'all' ? data.core : data.core.filter(p => p.skill === skill);
   const [latest] = captured;
 
   const Cover = ({ skillId, label, className, size = 'md' }: { skillId?: string; label: string; className?: string; size?: 'sm' | 'md' | 'lg' }) => (
@@ -98,7 +130,7 @@ export default function LibraryPage() {
       <header className="flex flex-wrap items-center justify-between gap-md">
         <p className="font-display text-[13px] font-medium uppercase tracking-wide">Your library</p>
         <Badge className="rounded-full border-0 bg-pastel-lavender px-md py-[4px] text-[12px] font-medium text-foreground shadow-none hover:bg-pastel-lavender">
-          {data.captured.length} {data.captured.length === 1 ? 'capture' : 'captures'} · {data.core.length} primers
+          {data.captured.length} {data.captured.length === 1 ? 'capture' : 'captures'}
         </Badge>
       </header>
 
@@ -106,8 +138,9 @@ export default function LibraryPage() {
         <div className="space-y-lg">
           <h1 className="font-display text-[72px] font-semibold uppercase leading-[0.92] tracking-tight xl:text-[104px]">Your<br />shelf</h1>
           <p className="max-w-[36ch] text-[14px] leading-relaxed text-muted-foreground">
-            What you sent with the extension, tagged against the skills map. A source is aligned when a skill
-            scores {Math.round(data.alignmentThreshold * 100)}% or higher.
+            What you sent with the extension or uploaded here, tagged against the skills map. A source is aligned when a skill
+            scores {Math.round(data.alignmentThreshold * 100)}% or higher. The core curriculum and your professor's
+            material are not listed here: ask a question and the answer draws on them.
           </p>
         </div>
 
@@ -141,7 +174,7 @@ export default function LibraryPage() {
                 <Cover label="Empty" size="lg" className="aspect-[5/4] bg-white/60" />
                 <p className="px-sm text-[13px] leading-relaxed">
                   {skill === 'all'
-                    ? 'Nothing captured yet. Open a video, article or PDF and click Send to ComeUnity in the extension.'
+                    ? 'Nothing here yet. Upload a file below, or open a video, article or PDF and click Send to ComeUnity in the extension.'
                     : `No capture is aligned on ${name(skill)} yet.`}
                 </p>
               </>
@@ -158,6 +191,37 @@ export default function LibraryPage() {
             </button>
           ))}
         </nav>
+      </div>
+
+      <div
+        onDragOver={e => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={e => { e.preventDefault(); setDragging(false); uploadFiles([...e.dataTransfer.files]); }}
+        className={cn('mb-2xl space-y-md rounded-[18px] border-2 border-dashed border-foreground/20 p-lg transition-colors', dragging && 'border-foreground bg-pastel-yellow')}>
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div className="space-y-xs">
+            <h2 className="font-display text-[22px] font-semibold uppercase leading-none tracking-tight">Add your own files</h2>
+            <p className="text-[13px] text-muted-foreground">
+              Drop files here or choose them: {FILE_TYPES.join(', ')}, up to {MAX_MB} MB each. Only the text is kept, and only you can see it.
+            </p>
+          </div>
+          <button onClick={() => picker.current?.click()}
+            className="inline-flex items-center gap-sm rounded-full bg-foreground px-lg py-[9px] text-[13px] font-medium text-background hover:bg-foreground/80">
+            <Upload size={14} />Choose files
+          </button>
+          <input ref={picker} type="file" multiple hidden accept={FILE_TYPES.join(',')} aria-label="Files to upload"
+            onChange={e => { uploadFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        </div>
+        {uploads.length > 0 && (
+          <ul aria-live="polite" className="space-y-xs text-[13px]">
+            {uploads.map(u => (
+              <li key={u.name} className="flex flex-wrap items-baseline gap-x-sm">
+                <span className="font-medium">{u.name}</span>
+                <span className={cn('text-muted-foreground', u.state === 'failed' && 'text-[#8C1D18]', u.state === 'saved' && 'text-foreground')}>{u.note}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <ToggleGroup type="single" value={skill} onValueChange={v => setSkill(v || 'all')} aria-label="Skills" className="flex-wrap justify-start gap-sm">
@@ -191,19 +255,6 @@ export default function LibraryPage() {
         </div>
       )}
 
-      <div className="space-y-lg pt-2xl">
-        <SectionTitle count={core.length}>Core curriculum</SectionTitle>
-        <p className="text-[13px] text-muted-foreground">Primers shared by every student. Reading one does not change your sprint cards. Open them from the Feed.</p>
-        <div className="grid gap-x-lg gap-y-xl sm:grid-cols-2 lg:grid-cols-4">
-          {core.map(primer => (
-            <article key={primer.id} className="space-y-sm">
-              <Cover skillId={primer.skill} label={name(primer.skill)} className="aspect-[4/3]" />
-              <p className="text-[11px] text-muted-foreground">Primer · Difficulty {primer.difficulty} of 5</p>
-              <h3 className="font-display text-[18px] font-medium leading-tight">{primer.title}</h3>
-            </article>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

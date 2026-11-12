@@ -53,8 +53,12 @@ describe('retrieve: whose content comes back', () => {
     expect(new Set(own.map(h => h.lake))).toEqual(new Set(['personal']));
   });
 
-  it('does not return professor content until Phase 7, even when asked', async () => {
-    expect(await find({ userId: DEMO, query: 'quokka', owners: ['professor'] })).toEqual([]);
+  it('returns professor content only when a caller asks for it', async () => {
+    const asked = await find({ userId: DEMO, query: 'pricing', owners: ['professor'] });
+    expect(asked.length).toBeGreaterThan(0);
+    expect(new Set(asked.map(h => h.lake))).toEqual(new Set(['professor']));
+    const byDefault = await find({ userId: DEMO, query: 'pricing', limit: 1000 });
+    expect(byDefault.some(h => h.lake === 'professor')).toBe(false);
   });
 });
 
@@ -140,9 +144,5 @@ describe('student profile and data model', () => {
 
   it('only allows interests from the skills map', () => {
     expect(() => db.prepare(`INSERT INTO student_interests (user_id, skill_id) VALUES (?, 'not-a-skill')`).run(DEMO)).toThrow(/FOREIGN KEY/);
-  });
-
-  it('keeps the minimum gap share in config at 20%', () => {
-    expect(config.feed.minGapShare).toBe(0.2);
   });
 });

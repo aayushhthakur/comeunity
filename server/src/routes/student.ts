@@ -25,14 +25,29 @@ export function studentRoutes(db: DB) {
     res.json(loadStudent(db, userId));
   });
 
-  // What the one retrieval lookup returns for this student's interests and goal.
-  router.get('/retrieval', async (req, res, next) => {
+  router.get('/skills', (_req, res) => {
+    res.json({ skills: db.prepare('SELECT id, name, domain, description FROM skills ORDER BY name').all() });
+  });
+
+  // How much the three lakes hold for this student's interests and goal, by skill.
+  // Counts only: what is in the generic and professor lakes is never listed to a student.
+  router.get('/coverage', async (_req, res, next) => {
     const userId = studentId(res);
     try {
       const student = loadStudent(db, userId)!;
-      const limit = Number(req.query.limit) || undefined;
-      const hits = await retrieve(db, { userId, interests: student.interests, goal: student.goal, limit });
-      res.json({ hits });
+      const hits = await retrieve(db, {
+        userId, owners: ['system', 'professor', 'student'], interests: student.interests, goal: student.goal, limit: Number.MAX_SAFE_INTEGER,
+      });
+      const bySkill = new Map<string, number>();
+      for (const hit of hits) {
+        const top = hit.tags[0];
+        if (top && top.relevance >= config.lake.alignmentThreshold) bySkill.set(top.skillId, (bySkill.get(top.skillId) ?? 0) + 1);
+      }
+      res.json({
+        passages: hits.length,
+        yours: hits.filter(h => h.lake === 'personal').length,
+        skills: [...bySkill].map(([skillId, passages]) => ({ skillId, passages })).sort((a, b) => b.passages - a.passages || a.skillId.localeCompare(b.skillId)),
+      });
     } catch (err) {
       next(err);
     }

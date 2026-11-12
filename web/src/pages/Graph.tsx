@@ -21,7 +21,7 @@ const STATE_LABEL: Record<State, string> = { demonstrated: 'Tested', untested: '
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const consumed = (s: { captures: number; primersRead: number }) =>
-  [s.captures && plural(s.captures, 'capture'), s.primersRead && `${plural(s.primersRead, 'primer')} read`].filter(Boolean).join(', ');
+  [s.captures && plural(s.captures, 'capture'), s.primersRead && `${plural(s.primersRead, 'source')} cited in answers`].filter(Boolean).join(', ');
 
 export default function GraphPage() {
   const box = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export default function GraphPage() {
         n.rating !== null && `Rating ${n.rating}`,
         n.attempts > 0 && plural(n.attempts, 'answer'),
         n.captures > 0 && plural(n.captures, 'capture'),
-        n.primersRead > 0 && `${plural(n.primersRead, 'primer')} read`,
+        n.primersRead > 0 && `${plural(n.primersRead, 'source')} cited in answers`,
       ].filter((f): f is string => Boolean(f)),
     }));
     const edges: BrainEdge[] = graph.edges.map(e => ({ from: e.from, to: e.to, weight: e.weight, personal: e.origin === 'personal' }));
@@ -80,7 +80,7 @@ export default function GraphPage() {
         <h1 className="font-serif text-3xl">Skills graph</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
           Each skill is one neuron. Zoom into the brain to see a skill's own network. A neuron lights up only once you
-          have been tested on it: reading or capturing something draws a ring, not a fill.
+          have been tested on it: capturing something or reading an answer draws a ring, not a fill.
         </p>
         <p className="font-mono text-xs text-ink-tertiary">
           {tested} of {graph.nodes.length} skills tested · {graph.blindSpots.untested.length} consumed but not tested · {graph.blindSpots.untouched.length} untouched
@@ -116,7 +116,7 @@ export default function GraphPage() {
                 <h2 className="font-serif text-xl">{node.name}</h2>
                 {node.mastery !== null
                   ? <p className="text-sm text-ink-secondary">Mastery {Math.round(node.mastery * 100)}% · rating {node.rating} · {plural(node.attempts, 'answer')}</p>
-                  : <p className="text-sm text-ink-secondary">{consumed(node) || 'No captures and no primers read.'} No answers yet, so no mastery is shown.</p>}
+                  : <p className="text-sm text-ink-secondary">{consumed(node) || 'No captures and no answers read.'} No answers yet, so no mastery is shown.</p>}
                 <ul className="space-y-[2px] font-mono text-xs text-ink-tertiary">
                   {edgesOf(node.skillId).map(e => (
                     <li key={`${e.from}-${e.to}-${e.origin}`}>{name(e.from === node.skillId ? e.to : e.from)} · {e.origin} · {e.weight.toFixed(2)}</li>

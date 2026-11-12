@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+
+type Lake = 'generic' | 'professor' | 'personal';
+interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string }
+interface Answer {
+  id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
+  citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
+}
+
+const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
+const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secondary', professor: 'border-teal text-teal', personal: 'border-amber text-amber' };
+const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
+const MAX_CHARS = 500;
+
+function AnswerCard({ item }: { item: Answer }) {
+  const moved = item.cards.filter(c => c.moved);
+  return (
+    <article className="space-y-md rounded-sm border border-subtle bg-surface p-lg">
+      <h3 className="font-serif text-xl">{item.question}</h3>
+      <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}>{item.answer}</p>
+      {item.citations.length > 0 && (
+        <ol className="space-y-sm border-t border-subtle pt-md">
+          {item.citations.map(c => (
+            <li key={c.n} className="flex gap-md text-sm">
+              <span className="font-mono text-xs text-ink-tertiary">[{c.n}]</span>
+              <div className="min-w-0 space-y-[2px]">
+                <p className="flex flex-wrap items-center gap-sm">
+                  <span className={`rounded-sm border px-sm py-[1px] font-mono text-xs ${LAKE_TONE[c.lake]}`}>{LAKE_LABEL[c.lake]}</span>
+                  <span className="text-ink-primary">{c.title}</span>
+                </p>
+                <p className="italic text-ink-secondary">“{c.quote}”</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {item.answeredBy !== 'none' && (
+        <p className="text-sm text-ink-secondary">
+          {moved.length > 0
+            ? <>Moved to Ready to verify: {moved.map(c => c.title).join('; ')}. Pass the test in the <Link to="/arena" className="underline">Arena</Link> to mark {moved.length === 1 ? 'it' : 'them'} Done.</>
+            : item.cards.length > 0
+              ? <>Linked to {item.cards.map(c => c.title).join('; ')}. No card moved.</>
+              : 'No sprint card covers these sources, so no card moved.'}
+        </p>
+      )}
+      <p className="font-mono text-xs text-ink-tertiary">
+        {new Date(item.askedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+        {item.answeredBy === 'offline' && ' · No Gemini key is set, so this answer is quoted from the sources, not written.'}
+      </p>
+    </article>
+  );
+}
+
+// The only way a student reaches the core curriculum and the professor's material:
+// ask, and read an answer that names where each part came from.
+export default function AskPage() {
+  const [history, setHistory] = useState<Answer[] | null>(null);
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetch('/api/ask').then(r => r.json()).then(res => setHistory(res.asks)).catch(() => setError('The API is not reachable.'));
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!question.trim() || asking) return;
+    setAsking(true);
+    setError('');
+    try {
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+      const body = await res.json();
+      if (!res.ok) return setError(body.error ?? 'That question could not be answered.');
+      setHistory(h => [body, ...(h ?? [])]);
+      setQuestion('');
+    } catch {
+      setError('The API is not reachable.');
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <section className="space-y-xl">
+      <header className="space-y-sm border-b border-subtle pb-lg">
+        <h1 className="font-serif text-3xl">Ask</h1>
+        <p className="max-w-2xl text-md text-ink-secondary">
+          Answers are prepared from three places: the core curriculum, your professor's material and your own notes.
+          Each answer names its sources and quotes a line from each. A source cited in an answer can move a sprint
+          card to Ready to verify. Only a test moves it to Done.
+        </p>
+      </header>
+
+      <form onSubmit={submit} className="space-y-sm">
+        <label htmlFor="ask-question" className={kicker}>Your question</label>
+        <textarea
+          id="ask-question" value={question} onChange={e => setQuestion(e.target.value)} rows={3} maxLength={MAX_CHARS}
+          placeholder="How do I find the floor and the ceiling for a price?"
+          className="block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal"
+        />
+        <div className="flex flex-wrap items-center gap-md">
+          <button type="submit" disabled={asking || !question.trim()} className="rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
+            {asking ? 'Preparing the answer…' : 'Ask'}
+          </button>
+          {error && <span role="alert" className="text-base text-rose">{error}</span>}
+        </div>
+      </form>
+
+      <div className="space-y-md">
+        {history === null && !error && <p className="text-ink-tertiary">Loading your questions…</p>}
+        {history?.length === 0 && <p className="text-ink-tertiary">No questions asked yet.</p>}
+        {history?.map(item => <AnswerCard key={item.id} item={item} />)}
+      </div>
+    </section>
+  );
+}

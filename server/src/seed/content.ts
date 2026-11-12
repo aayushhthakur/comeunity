@@ -23,6 +23,7 @@ export const seedSkills = (): SeedSkill[] => readJson('skills.json');
 export const seedEdges = (): SeedEdge[] => readJson('edges.json');
 export const seedQuestions = (): SeedQuestion[] => readJson('questions.json');
 export const demoPersonalText = () => readFileSync(join(SEED_DIR, 'demo-personal-source.md'), 'utf8').trim();
+export const demoProfessorText = () => readFileSync(join(SEED_DIR, 'demo-professor-lecture.md'), 'utf8').trim();
 
 export function seedPrimers(): SeedPrimer[] {
   const dir = join(SEED_DIR, 'primers');

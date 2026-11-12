@@ -3,102 +3,100 @@ import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { studentId } from '../auth';
 import { now } from '../clock';
-import { skillGraph } from '../graph';
 import { sourceAlignment } from '../lake/ingest';
-import { retrieve, type RetrievalHit } from '../lake/retrieve';
 import { loadStudent } from '../student';
 
-// The personal feed. Everything in it comes from the one retrieval lookup: generic
-// primers chosen by the student's interests and goal, plus the student's own captures.
-export async function buildFeed(db: DB, userId: number) {
-  const student = loadStudent(db, userId);
-  if (!student) return [];
-  const limit = config.feed.candidatePassages;
-  const [primers, captures] = await Promise.all([
-    retrieve(db, { userId, owners: ['system'], interests: student.interests, goal: student.goal, limit }),
-    retrieve(db, { userId, owners: ['student'], limit }),
-  ]);
+type Tag = { skillId: string; relevance: number };
+interface Base { key: string; title: string; date: string; excerpt: string; skillIds: string[] }
+export type FeedItem =
+  | Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; cards: { id: number; title: string; status: string }[] }
+  | Base & { kind: 'card'; cardId: number; storyPoints: number; answers: number; score: number }
+  | Base & { kind: 'arena'; answers: number; correct: number; score: number; xp: number };
 
-  // Hits arrive best first, so the first passage seen for a source is its best.
-  const bestPerSource = (hits: RetrievalHit[]) => {
-    const best = new Map<number, RetrievalHit>();
-    for (const hit of hits) if (!best.has(hit.sourceId)) best.set(hit.sourceId, hit);
-    return [...best.values()];
-  };
-  // Primers outrank captures on score alone, so some of the feed is held for captures.
-  const held = Math.round(config.feed.limit * config.feed.captureShare);
-  const own = bestPerSource(captures).sort((a, b) => b.sourceId - a.sourceId).slice(0, held);
-  const ranked = bestPerSource(primers);
-  const chosen = [...ranked.slice(0, config.feed.limit - own.length), ...own];
+const clip = (text: string) => (text.length > config.feed.excerptChars ? `${text.slice(0, config.feed.excerptChars).trimEnd()}…` : text);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-  // With a goal set, part of the feed is held for gap skills: ones the student has
-  // not been tested on. The lowest-ranked other primers give way to them.
-  if (student.goal) {
-    const gapSkills = new Set(skillGraph(db, userId).nodes.filter(n => n.state !== 'demonstrated').map(n => n.skillId));
-    const onGap = (hit: RetrievalHit) => hit.tags.some(t => gapSkills.has(t.skillId) && t.relevance >= config.lake.alignmentThreshold);
-    const wanted = Math.round(config.feed.limit * config.feed.minGapShare) - chosen.filter(onGap).length;
-    const extra = ranked.filter(hit => onGap(hit) && !chosen.includes(hit)).slice(0, Math.max(0, wanted));
-    for (const hit of extra) {
-      const give = chosen.filter(c => c.lake === 'generic' && !onGap(c)).pop();
-      if (!give) break;
-      chosen[chosen.indexOf(give)] = hit;
-    }
-  }
+// The personal feed is a record of what the student has done: what they captured,
+// the sprint cards they passed and their days in the Arena. Nothing from the
+// generic or professor lake is listed here; those reach a student through answers.
+export function buildFeed(db: DB, userId: number): FeedItem[] {
+  const skillName = new Map((db.prepare('SELECT id, name FROM skills').all() as { id: string; name: string }[]).map(s => [s.id, s.name]));
+  const names = (ids: string[]) => ids.map(id => skillName.get(id) ?? id).join(', ');
 
-  const source = db.prepare('SELECT type, url, captured_at AS capturedAt FROM sources WHERE id = ?');
+  const opening = db.prepare('SELECT text FROM chunks WHERE source_id = ? ORDER BY ord LIMIT 1');
   const read = db.prepare('SELECT 1 FROM source_reads WHERE user_id = ? AND source_id = ?');
-  const cards = db.prepare(`
+  const linked = db.prepare(`
     SELECT DISTINCT c.id, c.title, c.status FROM card_content_links l JOIN sprint_cards c ON c.id = l.card_id
     WHERE l.source_id = ? AND l.user_id = ? ORDER BY c.id`);
-  const interests = new Set(student.interests);
+  const captures: FeedItem[] = (db.prepare(`
+    SELECT id, title, type, url, captured_at AS capturedAt FROM sources
+    WHERE user_id = ? AND lake = 'personal' AND review_status != 'rejected'
+    ORDER BY captured_at DESC, id DESC LIMIT ?`).all(userId, config.feed.limit) as any[]).map(s => {
+    const { tags } = sourceAlignment(db, s.id);
+    return {
+      key: `capture-${s.id}`, kind: 'capture', sourceId: s.id, title: s.title, type: s.type, url: s.url, date: s.capturedAt,
+      excerpt: clip((opening.get(s.id) as { text: string } | undefined)?.text ?? ''),
+      tags, skillIds: tags.filter(t => t.relevance >= config.lake.alignmentThreshold).map(t => t.skillId),
+      read: Boolean(read.get(userId, s.id)),
+      cards: linked.all(s.id, userId) as { id: number; title: string; status: string }[],
+    };
+  });
 
-  return chosen
-    .sort((a, b) => b.score - a.score || a.sourceId - b.sourceId)
-    .map(hit => {
-      const { tags } = sourceAlignment(db, hit.sourceId);
-      const excerpt = hit.text.length > config.feed.excerptChars ? `${hit.text.slice(0, config.feed.excerptChars).trimEnd()}…` : hit.text;
+  // A card is Done only because a test was passed, so its date is its last answer.
+  const cards: FeedItem[] = (db.prepare(`
+    SELECT c.id, c.title, c.skill_ids AS skillIds, c.story_points AS storyPoints,
+           COUNT(a.id) AS answers, AVG(a.score) AS score, MAX(a.answered_at) AS lastAnswer
+    FROM sprint_cards c LEFT JOIN attempts a ON a.card_id = c.id AND a.user_id = c.user_id
+    WHERE c.user_id = ? AND c.status = 'done' GROUP BY c.id`).all(userId) as any[])
+    .filter(c => c.lastAnswer)
+    .map(c => {
+      const skillIds: string[] = JSON.parse(c.skillIds);
       return {
-        sourceId: hit.sourceId,
-        title: hit.sourceTitle,
-        kind: hit.lake === 'generic' ? 'primer' as const : 'capture' as const,
-        ...(source.get(hit.sourceId) as { type: string; url: string | null; capturedAt: string }),
-        tags,
-        excerpt,
-        score: hit.score,
-        onInterest: tags.some(t => interests.has(t.skillId) && t.relevance >= config.lake.alignmentThreshold),
-        read: Boolean(read.get(userId, hit.sourceId)),
-        // Only captures ever link to cards.
-        cards: cards.all(hit.sourceId, userId),
+        key: `card-${c.id}`, kind: 'card', cardId: c.id, title: c.title, date: c.lastAnswer, skillIds,
+        storyPoints: c.storyPoints, answers: c.answers, score: c.score,
+        excerpt: `Passed on the test, not on reading: ${Math.round(c.score * 100)}% across ${plural(c.answers, 'answer')} on ${names(skillIds)}. Worth ${plural(c.storyPoints, 'story point')}.`,
       };
     });
+
+  const arena: FeedItem[] = (db.prepare(`
+    SELECT substr(a.answered_at, 1, 10) AS day, COUNT(*) AS answers, SUM(a.correct) AS correct, AVG(a.score) AS score,
+           SUM(a.xp_awarded) AS xp, MAX(a.answered_at) AS lastAnswer, group_concat(DISTINCT q.skill_id) AS skills
+    FROM attempts a JOIN questions q ON q.id = a.question_id
+    WHERE a.user_id = ? GROUP BY day ORDER BY day DESC LIMIT ?`).all(userId, config.feed.arenaDays) as any[])
+    .map(d => {
+      const skillIds: string[] = d.skills.split(',').sort();
+      return {
+        key: `arena-${d.day}`, kind: 'arena', date: d.lastAnswer, skillIds,
+        title: `${plural(d.answers, 'answer')} in the Arena, ${d.correct} correct`,
+        answers: d.answers, correct: d.correct, score: d.score, xp: d.xp,
+        excerpt: `Average score ${Math.round(d.score * 100)}% and ${d.xp} XP earned, on ${names(skillIds)}.`,
+      };
+    });
+
+  return [...captures, ...cards, ...arena].sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
 }
 
 export function feedRoutes(db: DB) {
   const router = Router();
 
-  router.get('/', async (_req, res, next) => {
+  router.get('/', (_req, res) => {
     const userId = studentId(res);
-    try {
-      const student = loadStudent(db, userId);
-      res.json({
-        items: await buildFeed(db, userId),
-        interests: student?.interests ?? [],
-        goal: student?.goal ?? null,
-        skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
-        alignmentThreshold: config.lake.alignmentThreshold,
-      });
-    } catch (err) {
-      next(err);
-    }
+    const student = loadStudent(db, userId);
+    res.json({
+      items: buildFeed(db, userId),
+      goal: student?.goal ?? null,
+      skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
+      alignmentThreshold: config.lake.alignmentThreshold,
+    });
   });
 
-  // Opening an item returns its text and records the read. It never moves a card:
-  // reading is not proof.
+  // Opening a capture returns its text and records the read. Only the student's
+  // own captures open here: the generic and professor lakes are never handed out whole.
   router.post('/:sourceId/open', (req, res) => {
     const userId = studentId(res);
     const item = db.prepare(`
       SELECT id, title, type, url, lake, body FROM sources
-      WHERE id = @id AND review_status != 'rejected' AND (lake = 'generic' OR (lake = 'personal' AND user_id = @userId))`)
+      WHERE id = @id AND review_status != 'rejected' AND lake = 'personal' AND user_id = @userId`)
       .get({ id: Number(req.params.sourceId), userId });
     if (!item) return res.status(404).json({ error: 'That item is not in your feed.' });
     db.prepare('INSERT OR REPLACE INTO source_reads (user_id, source_id, read_at) VALUES (?, ?, ?)')

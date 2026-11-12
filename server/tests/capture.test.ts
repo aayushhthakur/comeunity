@@ -121,42 +121,40 @@ describe('capture', () => {
 });
 
 describe('library', () => {
-  it('lists the student\'s captures with tags and badges, newest first, apart from the core curriculum', async () => {
+  it('lists the student\'s captures with tags and badges, newest first, and nothing from the generic lake', async () => {
     const { body } = await request('GET', '/api/library');
     expect(body.captured.some((s: any) => s.title === 'Growth for mature consumer brands (synthetic)')).toBe(true);
     expect(body.captured.every((s: any) => typeof s.aligned === 'boolean' && Array.isArray(s.tags) && s.passages > 0)).toBe(true);
     const dates = body.captured.map((s: any) => s.capturedAt);
     expect(dates).toEqual([...dates].sort().reverse());
-    expect(body.core).toHaveLength(25);
+    expect(body.core).toBeUndefined();
+    const primer = db.prepare(`SELECT title FROM sources WHERE lake = 'generic' LIMIT 1`).get() as { title: string };
+    expect(JSON.stringify(body)).not.toContain(primer.title);
     expect(body.alignmentThreshold).toBe(config.lake.alignmentThreshold);
   });
 
-  it('hides a rejected primer from the core curriculum', async () => {
-    const { body: { core } } = await request('GET', '/api/library');
-    await request('POST', `/api/admin/primers/${core[0].id}/review`, { status: 'rejected' });
-    const after = await request('GET', '/api/library');
-    expect(after.body.core.some((p: any) => p.id === core[0].id)).toBe(false);
-  });
 });
 
 describe('onboarding', () => {
-  const titles = async () => {
-    const { body } = await request('GET', '/api/student/retrieval?limit=500');
-    return new Set<string>(body.hits.map((h: any) => h.sourceTitle));
-  };
+  const coverage = async () => (await request('GET', '/api/student/coverage')).body;
+  const skillsOf = async () => new Set<string>((await coverage()).skills.map((s: any) => s.skillId));
 
-  it('saving changes what the retrieval function returns', async () => {
+  it('saving changes what the lakes hold for the student, reported as counts only', async () => {
     await request('PUT', '/api/student', { interests: ['operations'], goal: null });
-    const operations = await titles();
+    const operations = await coverage();
+    expect(Object.keys(operations).sort()).toEqual(['passages', 'skills', 'yours']);
+    expect(JSON.stringify(operations)).not.toMatch(/title|text/i);
     await request('PUT', '/api/student', { interests: ['fit'], goal: null });
-    const fit = await titles();
-    expect(operations.size).toBeGreaterThan(0);
-    expect(fit.size).toBeGreaterThan(0);
-    expect([...fit].some(t => !operations.has(t))).toBe(true);
+    const fit = await coverage();
+    expect(operations.passages).toBeGreaterThan(0);
+    expect(fit.passages).toBeGreaterThan(0);
+    expect(fit.skills[0].skillId).toBe('fit');
+    expect(operations.skills[0].skillId).toBe('operations');
 
     const saved = await request('PUT', '/api/student', { interests: ['fit'], goal: { type: 'exam', title: ' Finals ', skillIds: ['mna'] } });
     expect(saved.body.goal).toEqual({ type: 'exam', title: 'Finals', skillIds: ['mna'] });
-    expect((await titles()).size).toBeGreaterThan(fit.size);
+    expect((await coverage()).passages).toBeGreaterThan(fit.passages);
+    expect((await skillsOf()).has('mna')).toBe(true);
   });
 
   it('clears a goal and its skills', async () => {

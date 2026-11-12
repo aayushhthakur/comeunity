@@ -2,11 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import { config } from '@comeunity/shared';
 import type { DB } from './db';
-import { authenticate, requireAdmin, requireStudent, requireUser } from './auth';
+import { authenticate, requireAdmin, requireProfessor, requireStudent, requireUser } from './auth';
 import { llmConfigured } from './llm';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { arenaRoutes } from './routes/arena';
+import { askRoutes } from './routes/ask';
 import { batchRoutes } from './routes/batch';
 import { captureRoutes } from './routes/capture';
 import { clockRoutes } from './routes/clock';
@@ -14,6 +15,7 @@ import { feedRoutes } from './routes/feed';
 import { graphRoutes } from './routes/graph';
 import { lakeRoutes } from './routes/lake';
 import { libraryRoutes } from './routes/library';
+import { professorRoutes } from './routes/professor';
 import { sprintRoutes } from './routes/sprint';
 import { studentRoutes } from './routes/student';
 
@@ -43,7 +45,11 @@ export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean
   }, captureRoutes(db));
 
   app.use('/api/admin', requireAdmin, adminRoutes(db));
-  app.use('/api/lake', requireUser, lakeRoutes(db));
+  // The generic lake can be browsed by the admin only. A student reaches it, and the
+  // professor lake, through answers and tests; the one lake they can browse is their own.
+  app.use('/api/lake', requireAdmin, lakeRoutes(db));
+  app.use('/api/professor', requireProfessor, professorRoutes(db));
+  app.use('/api/ask', requireStudent, askRoutes(db));
   app.use('/api/batch', requireUser, batchRoutes(db));
   app.use('/api/student', requireStudent, studentRoutes(db));
   app.use('/api/library', requireStudent, libraryRoutes(db));

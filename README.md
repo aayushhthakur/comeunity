@@ -4,8 +4,8 @@ AI study guide that turns what a student reads and watches into daily, personali
 practice. Consulting placement prep is the first use case and the one this demo
 shows. Learning apps track what you consumed; ComeUnity tracks what you can actually do.
 
-> Status: **Phase 6 (demo polish).** Phases 0 to 6 are built. Phase 7 (professor lake)
-> and Phase 8 (paid tiers) are not started.
+> Status: Phases 0 to 6 are built, and so is the professor lake (Phase 7): a professor
+> sign-in, three lakes with access rules, and Ask. Phase 8 (paid tiers) is not started.
 
 ## Run
 
@@ -22,7 +22,7 @@ npm test
 | `npm run seed` | Builds the lake and seed data. Safe to re-run; changes nothing that exists. |
 | `npm run seed:reset` | Empties every table and seeds again. The question bank is back to `needs_review`. |
 | `npm run demo:reset` | `seed:reset`, then approves the bank and primers so the Arena has questions. Keeps sign-ins (see below). |
-| `npm run seed:admin` | Creates the admin sign-in from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, or changes its password. |
+| `npm run seed:admin` | Creates the admin and professor sign-ins from `ADMIN_*` and `PROFESSOR_*` in `.env`, or changes their passwords. Adds the seeded professor lecture if it is missing. |
 | `npm run demo:capture` | Sends the stand-in market entry transcript as a capture (needs `npm run dev`). |
 
 Resets work in place, so `npm run dev` can stay running. The Admin screen has the same
@@ -43,17 +43,21 @@ flowchart LR
     EVAL["evaluate<br/>score, XP"]
     UPD["update<br/>ratings, mastery bar, re-tests"]
     ADJ["adjust<br/>next-day plan, blind spots"]
-    RET["retrieve()<br/>system content + the student's own"]
+    ASK["ask<br/>cited answer"]
+    RET["retrieve()<br/>generic + professor + the student's own"]
   end
   subgraph Lakes["SQLite"]
     GL[("Generic lake<br/>user_id 0")]
+    PR[("Professor lake<br/>per professor")]
     PL[("Personal lake<br/>per student")]
   end
   LLM["Gemini<br/>optional"]
   EXT -->|POST /api/capture| CAP --> PL
   CAP --> MATCH --> GEN --> EVAL --> UPD --> ADJ --> GEN
   GL --> RET
+  PR --> RET
   PL --> RET
+  RET --> ASK --> MATCH
   RET --> GEN
   RET --> EVAL
   CAP -.-> LLM
@@ -112,8 +116,12 @@ auto-generated captions).
   student** on the sign-in screen opens it (`auth.demoSignIn` in `config.ts`).
 - **The admin** is one account, created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`
   by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
-  It sees Admin, Lake and Batch. Students do not get the Admin tab, `/admin` sends them
-  Home, and every `/api/admin` route answers 403 for them.
+  It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
+  `/lake` send them Home, and every `/api/admin` and `/api/lake` route answers 403 for them.
+- **The professor** is one account, created the same way from `PROFESSOR_EMAIL` and
+  `PROFESSOR_PASSWORD`. It sees one screen, Course material (`/professor`): add material
+  to the professor lake and see how many students an answer has cited it to. It gets 403
+  on every student and admin route.
 - **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token
   in an HttpOnly cookie, stored hashed, valid for `auth.sessionDays`.
 - **The extension** sends the session cookie, so a capture lands in the signed-in
@@ -138,20 +146,31 @@ auto-generated captions).
   that day's set and reports the re-tests now due. Nothing else reads the system time
   directly, so re-tests and plans follow the simulated day.
 
-## Two data lakes
+## Three data lakes
 
-- **Generic lake:** the same for every student: the skills map, primers in
-  `server/seed/primers/` and the question bank in `server/seed/questions.json`.
-  All of it is AI-drafted and starts as `needs_review`; approve it at `/admin`.
-- **Personal lake:** built per student from what they send with the extension. It
-  goes through the same pipeline as primers and shows up at `/library`.
+| Lake | Holds | Who can list it | How a student reaches it |
+|---|---|---|---|
+| **Generic** | The skills map, primers in `server/seed/primers/` and the question bank in `server/seed/questions.json`. AI-drafted, starts as `needs_review`; approve it at `/admin`. | The admin only (`/lake`, `/api/lake`). | Answers in Ask, and bank questions in the Arena. |
+| **Professor** | What a professor adds at `/professor`. The seed adds one AI-drafted lecture, marked for review. | The professor who added it. | Answers in Ask, and passage tests in the Arena. |
+| **Personal** | What the student sends with the extension or uploads in the Library. | That student (`/library`). | Directly: the student curates it. |
 
-- **Professor lake:** planned for Phase 7. The owner type exists in the data model,
-  but there are no screens and retrieval does not return its content yet.
+- **Ask** (`/ask`, `POST /api/ask`): the student asks a question and the answer is
+  prepared from all three lakes (`server/src/ask.ts`). Every answer names its sources,
+  says which lake each came from and quotes a line of each; a quote the passage does not
+  contain is replaced. With no Gemini key the answer is the best-matching sentences quoted
+  from the sources, and a question the lakes do not cover gets no answer.
+- **What an answer does:** each cited source is recorded as consumed, and a cited source
+  aligned on a waiting card's skill moves that card to Ready to verify. That is the only
+  way generic and professor material moves a card. Done still takes a passed test.
+- **The Arena** writes passage tests from professor material as well as captures. A
+  professor passage is not shown before its test.
+- **Not built yet:** there are no classes, so every professor's material can reach every
+  student's answers. `ask.minScore` is a proposed value, not a calibrated one.
 
 Generic rows belong to a reserved system user (`user_id = 0`). One function,
 `retrieve()` in `server/src/lake/retrieve.ts`, serves every reader: a student only
-ever gets system content and their own. It takes owners, domain, interests, goal,
+ever gets generic content, professor content and their own, and only the callers above
+ask for the shared lakes. It takes owners, domain, interests, goal,
 tier and a query or skill. Tier has no effect until paid tiers exist (Phase 8).
 Tunable values are in `shared/src/config.ts`.
 
@@ -169,8 +188,8 @@ commit the updated cache.
   This sprint and In progress, and to Ready to verify only if the card has a linked
   capture. **Break down my goal** adds a backlog card for each goal skill with none;
   titles and story points come from Gemini when a key is set, defaults otherwise.
-- **Feed** (`/feed`): generic primers chosen by interests and goal, plus the student's
-  captures, all from `retrieve()`. Opening a primer records the read and moves no card.
+- **Feed** (`/feed`): a record of what the student has done: their captures, the sprint
+  cards they passed and their days in the Arena. Nothing from the shared lakes is listed.
 
 ## Arena
 
@@ -212,8 +231,8 @@ commit the updated cache.
 - **Skills graph** (`/graph`, `GET /api/graph`): a skill is filled in only once the
   student has answered a question on it. Fill size and colour show mastery: the score
   the rating model expects from the student on a difficulty 3 question
-  (`graph.referenceDifficulty`). A hollow ring means content consumed (a capture or a
-  primer read) but no test. A dashed outline means nothing yet. Solid edges are shared
+  (`graph.referenceDifficulty`). A hollow ring means content consumed (a capture, or a
+  shared source cited in an answer) but no test. A dashed outline means nothing yet. Solid edges are shared
   with fixed seed weights; dashed edges are the student's own, from captures aligned on
   both skills. The canvas is a copy of Gryphon's BrainCanvas, a read-only reference.
 - **Blind spots:** the same page lists skills with no content and no tests, and skills
@@ -221,18 +240,36 @@ commit the updated cache.
 - **Tomorrow's plan** (`GET /api/graph/plan`): a preview of the next day's set that writes
   nothing. Question counts are weighted towards the lowest-rated skills (weights run
   from 1 to `1 + plan.weakBoost`), and re-tests due that day are listed.
-- **Feed:** with a goal set, a share of the primer slots (`feed.minGapShare`) is held for
-  goal skills the student has not been tested on.
 
 ## Extension
 
 `npm install` copies Readability and pdf.js into `extension/vendor/`. Then open
 `chrome://extensions`, enable Developer mode, **Load unpacked** → `extension/`.
 
-It reads nothing from a page until you click **Send to ComeUnity**: there is no
-content script and no background worker. It handles YouTube captions, articles and
-PDFs. If it can't read something, such as a video with no captions, it opens a paste
-box instead. Capture needs `npm run dev` running.
+It reads nothing from a page until you click a button: there is no content script and
+no background worker. Capture needs `npm run dev` running.
+
+- **Send this page** handles YouTube captions, articles, PDFs and Google Docs (through
+  the document's own plain-text export). If it can't read something, such as a video
+  with no captions, it opens a paste box instead.
+- **Send only what I selected** sends the highlighted text and nothing else. It is saved
+  under a link that opens the page at that passage, so several selections from one page
+  are kept apart.
+- The title can be edited before sending. The popup says whose personal lake the capture
+  goes to; with no student signed in, that is the demo student.
+
+A PDF opened from your own disk (`file://`) needs **Allow access to file URLs** switched
+on for the extension. Uploading it in the Library is simpler.
+
+## Uploading files
+
+The Library (`/library`) takes files straight into the student's personal lake: drop
+them on **Add your own files** or choose them. It accepts `.pdf`, `.docx`, `.txt` and
+`.md` up to `upload.maxBytes` (20 MB). The server reads the text
+(`server/src/lake/extract.ts`), keeps only that, and runs it through the same
+store-and-tag pipeline as a capture, so an upload can move a card to Ready to verify.
+The same text is stored once, whatever the file is called. A scanned PDF has no text and
+is refused with that reason; an old `.doc` file has to be saved as `.docx` or PDF first.
 
 ## Layout
 
@@ -266,7 +303,9 @@ Both are a first version. Neither has been validated against outcomes.
 - **Desktop-only capture.** The extension is Chrome on desktop. YouTube capture needs
   captions; otherwise it falls back to a paste box.
 - **Offline mode is weaker.** Without a Gemini key, tagging matches vocabulary, captured
-  passages get fill-the-gap questions, and open answers are graded by key-word overlap.
+  passages get fill-the-gap questions, open answers are graded by key-word overlap, and
+  Ask quotes the sentences that share the most words with the question, which can cite a
+  passage that is only loosely related.
 - **Consulting only.** Other subjects are not in the demo; the `domain` field is the
   only hook for them.
 - **Brain games and Progress tabs** are ported StratEdge screens on stub data and are not

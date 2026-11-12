@@ -27,7 +27,7 @@ export function lakeRoutes(db: DB) {
     res.json({ skills, edges, primers, questions, llmConfigured: llmConfigured(), alignmentThreshold: config.lake.alignmentThreshold });
   });
 
-  // Plain search across the generic lake and this student's own content.
+  // Plain search across the generic and professor lakes. Admin only, like the rest of this router.
   router.get('/search', async (req, res, next) => {
     try {
       const query = String(req.query.q ?? '').trim();
@@ -35,7 +35,7 @@ export function lakeRoutes(db: DB) {
       const limit = Number(req.query.limit) || undefined;
       const domain = req.query.domain ? String(req.query.domain) : undefined;
       const skillId = req.query.skill ? String(req.query.skill) : undefined;
-      const hits = await retrieve(db, { userId: res.locals.user.id, query, domain, skillId, limit });
+      const hits = await retrieve(db, { userId: res.locals.user.id, owners: ['system', 'professor', 'student'], query, domain, skillId, limit });
       res.json({ query, hits });
     } catch (err) {
       next(err);

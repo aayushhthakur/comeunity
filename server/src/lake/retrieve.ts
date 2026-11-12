@@ -7,8 +7,8 @@ export type OwnerType = 'student' | 'system' | 'professor';
 
 export interface RetrievalRequest {
   userId: number;
-  // Which owners to read from. Professor content has no access rule until Phase 7,
-  // so asking for it returns nothing yet.
+  // Which owners to read from. Professor material is shared with every student, but
+  // only when a caller asks for it: answers and tests do, nothing that lists content does.
   owners?: OwnerType[];
   // Accepted so callers can pass it now. Has no effect until Phase 8 adds tiers.
   tier?: 'free' | 'paid';
@@ -47,6 +47,7 @@ export async function retrieve(
   const allowed = [
     ...(owners.includes('system') ? [`u.owner_type = 'system'`] : []),
     ...(owners.includes('student') ? [`(u.owner_type = 'student' AND c.user_id = @userId)`] : []),
+    ...(owners.includes('professor') ? [`c.lake = 'professor'`] : []),
   ];
   if (!allowed.length) return [];
 

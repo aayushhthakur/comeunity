@@ -189,12 +189,12 @@ describe('skills graph and blind spots', () => {
     expect(edges.filter((e: any) => e.origin === 'personal')).toEqual([{ from: 'growth', to: 'pricing', weight: 1, origin: 'personal' }]);
   });
 
-  it('counts a read primer as consumed, and a test as demonstrated', async () => {
-    const primer = ctx.db.prepare(`
-      SELECT c.source_id AS id FROM chunks c JOIN chunk_skill_tags t ON t.chunk_id = c.id
-      WHERE c.lake = 'generic' AND t.skill_id = 'mna' AND t.relevance >= ? LIMIT 1`).get(config.lake.alignmentThreshold) as { id: number };
-    expect((await request('POST', `/api/feed/${primer.id}/open`)).status).toBeLessThan(300);
-    expect(node(await graph(), 'mna')).toMatchObject({ state: 'untested', primersRead: 1 });
+  it('counts a source cited in an answer as consumed, and a test as demonstrated', async () => {
+    const asked = await request('POST', '/api/ask', { question: 'How do synergies and valuation decide an acquisition in M&A due diligence?' });
+    expect(asked.body.citations.length).toBeGreaterThan(0);
+    const mna = node(await graph(), 'mna');
+    expect(mna.state).toBe('untested');
+    expect(mna.primersRead).toBeGreaterThan(0);
 
     await answer(bank('growth')[0].id);
     const g = await graph();

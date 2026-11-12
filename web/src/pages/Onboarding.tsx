@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 type GoalType = 'course' | 'exam' | 'role';
 interface Student { name: string; interests: string[]; goal: { type: GoalType; title: string; skillIds: string[] } | null }
 interface Skill { id: string; name: string }
-interface Hit { sourceId: number; sourceTitle: string; lake: string }
+interface Coverage { passages: number; yours: number; skills: { skillId: string; passages: number }[] }
 
 const GOAL_TYPES: { id: GoalType | 'none'; label: string }[] = [
   { id: 'none', label: 'No goal' },
@@ -42,23 +42,22 @@ export default function OnboardingPage({ onDone }: { onDone?: () => void }) {
   const [goalType, setGoalType] = useState<GoalType | 'none'>('none');
   const [goalTitle, setGoalTitle] = useState('');
   const [goalSkills, setGoalSkills] = useState<string[]>([]);
-  const [matched, setMatched] = useState<Hit[]>([]);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
 
   const loadMatched = async () => {
-    const { hits } = await fetch('/api/student/retrieval?limit=200').then(r => r.json());
-    setMatched(hits);
+    setCoverage(await fetch('/api/student/coverage').then(r => r.json()));
   };
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/lake/generic').then(r => r.json()),
+      fetch('/api/student/skills').then(r => r.json()),
       fetch('/api/student').then(r => r.json()) as Promise<Student>,
       loadMatched(),
-    ]).then(([generic, student]) => {
-      setSkills(generic.skills);
+    ]).then(([map, student]) => {
+      setSkills(map.skills);
       setName(student.name);
       setInterests(student.interests);
       setGoalType(student.goal?.type ?? 'none');
@@ -90,7 +89,7 @@ export default function OnboardingPage({ onDone }: { onDone?: () => void }) {
 
   if (!skills) return error ? <p className="text-rose">{error}</p> : <p className="text-ink-tertiary">Loading…</p>;
 
-  const sources = [...new Map(matched.map(hit => [hit.sourceId, hit])).values()];
+  const skillName = (id: string) => skills.find(s => s.id === id)?.name ?? id;
 
   return (
     <section className="space-y-xl">
@@ -144,18 +143,18 @@ export default function OnboardingPage({ onDone }: { onDone?: () => void }) {
         {error && <span role="alert" className="text-base text-rose">{error}</span>}
       </div>
 
-      <div className="space-y-sm">
-        <h2 className="text-sm uppercase tracking-wider text-ink-tertiary">Matched to you now ({sources.length} sources)</h2>
-        {sources.length === 0 && <p className="text-ink-tertiary">Nothing matches these choices yet.</p>}
-        <ul className="grid gap-xs md:grid-cols-2">
-          {sources.map(hit => (
-            <li key={hit.sourceId} className="flex items-baseline gap-sm text-base text-ink-secondary">
-              <span className="font-mono text-xs text-ink-tertiary">{hit.lake === 'personal' ? 'yours' : 'core'}</span>
-              <span>{hit.sourceTitle}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {coverage && (
+        <div className="space-y-sm">
+          <h2 className="text-sm uppercase tracking-wider text-ink-tertiary">Matched to you now ({coverage.passages} passages, {coverage.yours} from your own notes)</h2>
+          {coverage.passages === 0 && <p className="text-ink-tertiary">Nothing matches these choices yet.</p>}
+          <ul className="flex flex-wrap gap-x-lg gap-y-xs">
+            {coverage.skills.map(s => (
+              <li key={s.skillId} className="text-base text-ink-secondary">{skillName(s.skillId)} <span className="font-mono text-xs text-ink-tertiary">{s.passages}</span></li>
+            ))}
+          </ul>
+          <p className="text-sm text-ink-tertiary">The shared material is not listed. It reaches you through answers in Ask and questions in the Arena.</p>
+        </div>
+      )}
     </section>
   );
 }

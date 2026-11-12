@@ -16,16 +16,17 @@ export function arenaRoutes(db: DB) {
   const router = Router();
   const chat = () => (llmConfigured() ? chatJSON : null);
 
-  // A captured source as a run of passages, each with its own short test.
+  // A captured source, or a professor's, as a run of passages, each with its own short test.
+  // A professor's passage is tested but not shown: only the student's own lake can be read.
   const runs = (userId: number) => {
-    const bySource = new Map<number, { sourceId: number; title: string; capturedAt: string; sections: any[] }>();
+    const bySource = new Map<number, { sourceId: number; title: string; lake: string; capturedAt: string; sections: any[] }>();
     for (const chunk of testableChunks(db, userId)) {
       const questions = chunkQuestions(db, userId, chunk.chunkId);
       const attempts = questions.map(q => latestAttempt(db, userId, q.id));
-      const run = bySource.get(chunk.sourceId) ?? { sourceId: chunk.sourceId, title: chunk.title, capturedAt: chunk.capturedAt, sections: [] };
+      const run = bySource.get(chunk.sourceId) ?? { sourceId: chunk.sourceId, title: chunk.title, lake: chunk.lake, capturedAt: chunk.capturedAt, sections: [] };
       run.sections.push({
         chunkId: chunk.chunkId, number: run.sections.length + 1, skillId: chunk.skillId,
-        opening: chunk.text.slice(0, config.feed.excerptChars),
+        opening: chunk.lake === 'personal' ? chunk.text.slice(0, config.feed.excerptChars) : '',
         questions: questions.length,
         answered: attempts.filter(Boolean).length,
         // Passed once every question's latest answer is correct.

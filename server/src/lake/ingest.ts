@@ -10,7 +10,7 @@ export interface IngestInput {
   userId: number;
   lake: 'generic' | 'personal' | 'professor';
   title: string;
-  type: 'primer' | 'youtube' | 'article' | 'pdf' | 'slides' | 'video';
+  type: 'primer' | 'youtube' | 'article' | 'pdf' | 'slides' | 'video' | 'doc';
   text: string;
   url?: string | null;
   slug?: string | null;

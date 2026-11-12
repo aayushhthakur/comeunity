@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users } from 'lucide-react';
+import { Home, LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users, MessageCircle, GraduationCap } from 'lucide-react';
 import AnimatedTabs from './ported/stratedge/components/AnimatedTabs';
 import { AppProvider } from './ported/stratedge/context/AppContext';
 import BrainGames from './ported/stratedge/pages/BrainGames';
@@ -13,6 +13,8 @@ import SprintPage from './pages/Sprint';
 import ArenaPage from './pages/Arena';
 import OnboardingPage from './pages/Onboarding';
 import AdminPage from './pages/Admin';
+import AskPage from './pages/Ask';
+import ProfessorPage from './pages/Professor';
 import GraphPage from './pages/Graph';
 import BatchPage from './pages/Batch';
 import DayControl from './components/DayControl';
@@ -21,19 +23,22 @@ import SignInPage from './pages/SignIn';
 import { AuthProvider, useAuth } from './auth';
 
 // Brain games and Progress are still the ported StratEdge pages on stub data. Every other screen is wired to the API.
-// `admin` marks what the admin sign-in sees; a student sees every tab that is not admin-only.
+// `roles` lists who sees a tab. The generic lake is the admin's alone, and the professor
+// lake its professor's: a student reaches both only through Ask and the Arena.
 const TABS = [
-  { id: '/', label: 'Home', icon: Home },
-  { id: '/feed', label: 'Feed', icon: Rss },
-  { id: '/library', label: 'Library', icon: Library },
-  { id: '/sprint', label: 'Sprint board', icon: Columns },
-  { id: '/arena', label: 'Arena', icon: Swords },
-  { id: '/admin', label: 'Admin', icon: ShieldCheck, admin: 'only' },
-  { id: '/lake', label: 'Lake', icon: Database, admin: 'too' },
-  { id: '/games', label: 'Brain games', icon: Gamepad2 },
-  { id: '/progress', label: 'Progress', icon: BarChart3 },
-  { id: '/graph', label: 'Graph', icon: Network },
-  { id: '/batch', label: 'Batch', icon: Users, admin: 'too' },
+  { id: '/', label: 'Home', icon: Home, roles: ['student'] },
+  { id: '/ask', label: 'Ask', icon: MessageCircle, roles: ['student'] },
+  { id: '/feed', label: 'Feed', icon: Rss, roles: ['student'] },
+  { id: '/library', label: 'Library', icon: Library, roles: ['student'] },
+  { id: '/sprint', label: 'Sprint board', icon: Columns, roles: ['student'] },
+  { id: '/arena', label: 'Arena', icon: Swords, roles: ['student'] },
+  { id: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
+  { id: '/lake', label: 'Lake', icon: Database, roles: ['admin'] },
+  { id: '/professor', label: 'Course material', icon: GraduationCap, roles: ['professor'] },
+  { id: '/games', label: 'Brain games', icon: Gamepad2, roles: ['student'] },
+  { id: '/progress', label: 'Progress', icon: BarChart3, roles: ['student'] },
+  { id: '/graph', label: 'Graph', icon: Network, roles: ['student'] },
+  { id: '/batch', label: 'Batch', icon: Users, roles: ['student', 'admin'] },
 ];
 
 function Shell() {
@@ -50,7 +55,7 @@ function Shell() {
   const leave = async () => { await signOut(); navigate('/'); };
   const account = (
     <div className="ml-auto flex items-center gap-md text-base text-ink-secondary">
-      <span>{user.name}{user.role === 'admin' && <span className="ml-sm rounded-sm border border-subtle px-sm py-[1px] font-mono text-xs text-ink-tertiary">admin</span>}</span>
+      <span>{user.name}{user.role !== 'student' && <span className="ml-sm rounded-sm border border-subtle px-sm py-[1px] font-mono text-xs text-ink-tertiary">{user.role}</span>}</span>
       {user.role === 'student' && user.onboarded && (
         <Link to="/preferences" aria-label="Preferences" title="Preferences" className="hover:text-teal"><Settings2 size={16} /></Link>
       )}
@@ -73,9 +78,9 @@ function Shell() {
     );
   }
 
-  const isAdmin = user.role === 'admin';
-  const tabs = TABS.filter(t => (isAdmin ? t.admin : t.admin !== 'only'));
-  const home = isAdmin ? '/admin' : '/';
+  const isStudent = user.role === 'student';
+  const tabs = TABS.filter(t => t.roles.includes(user.role));
+  const home = user.role === 'admin' ? '/admin' : user.role === 'professor' ? '/professor' : '/';
   const active = tabs.find(t => t.id !== '/' && location.pathname.startsWith(t.id))?.id ?? (location.pathname === '/' ? home : '');
 
   return (
@@ -83,11 +88,16 @@ function Shell() {
       <header className="sticky top-0 z-20 flex flex-wrap items-center gap-lg border-b border-subtle bg-canvas/90 px-xl py-md backdrop-blur">
         <span className="font-serif text-xl">ComeUnity</span>
         <AnimatedTabs items={tabs} value={active} onChange={(id: string) => navigate(id)} ariaLabel="Sections" />
-        {!isAdmin && <DayControl refreshKey={refreshKey} onAdvance={refresh} />}
+        {isStudent && <DayControl refreshKey={refreshKey} onAdvance={refresh} />}
         {account}
       </header>
       <main className="mx-auto max-w-content px-xl py-xl">
-        {isAdmin ? (
+        {user.role === 'professor' ? (
+          <Routes>
+            <Route path="/professor" element={<ProfessorPage />} />
+            <Route path="*" element={<Navigate to="/professor" replace />} />
+          </Routes>
+        ) : user.role === 'admin' ? (
           <Routes key={refreshKey}>
             <Route path="/admin" element={<AdminPage onReset={refresh} />} />
             <Route path="/lake" element={<LakePage />} />
@@ -98,8 +108,8 @@ function Shell() {
           <Routes key={refreshKey}>
             <Route path="/" element={<HomePage />} />
             <Route path="/preferences" element={<OnboardingPage />} />
+            <Route path="/ask" element={<AskPage />} />
             <Route path="/library" element={<LibraryPage />} />
-            <Route path="/lake" element={<LakePage />} />
             <Route path="/sprint" element={<SprintPage />} />
             <Route path="/feed" element={<FeedPage />} />
             <Route path="/arena" element={<ArenaPage />} />
@@ -108,7 +118,7 @@ function Shell() {
             <Route path="/progress" element={<ProgressTracker />} />
             <Route path="/graph" element={<GraphPage />} />
             <Route path="/batch" element={<BatchPage />} />
-            {/* /admin lands here too: a student has no Admin screen. */}
+            {/* /admin and /lake land here too: a student has neither screen. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}

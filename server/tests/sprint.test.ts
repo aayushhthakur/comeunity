@@ -115,25 +115,39 @@ describe('sprint board', () => {
 describe('personal feed', () => {
   const feed = async () => (await request('GET', '/api/feed')).body;
 
-  it('mixes generic primers with the student\'s own captures', async () => {
+  it('holds what the student did: captures, cards passed and Arena days, newest first', async () => {
     const { items } = await feed();
-    expect(items.some((i: any) => i.kind === 'primer')).toBe(true);
     const capture = items.find((i: any) => i.title === 'Market entry in 10 minutes');
     expect(capture.kind).toBe('capture');
     expect(capture.cards.length).toBeGreaterThan(0);
-    expect(items.length).toBeLessThanOrEqual(config.feed.limit);
+    const done = db.prepare(`SELECT id FROM sprint_cards WHERE user_id = ? AND status = 'done' ORDER BY id`).all(DEMO) as { id: number }[];
+    expect(done.length).toBeGreaterThan(0);
+    expect(items.filter((i: any) => i.kind === 'card').map((i: any) => i.cardId).sort()).toEqual(done.map(c => c.id));
+    const days = items.filter((i: any) => i.kind === 'arena');
+    expect(days.length).toBeGreaterThan(0);
+    expect(days.length).toBeLessThanOrEqual(config.feed.arenaDays);
+    expect(days[0].answers).toBeGreaterThanOrEqual(days[0].correct);
+    const dates = items.map((i: any) => i.date);
+    expect(dates).toEqual([...dates].sort().reverse());
   });
 
-  it('does not move a card when a primer is opened, and records the read', async () => {
-    const primer = (await feed()).items.find((i: any) => i.kind === 'primer');
-    expect(primer.read).toBe(false);
+  it('lists nothing from the generic or professor lake, and does not open it', async () => {
+    const { items } = await feed();
+    const shared = new Set((db.prepare(`SELECT id FROM sources WHERE lake != 'personal'`).all() as { id: number }[]).map(s => s.id));
+    expect(items.some((i: any) => shared.has(i.sourceId))).toBe(false);
+    for (const id of [...shared].slice(0, 3)) expect((await request('POST', `/api/feed/${id}/open`)).status).toBe(404);
+    const professor = db.prepare(`SELECT id FROM sources WHERE lake = 'professor'`).get() as { id: number };
+    expect((await request('POST', `/api/feed/${professor.id}/open`)).status).toBe(404);
+  });
+
+  it('opens a capture, records the read and moves no card', async () => {
+    const capture = (await feed()).items.find((i: any) => i.kind === 'capture' && !i.read);
     const before = statuses();
-    const { status, body } = await request('POST', `/api/feed/${primer.sourceId}/open`);
+    const { status, body } = await request('POST', `/api/feed/${capture.sourceId}/open`);
     expect(status).toBe(200);
     expect(body.body.length).toBeGreaterThan(0);
     expect(statuses()).toBe(before);
-    expect((db.prepare('SELECT COUNT(*) n FROM card_content_links WHERE source_id = ?').get(primer.sourceId) as any).n).toBe(0);
-    expect((await feed()).items.find((i: any) => i.sourceId === primer.sourceId).read).toBe(true);
+    expect((await feed()).items.find((i: any) => i.sourceId === capture.sourceId).read).toBe(true);
   });
 
   it('never shows or opens another student\'s capture', async () => {
@@ -145,17 +159,11 @@ describe('personal feed', () => {
     expect((await request('POST', `/api/feed/${sourceId}/open`)).status).toBe(404);
   });
 
-  it('with no goal set, shows only primers on the student\'s interest skills', async () => {
-    const interests = ['pricing', 'growth'];
-    saveProfile(db, DEMO, { interests, goal: null });
+  it('does not depend on interests or a goal', async () => {
+    const before = (await feed()).items.map((i: any) => i.key);
+    saveProfile(db, DEMO, { interests: ['pricing', 'growth'], goal: null });
     const { items, goal } = await feed();
     expect(goal).toBeNull();
-    const primers = items.filter((i: any) => i.kind === 'primer');
-    expect(primers.length).toBeGreaterThan(0);
-    for (const primer of primers) {
-      const aligned = sourceAlignment(db, primer.sourceId).tags.filter(t => t.relevance >= THRESHOLD).map(t => t.skillId);
-      expect(aligned.some(s => interests.includes(s))).toBe(true);
-    }
-    expect(items.some((i: any) => i.kind === 'capture')).toBe(true);
+    expect(items.map((i: any) => i.key)).toEqual(before);
   });
 });

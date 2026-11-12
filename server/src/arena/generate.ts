@@ -224,19 +224,20 @@ export async function draftQuestions(passage: Passage, chat: Chat | null): Promi
 
 // ---------- storage ----------
 
-// Passages a student can be tested on: their own, long enough, and aligned to a
-// skill. The passage's strongest skill is the one its questions count towards.
+// Passages a student can be tested on: their own and their professor's, long enough,
+// and aligned to a skill. The passage's strongest skill is the one its questions count towards.
 export function testableChunks(db: DB, userId: number, sourceId?: number) {
   return db.prepare(`
-    SELECT c.id AS chunkId, c.source_id AS sourceId, c.ord, c.text, s.title, s.captured_at AS capturedAt,
+    SELECT c.id AS chunkId, c.source_id AS sourceId, c.lake, c.ord, c.text, s.title, s.captured_at AS capturedAt,
            (SELECT t.skill_id FROM chunk_skill_tags t WHERE t.chunk_id = c.id ORDER BY t.relevance DESC, t.skill_id LIMIT 1) AS skillId
     FROM chunks c JOIN sources s ON s.id = c.source_id
-    WHERE c.user_id = @userId AND c.lake = 'personal' AND length(c.text) >= @minChars
+    WHERE ((c.user_id = @userId AND c.lake = 'personal') OR (c.lake = 'professor' AND s.review_status != 'rejected'))
+      AND length(c.text) >= @minChars
       AND (@sourceId IS NULL OR c.source_id = @sourceId)
       AND EXISTS (SELECT 1 FROM chunk_skill_tags t WHERE t.chunk_id = c.id AND t.relevance >= @threshold)
     ORDER BY s.captured_at DESC, s.id DESC, c.ord`).all({
     userId, sourceId: sourceId ?? null, minChars: arena.minChunkChars, threshold: config.lake.alignmentThreshold,
-  }) as { chunkId: number; sourceId: number; ord: number; text: string; title: string; capturedAt: string; skillId: string }[];
+  }) as { chunkId: number; sourceId: number; lake: 'personal' | 'professor'; ord: number; text: string; title: string; capturedAt: string; skillId: string }[];
 }
 
 export function chunkQuestions(db: DB, userId: number, chunkId: number) {

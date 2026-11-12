@@ -18,7 +18,7 @@ export function loadQuestion(db: DB, userId: number, questionId: number) {
 export function publicQuestion(db: DB, q: QuestionRow) {
   const skill = db.prepare('SELECT name FROM skills WHERE id = ?').get(q.skill_id) as { name: string };
   const source = q.source_chunk_id === null ? null : db.prepare(`
-    SELECT c.id AS chunkId, s.id AS sourceId, s.title FROM chunks c JOIN sources s ON s.id = c.source_id WHERE c.id = ?`).get(q.source_chunk_id) ?? null;
+    SELECT c.id AS chunkId, s.id AS sourceId, s.title, c.lake FROM chunks c JOIN sources s ON s.id = c.source_id WHERE c.id = ?`).get(q.source_chunk_id) ?? null;
   return {
     id: q.id, skillId: q.skill_id, skillName: skill.name, format: q.format, prompt: q.prompt,
     options: q.options ? JSON.parse(q.options) as string[] : null,
