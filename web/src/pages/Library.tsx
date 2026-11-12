@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Check, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
 import { Badge } from '@/components/ui/badge';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -31,6 +33,7 @@ export default function LibraryPage() {
   const [uploads, setUploads] = useState<Uploaded[]>([]);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
 
   const load = useCallback(() => {
     fetch('/api/library').then(r => r.json()).then(res => { setData(res); setError(''); }).catch(() => setError('The API is not reachable.'));
@@ -46,8 +49,14 @@ export default function LibraryPage() {
   // Files go up one at a time: the server reads each one, keeps its text and tags it.
   const uploadFiles = async (files: File[]) => {
     for (const file of files) {
-      const set = (state: Uploaded['state'], note: string) =>
+      // The list under the drop zone is the record; the toast is seen wherever the page is scrolled.
+      const id = toast.loading(`Reading ${file.name}…`);
+      const set = (state: Uploaded['state'], note: string, toBoard = false) => {
         setUploads(list => [{ name: file.name, state, note }, ...list.filter(u => u.name !== file.name)]);
+        if (state === 'reading') return;
+        const show = state === 'failed' ? toast.error : state === 'duplicate' ? toast.info : toast.success;
+        show(file.name, { id, description: note, action: toBoard ? { label: 'Open the board', onClick: () => navigate('/sprint') } : undefined });
+      };
       set('reading', 'Reading and tagging…');
       if (file.size > config.upload.maxBytes) { set('failed', `That file is too large. The limit is ${MAX_MB} MB.`); continue; }
       try {
@@ -61,7 +70,7 @@ export default function LibraryPage() {
         const moved = (body.cards as { title: string; moved: boolean }[]).filter(c => c.moved).map(c => c.title);
         set(body.duplicate ? 'duplicate' : 'saved', body.duplicate
           ? 'Already on your shelf.'
-          : `${body.source.aligned ? 'Aligned' : 'Saved, not aligned to a skill'}.${moved.length ? ` Ready to verify: ${moved.join(', ')}.` : ''}`);
+          : `${body.source.aligned ? 'Aligned' : 'Saved, not aligned to a skill'}.${moved.length ? ` Ready to verify: ${moved.join(', ')}.` : ''}`, moved.length > 0);
         load();
       } catch {
         set('failed', 'The API is not reachable.');
@@ -206,7 +215,7 @@ export default function LibraryPage() {
             </p>
           </div>
           <button onClick={() => picker.current?.click()}
-            className="inline-flex items-center gap-sm rounded-full bg-foreground px-lg py-[9px] text-[13px] font-medium text-background hover:bg-foreground/80">
+            className="press inline-flex items-center gap-sm rounded-full bg-foreground px-lg py-[9px] text-[13px] font-medium text-background hover:bg-foreground/80">
             <Upload size={14} />Choose files
           </button>
           <input ref={picker} type="file" multiple hidden accept={FILE_TYPES.join(',')} aria-label="Files to upload"

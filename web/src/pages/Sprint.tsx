@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
+import { toast } from 'sonner';
 import { ExternalLink, Lock, Plus, Sparkles } from 'lucide-react';
 import TagChip from '../components/TagChip';
 
@@ -23,11 +25,16 @@ const COLS: Record<string, { label: string; hint: string }> = {
 };
 // Columns a student can move a card into by hand.
 const MANUAL = ['backlog', 'this_sprint', 'in_progress', 'ready_to_verify'];
+// A card travels to its new column instead of jumping, then keeps a teal edge for a moment.
+const CARD_MOVE = { type: 'spring', duration: 0.45, bounce: 0.15 } as const;
+const ARRIVED_MS = 1600;
 
 export default function SprintPage() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [arrived, setArrived] = useState<number[]>([]);
+  const statuses = useRef(new Map<number, string>());
+  const loaded = useRef(false);
   const [dragId, setDragId] = useState<number | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -38,11 +45,13 @@ export default function SprintPage() {
     try {
       const res = await fetch(`/api/sprint${path}`, { headers: { 'Content-Type': 'application/json' }, ...init });
       const body = await res.json();
-      if (!res.ok) { setNotice(body.error ?? 'That did not work.'); return null; }
+      if (!res.ok) { toast.error(body.error ?? 'That did not work.'); return null; }
       setBoard(body); setError('');
+      loaded.current = true;
       return body;
     } catch {
-      setError('The API is not reachable.');
+      // Once the board is on screen a failed call leaves it there.
+      if (loaded.current) toast.error('The API is not reachable.'); else setError('The API is not reachable.');
       return null;
     }
   }, []);
@@ -55,21 +64,26 @@ export default function SprintPage() {
     return () => window.removeEventListener('focus', load);
   }, [call]);
 
+  // Mark the cards whose column changed, whether by hand, a capture or a test.
   useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(''), 5000);
+    if (!board) return;
+    const changed = board.cards.filter(c => statuses.current.has(c.id) && statuses.current.get(c.id) !== c.status).map(c => c.id);
+    statuses.current = new Map(board.cards.map(c => [c.id, c.status]));
+    if (!changed.length) return;
+    setArrived(changed);
+    const t = setTimeout(() => setArrived([]), ARRIVED_MS);
     return () => clearTimeout(t);
-  }, [notice]);
+  }, [board]);
 
   if (error) return <p className="text-rose">{error}</p>;
   if (!board) return <p className="text-ink-tertiary">Loading your sprint…</p>;
 
-  const move = (id: number, status: string) => { setNotice(''); call(`/cards/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); };
+  const move = (id: number, status: string) => { call(`/cards/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); };
   const breakDown = async () => {
     setBusy(true);
     const res = await call('/breakdown', { method: 'POST' });
     setBusy(false);
-    if (res) setNotice(res.created.length ? `Added ${res.created.length} ${res.created.length === 1 ? 'card' : 'cards'} to the backlog for ${res.goal}.` : `Every skill in ${res.goal} already has a card.`);
+    if (res) toast.success(res.created.length ? `Added ${res.created.length} ${res.created.length === 1 ? 'card' : 'cards'} to the backlog for ${res.goal}.` : `Every skill in ${res.goal} already has a card.`);
   };
   const addCard = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,16 +102,14 @@ export default function SprintPage() {
           </p>
         </div>
         <div className="flex gap-sm">
-          <button onClick={breakDown} disabled={busy} className="inline-flex items-center gap-xs rounded-sm border border-subtle px-md py-xs text-sm hover:border-teal hover:text-teal disabled:opacity-50">
+          <button onClick={breakDown} disabled={busy} className="press inline-flex items-center gap-xs rounded-sm border border-subtle px-md py-xs text-sm hover:border-teal hover:text-teal disabled:opacity-50">
             <Sparkles size={13} />{busy ? 'Breaking down…' : 'Break down my goal'}
           </button>
-          <button onClick={() => setAdding(a => !a)} className="inline-flex items-center gap-xs rounded-sm bg-teal px-md py-xs text-sm font-semibold text-canvas">
+          <button onClick={() => setAdding(a => !a)} className="press inline-flex items-center gap-xs rounded-sm bg-teal px-md py-xs text-sm font-semibold text-canvas">
             <Plus size={13} />Add card
           </button>
         </div>
       </header>
-
-      <p role="status" className={`min-h-[20px] text-sm ${notice ? 'text-amber' : ''}`}>{notice}</p>
 
       {adding && (
         <form onSubmit={addCard} className="flex flex-wrap items-end gap-md rounded-lg border border-subtle bg-surface p-lg">
@@ -115,11 +127,12 @@ export default function SprintPage() {
               {board.storyPoints.map(p => <option key={p}>{p}</option>)}
             </select>
           </label>
-          <button className="rounded-sm bg-teal px-md py-xs text-sm font-semibold text-canvas">Add to backlog</button>
+          <button className="press rounded-sm bg-teal px-md py-xs text-sm font-semibold text-canvas">Add to backlog</button>
         </form>
       )}
 
-      <div className="grid gap-md overflow-x-auto pb-sm" style={{ gridTemplateColumns: `repeat(${board.states.length}, minmax(220px, 1fr))` }}>
+      <MotionConfig reducedMotion="user">
+      <motion.div layoutScroll className="grid gap-md overflow-x-auto pb-sm" style={{ gridTemplateColumns: `repeat(${board.states.length}, minmax(220px, 1fr))` }}>
         {board.states.map(status => {
           const cards = board.cards.filter(c => c.status === status);
           const locked = status === 'done';
@@ -137,9 +150,11 @@ export default function SprintPage() {
                 <p className="text-xs text-ink-tertiary">{COLS[status]?.hint}</p>
               </div>
               {cards.map(card => (
-                <article key={card.id} draggable={!locked}
+                // The wrapper carries the move between columns; the article inside keeps the browser's own drag.
+                <motion.div key={card.id} layout layoutId={`card-${card.id}`} transition={CARD_MOVE}>
+                <article draggable={!locked}
                   onDragStart={() => setDragId(card.id)} onDragEnd={() => { setDragId(null); setOver(null); }}
-                  className={`space-y-sm rounded-md border border-subtle bg-raised p-md ${locked ? '' : 'cursor-grab active:cursor-grabbing'} ${dragId === card.id ? 'opacity-50' : ''}`}>
+                  className={`space-y-sm rounded-md border bg-raised p-md transition-colors duration-300 ${arrived.includes(card.id) ? 'border-teal' : 'border-subtle'} ${locked ? '' : 'cursor-grab active:cursor-grabbing'} ${dragId === card.id ? 'opacity-50' : ''}`}>
                   <div className="flex items-start justify-between gap-sm">
                     <p className="text-md font-semibold leading-snug">{card.title}</p>
                     <span title="Story points" className="shrink-0 rounded-sm border border-subtle px-xs font-mono text-xs text-ink-secondary">{card.storyPoints}</span>
@@ -176,12 +191,14 @@ export default function SprintPage() {
                       </label>
                     )}
                 </article>
+                </motion.div>
               ))}
               {cards.length === 0 && <p className="px-xs text-xs text-ink-tertiary">{locked ? 'Cards arrive here when a test is passed.' : 'Nothing here.'}</p>}
             </div>
           );
         })}
-      </div>
+      </motion.div>
+      </MotionConfig>
     </section>
   );
 }

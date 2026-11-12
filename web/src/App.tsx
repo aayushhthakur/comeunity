@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Toaster } from 'sonner';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users, MessageCircle, GraduationCap } from 'lucide-react';
 import AnimatedTabs from './ported/stratedge/components/AnimatedTabs';
@@ -137,6 +138,8 @@ export default function App() {
             <Route path="/*" element={<Shell />} />
           </Routes>
         </BrowserRouter>
+        {/* The one toaster for the whole app. Pages call toast() and never mount their own. */}
+        <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { fontFamily: 'inherit' } }} />
       </AuthProvider>
     </AppProvider>
   );

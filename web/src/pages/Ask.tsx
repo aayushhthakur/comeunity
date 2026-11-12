@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 type Lake = 'generic' | 'professor' | 'personal';
 interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string }
@@ -13,10 +14,10 @@ const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secon
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
 const MAX_CHARS = 500;
 
-function AnswerCard({ item }: { item: Answer }) {
+function AnswerCard({ item, fresh }: { item: Answer; fresh: boolean }) {
   const moved = item.cards.filter(c => c.moved);
   return (
-    <article className="space-y-md rounded-sm border border-subtle bg-surface p-lg">
+    <article className={`space-y-md rounded-sm border border-subtle bg-surface p-lg ${fresh ? 'reveal' : ''}`}>
       <h3 className="font-serif text-xl">{item.question}</h3>
       <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}>{item.answer}</p>
       {item.citations.length > 0 && (
@@ -59,6 +60,9 @@ export default function AskPage() {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState('');
+  // The answer that just arrived. Only that one animates in, not the history under it.
+  const [freshId, setFreshId] = useState<number | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetch('/api/ask').then(r => r.json()).then(res => setHistory(res.asks)).catch(() => setError('The API is not reachable.'));
@@ -74,7 +78,15 @@ export default function AskPage() {
       const body = await res.json();
       if (!res.ok) return setError(body.error ?? 'That question could not be answered.');
       setHistory(h => [body, ...(h ?? [])]);
+      setFreshId(body.id);
       setQuestion('');
+      const moved = (body as Answer).cards.filter(c => c.moved);
+      if (moved.length) {
+        toast.success('Moved to Ready to verify', {
+          description: moved.map(c => c.title).join('; '),
+          action: { label: 'Open the board', onClick: () => navigate('/sprint') },
+        });
+      }
     } catch {
       setError('The API is not reachable.');
     } finally {
@@ -101,7 +113,7 @@ export default function AskPage() {
           className="block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal"
         />
         <div className="flex flex-wrap items-center gap-md">
-          <button type="submit" disabled={asking || !question.trim()} className="rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
+          <button type="submit" disabled={asking || !question.trim()} className="press rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
             {asking ? 'Preparing the answer…' : 'Ask'}
           </button>
           {error && <span role="alert" className="text-base text-rose">{error}</span>}
@@ -111,7 +123,7 @@ export default function AskPage() {
       <div className="space-y-md">
         {history === null && !error && <p className="text-ink-tertiary">Loading your questions…</p>}
         {history?.length === 0 && <p className="text-ink-tertiary">No questions asked yet.</p>}
-        {history?.map(item => <AnswerCard key={item.id} item={item} />)}
+        {history?.map(item => <AnswerCard key={item.id} item={item} fresh={item.id === freshId} />)}
       </div>
     </section>
   );

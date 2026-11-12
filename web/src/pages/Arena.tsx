@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronRight, X } from 'lucide-react';
+import NumberFlow from '@number-flow/react';
 
 interface Question {
   id: number; skillId: string; skillName: string; format: 'mcq' | 'numeric' | 'open'; prompt: string;
@@ -32,7 +33,7 @@ const GRADED_BY: Record<Result['gradedBy'], string> = {
   exact: 'Scored exactly', tolerance: 'Scored within tolerance', gemini: 'Graded against the rubric', offline: 'Graded offline',
 };
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
-const button = 'rounded-sm border border-teal bg-teal px-md py-xs text-sm text-canvas disabled:opacity-40';
+const button = 'press rounded-sm border border-teal bg-teal px-md py-xs text-sm text-canvas disabled:opacity-40';
 
 function XpBar({ xp }: { xp: Xp }) {
   const share = xp.nextLevelAt ? Math.min(1, xp.xp / xp.nextLevelAt) : 1;
@@ -40,15 +41,17 @@ function XpBar({ xp }: { xp: Xp }) {
     <div className="w-56 space-y-[4px]" aria-label={`Level ${xp.level}, ${xp.xp} XP`}>
       <div className="flex justify-between font-mono text-xs text-ink-secondary">
         <span>Level {xp.level}</span>
-        <span>{xp.xp.toLocaleString('en-US')}{xp.nextLevelAt ? ` / ${xp.nextLevelAt.toLocaleString('en-US')}` : ''} XP</span>
+        <span><NumberFlow value={xp.xp} locales="en-US" />{xp.nextLevelAt ? ` / ${xp.nextLevelAt.toLocaleString('en-US')}` : ''} XP</span>
       </div>
-      <div className="h-[6px] rounded-sm bg-raised"><div className="h-full rounded-sm bg-teal transition-all" style={{ width: `${share * 100}%` }} /></div>
+      <div className="h-[6px] overflow-hidden rounded-sm bg-raised">
+        <div className="h-full origin-left bg-teal transition-transform duration-500 ease-[var(--ease-out)]" style={{ transform: `scaleX(${share})` }} />
+      </div>
     </div>
   );
 }
 
 // One question at a time: answer, see the score and where it came from, continue.
-function Runner({ title, items, onExit, onXp }: { title: string; items: Item[]; onExit: () => void; onXp: (xp: Xp) => void }) {
+function Runner({ title, items, xp, onExit, onXp }: { title: string; items: Item[]; xp: Xp; onExit: () => void; onXp: (xp: Xp) => void }) {
   // Start at the first question not yet answered correctly.
   const [index, setIndex] = useState(() => Math.max(0, items.findIndex(i => i.attempt?.correct !== 1)));
   const [choice, setChoice] = useState<number | null>(null);
@@ -135,13 +138,14 @@ function Runner({ title, items, onExit, onXp }: { title: string; items: Item[]; 
     <section className="mx-auto max-w-2xl space-y-lg">
       <div className="flex items-center justify-between">
         {back}
-        <span className={kicker}>{title} · {index + 1} of {items.length}</span>
+        <XpBar xp={xp} />
       </div>
+      <p className={kicker}>{title} · {index + 1} of {items.length}</p>
       <div className="flex gap-[3px]" aria-hidden>
         {items.map((it, i) => {
           const r = results[it.question.id];
           const state = r ? (r.correct ? 'bg-teal' : 'bg-rose') : it.attempt?.correct === 1 ? 'bg-teal/50' : i === index ? 'bg-ink-secondary' : 'bg-raised';
-          return <span key={it.question.id} className={`h-[4px] flex-1 rounded-sm ${state}`} />;
+          return <span key={it.question.id} className={`h-[4px] flex-1 rounded-sm transition-colors duration-200 ${state}`} />;
         })}
       </div>
 
@@ -156,7 +160,7 @@ function Runner({ title, items, onExit, onXp }: { title: string; items: Item[]; 
           <div className="space-y-xs" role="radiogroup" aria-label="Options">
             {q.options!.map((option, i) => (
               <button key={i} role="radio" aria-checked={choice === i} disabled={Boolean(result)} onClick={() => setChoice(i)}
-                className={`flex w-full items-start gap-sm rounded-sm border px-md py-sm text-left text-md ${optionClass(i)}`}>
+                className={`flex w-full items-start gap-sm rounded-sm border px-md py-sm text-left text-md transition-colors duration-150 ${optionClass(i)}`}>
                 <span className="font-mono text-xs leading-6 text-ink-tertiary">{i + 1}</span>
                 <span>{option}</span>
               </button>
@@ -180,7 +184,7 @@ function Runner({ title, items, onExit, onXp }: { title: string; items: Item[]; 
       </article>
 
       {result && (
-        <article className={`space-y-md rounded-sm border p-lg ${result.correct ? 'border-teal' : 'border-rose'}`} aria-live="polite">
+        <article className={`reveal space-y-md rounded-sm border p-lg ${result.correct ? 'border-teal' : 'border-rose'}`} aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-sm">
             <p className={`inline-flex items-center gap-xs text-lg ${result.correct ? 'text-teal' : 'text-rose'}`}>
               {result.correct ? <Check size={18} /> : <X size={18} />}
@@ -265,7 +269,7 @@ export default function ArenaPage() {
 
   if (error && !today) return <p className="text-rose">{error}</p>;
   if (!today || !xp) return <p className="text-ink-tertiary">Building today's set…</p>;
-  if (active) return <Runner title={active.title} items={active.items} onXp={setXp} onExit={() => { setActive(null); load(); }} />;
+  if (active) return <Runner title={active.title} items={active.items} xp={xp} onXp={setXp} onExit={() => { setActive(null); load(); }} />;
 
   const { mix } = today;
   const skillName = (id: string) => skills.find(s => s.id === id)?.name ?? id;

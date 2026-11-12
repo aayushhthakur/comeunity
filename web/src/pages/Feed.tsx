@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
+import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
@@ -42,7 +43,7 @@ export default function FeedPage() {
     if (item.kind === 'card') return navigate('/sprint');
     if (item.kind === 'arena') return navigate('/arena');
     const res = await fetch(`/api/feed/${item.sourceId}/open`, { method: 'POST' });
-    if (!res.ok) return setError('That item could not be opened.');
+    if (!res.ok) return void toast.error('That item could not be opened.');
     setOpened({ item, source: await res.json() });
     load();
   };
