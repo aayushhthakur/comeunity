@@ -11,7 +11,7 @@ shows. Learning apps track what you consumed; ComeUnity tracks what you can actu
 
 ```bash
 npm install
-cp .env.example .env   # set ADMIN_PASSWORD; GEMINI_API_KEY is optional (see below)
+cp .env.example .env   # set ADMIN_PASSWORD; an LLM key is optional (see below)
 npm run demo:reset     # builds the lake and puts the app in the demo's starting state
 npm run dev            # API on :4100, web on :5173
 npm test
@@ -51,7 +51,7 @@ flowchart LR
     PR[("Professor lake<br/>per professor")]
     PL[("Personal lake<br/>per student")]
   end
-  LLM["Gemini<br/>optional"]
+  LLM["NVIDIA NIM or Gemini<br/>optional"]
   EXT -->|POST /api/capture| CAP --> PL
   CAP --> MATCH --> GEN --> EVAL --> UPD --> ADJ --> GEN
   GL --> RET
@@ -117,7 +117,7 @@ auto-generated captions).
 - **The admin** is one account, created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`
   by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
   It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
-  `/lake` send them Home, and every `/api/admin` and `/api/lake` route answers 403 for them.
+  `/lake` send them to the feed, and every `/api/admin` and `/api/lake` route answers 403 for them.
 - **The professor** is one account, created the same way from `PROFESSOR_EMAIL` and
   `PROFESSOR_PASSWORD`. It sees one screen, Course material (`/professor`): add material
   to the professor lake and see how many students an answer has cited it to. It gets 403
@@ -157,7 +157,7 @@ auto-generated captions).
 - **Ask** (`/ask`, `POST /api/ask`): the student asks a question and the answer is
   prepared from all three lakes (`server/src/ask.ts`). Every answer names its sources,
   says which lake each came from and quotes a line of each; a quote the passage does not
-  contain is replaced. With no Gemini key the answer is the best-matching sentences quoted
+  contain is replaced. With no LLM key the answer is the best-matching sentences quoted
   from the sources, and a question the lakes do not cover gets no answer.
 - **What an answer does:** each cited source is recorded as consumed, and a cited source
   aligned on a waiting card's skill moves that card to Ready to verify. That is the only
@@ -174,10 +174,18 @@ ask for the shared lakes. It takes owners, domain, interests, goal,
 tier and a query or skill. Tier has no effect until paid tiers exist (Phase 8).
 Tunable values are in `shared/src/config.ts`.
 
-**Without a Gemini key** the lake runs offline: a local hashed embedder that matches
+**The LLM is optional and has two providers**, both behind `server/src/llm.ts`: NVIDIA
+NIM (`NVIDIA_API_KEY`) and Gemini (`GEMINI_API_KEY`). If both keys are set NVIDIA is used
+unless `LLM_PROVIDER=gemini`. NVIDIA's hosted endpoints are for prototyping and testing,
+its requests are logged and its rate limits are not published, so use it with demo data
+only. Vectors from different embedding models are not comparable: after adding or
+changing a key, run `npm run reembed` so the whole lake is embedded by one model. It
+works in place and keeps captures, uploads and progress; `seed:reset` would wipe them.
+
+**Without a key** the lake runs offline: a local hashed embedder that matches
 vocabulary rather than meaning, and a keyword tagger. Results are stored in
 `server/seed/embeddings.cache.json`, so a fresh clone seeds with no key. With a key,
-`npm run seed:reset` replaces them with Gemini embeddings and tags, and you should
+`npm run seed:reset` replaces them with the provider's embeddings and tags, and you should
 commit the updated cache.
 
 ## Sprint board and feed
@@ -187,9 +195,17 @@ commit the updated cache.
 - **Sprint board** (`/sprint`): five states. A student can move a card between Backlog,
   This sprint and In progress, and to Ready to verify only if the card has a linked
   capture. **Break down my goal** adds a backlog card for each goal skill with none;
-  titles and story points come from Gemini when a key is set, defaults otherwise.
-- **Feed** (`/feed`): a record of what the student has done: their captures, the sprint
-  cards they passed and their days in the Arena. Nothing from the shared lakes is listed.
+  titles and story points come from the LLM when a key is set, defaults otherwise.
+- **Feed** (`/`, the student's home screen): a record of what the student has done: their
+  captures, the sprint cards they passed and their days in the Arena. Nothing from the
+  shared lakes is listed. A capture opens as an article the LLM writes from it, 500 to
+  1,000 words depending on the source's length (`feed.summary*`), stored per student in
+  `source_summaries`. It is written in the background after a capture, or on first open,
+  which takes about twenty seconds. A short capture, or any capture when no LLM key is set,
+  opens as its own text. The full text stays one click away.
+  With `UNSPLASH_API_KEY` set, each capture also gets one lead photo from Unsplash, found
+  once from a two- or three-word phrase the LLM writes (the only thing sent to Unsplash),
+  kept in `source_images` and shown with the photographer's credit.
 
 ## Arena
 
@@ -204,14 +220,14 @@ commit the updated cache.
 - **Test what you captured:** each capture is split into passages, and each passage gets
   its own short test (quick checks, then one explain-in-your-own-words question). The
   one-question-at-a-time run is adapted from the Arise app, a read-only reference.
-- **Quality guard:** Gemini writes the questions, then answers them blind from the passage.
+- **Quality guard:** the LLM writes the questions, then answers them blind from the passage.
   A question is kept only if that answer matches its key and the passage supports it.
   Generated questions are stored as personal, `needs_review`, with `source_chunk_id`, and
   never enter the shared bank.
 - **Scoring:** multiple choice exactly, numeric within `scoring.numericTolerance`, open
-  answers by Gemini against the rubric with feedback that quotes the source passage. XP
+  answers by the LLM against the rubric with feedback that quotes the source passage. XP
   goes to `xp_ledger` once per question, and the adaptive ratings move after every answer.
-- **Without a Gemini key:** passage questions are fill-the-gap questions written offline,
+- **Without an LLM key:** passage questions are fill-the-gap questions written offline,
   and open answers are graded by key-word overlap with the rubric. The screen says so.
 
 ## Mastery, re-tests and the graph
@@ -302,7 +318,7 @@ Both are a first version. Neither has been validated against outcomes.
   at-risk rule, plan weighting) and the rating K values are judgment calls.
 - **Desktop-only capture.** The extension is Chrome on desktop. YouTube capture needs
   captions; otherwise it falls back to a paste box.
-- **Offline mode is weaker.** Without a Gemini key, tagging matches vocabulary, captured
+- **Offline mode is weaker.** Without an LLM key, tagging matches vocabulary, captured
   passages get fill-the-gap questions, open answers are graded by key-word overlap, and
   Ask quotes the sentences that share the most words with the question, which can cite a
   passage that is only loosely related.

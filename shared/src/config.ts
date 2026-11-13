@@ -48,8 +48,9 @@ export const config = {
     // Passages from the three lakes handed to the model for one answer.
     passages: 6,
     // With the live embedder, a passage scoring below this against the question is
-    // not handed to the model. Proposed: not yet calibrated.
-    minScore: 0.45,
+    // not handed to the model. Set from nvidia/nemotron-3.5-embed-1b on the demo lake:
+    // passages on the topic scored 0.27 and up, unrelated ones under 0.07.
+    minScore: 0.2,
     // Without the LLM, passages are re-ranked by the words they share with the
     // question: how many are looked at, and how many words a cited sentence must share.
     offlineCandidates: 60,
@@ -68,6 +69,34 @@ export const config = {
     // Days of Arena answers shown, one story per day.
     arenaDays: 7,
     excerptChars: 260,
+    // A capture is read in the feed as an article written from it, not as its full text.
+    // The article's length is this share of the source's, held between the two limits.
+    summaryMinWords: 500,
+    summaryMaxWords: 1000,
+    summaryRatio: 0.2,
+    // A source this short is already an article and is shown as it is.
+    summarySkipWords: 700,
+    // The most of a source used for its article.
+    summarySourceChars: 150_000,
+    // An article shorter than this share of the minimum is thrown away, not stored.
+    summaryAcceptShare: 0.6,
+    // The article is written one paragraph at a time, each from its own part of the
+    // source, by the fast model. Asked for a whole article at once, the stronger model
+    // wrote twice the length on a long source and often took over two minutes.
+    summaryParagraphWords: 110,
+    // The fast model writes about a quarter under what it is asked for, so it is asked for more.
+    summaryParagraphAsk: 1.3,
+    // A paragraph running past this many words is cut at a sentence end.
+    summaryParagraphMaxWords: 170,
+    // The lead photo of a capture comes from Unsplash. The search phrase is written
+    // from this much of the article, and is cut to this many words.
+    imagePhraseChars: 800,
+    imagePhraseMaxWords: 4,
+    imageTimeoutMs: 10_000,
+    // Photos asked for per search, so two captures on one subject need not share a photo.
+    imageCandidates: 8,
+    // Named in the credit links, as Unsplash asks.
+    imageCreditSource: 'comeunity',
   },
   sprint: {
     // Sizes a card can have. Each must have an entry in mastery.requiredQuestionsByPoints.
@@ -79,6 +108,11 @@ export const config = {
   llm: {
     embedDimensions: 768,
     localEmbedDimensions: 512,
+    // NVIDIA NIM. Its free endpoints are slower and stricter than Gemini's.
+    requestTimeoutMs: 60_000,
+    nvidiaEmbedBatch: 32,
+    nvidiaMaxTokens: 4096,
+    nvidiaTemperature: 0.2,
   },
   mix: {
     // Personal share of the daily set rises from start to end as the graph fills.

@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users, MessageCircle, GraduationCap } from 'lucide-react';
+import { LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users, MessageCircle, GraduationCap } from 'lucide-react';
 import AnimatedTabs from './ported/stratedge/components/AnimatedTabs';
 import { AppProvider } from './ported/stratedge/context/AppContext';
 import BrainGames from './ported/stratedge/pages/BrainGames';
 import ProgressTracker from './ported/stratedge/pages/ProgressTracker';
-import HomePage from './pages/Home';
 import LakePage from './pages/Lake';
 import LibraryPage from './pages/Library';
 import FeedPage from './pages/Feed';
@@ -27,9 +26,9 @@ import { AuthProvider, useAuth } from './auth';
 // `roles` lists who sees a tab. The generic lake is the admin's alone, and the professor
 // lake its professor's: a student reaches both only through Ask and the Arena.
 const TABS = [
-  { id: '/', label: 'Home', icon: Home, roles: ['student'] },
+  // The feed is the student's home screen.
+  { id: '/', label: 'Feed', icon: Rss, roles: ['student'] },
   { id: '/ask', label: 'Ask', icon: MessageCircle, roles: ['student'] },
-  { id: '/feed', label: 'Feed', icon: Rss, roles: ['student'] },
   { id: '/library', label: 'Library', icon: Library, roles: ['student'] },
   { id: '/sprint', label: 'Sprint board', icon: Columns, roles: ['student'] },
   { id: '/arena', label: 'Arena', icon: Swords, roles: ['student'] },
@@ -107,19 +106,18 @@ function Shell() {
           </Routes>
         ) : (
           <Routes key={refreshKey}>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<FeedPage />} />
             <Route path="/preferences" element={<OnboardingPage />} />
             <Route path="/ask" element={<AskPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/sprint" element={<SprintPage />} />
-            <Route path="/feed" element={<FeedPage />} />
             <Route path="/arena" element={<ArenaPage />} />
             <Route path="/games" element={<BrainGames />} />
             <Route path="/games/:gameId" element={<BrainGames />} />
             <Route path="/progress" element={<ProgressTracker />} />
             <Route path="/graph" element={<GraphPage />} />
             <Route path="/batch" element={<BatchPage />} />
-            {/* /admin and /lake land here too: a student has neither screen. */}
+            {/* /admin, /lake and the old /feed land here too. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}

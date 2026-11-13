@@ -78,7 +78,7 @@ export async function retrieve(
   // from a model we can't run now (for example no key), compare offline instead.
   const storedModel = candidates[0].embedModel as string;
   const comparable = candidates.every(r => r.embedModel === storedModel) && storedModel === embedder.model;
-  const queryVector = !query ? null : comparable ? (await embedder.embed([query]))[0] : (await localEmbedder.embed([query]))[0];
+  const queryVector = !query ? null : comparable ? (await embedder.embed([query], 'query'))[0] : (await localEmbedder.embed([query]))[0];
 
   // With no query, rank by how strongly a passage teaches the skills asked for.
   const focus = skillId ? new Set([skillId]) : wanted;

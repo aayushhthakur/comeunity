@@ -6,19 +6,20 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { cn } from '@/lib/utils';
 
 interface Tag { skillId: string; relevance: number }
+interface LeadImage { url: string; alt: string; photographer: string; photographerUrl: string; photoUrl: string }
 interface Base { key: string; title: string; date: string; excerpt: string; skillIds: string[] }
-type Capture = Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; cards: { id: number; title: string; status: string }[] };
+type Capture = Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] };
 type Card = Base & { kind: 'card'; cardId: number; storyPoints: number; answers: number; score: number };
 type ArenaDay = Base & { kind: 'arena'; answers: number; correct: number; score: number; xp: number };
 type Item = Capture | Card | ArenaDay;
 interface Feed { items: Item[]; goal: { title: string } | null; skills: { id: string; name: string }[]; alignmentThreshold: number }
-interface Opened { id: number; title: string; body: string; url: string | null }
+interface Opened { id: number; title: string; body: string; url: string | null; summary: string | null; summaryMissing: boolean }
 
 const STATUS_LABEL: Record<string, string> = { backlog: 'Backlog', this_sprint: 'This sprint', in_progress: 'In progress', ready_to_verify: 'Ready to verify', done: 'Done' };
 const KIND_LABEL: Record<Item['kind'], string> = { capture: 'Your capture', card: 'Sprint card passed', arena: 'Arena' };
 
 // The feed is laid out as a newspaper front page: a masthead, a lead story, briefs
-// beside it and ruled columns below. There are no photos; the type does the work.
+// beside it and ruled columns below. A capture carries one lead photo; the type does the rest.
 // How many stories sit beside the lead before the rest drop into the columns below.
 const BRIEFS = 3;
 
@@ -31,20 +32,29 @@ export default function FeedPage() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [error, setError] = useState('');
   const [skill, setSkill] = useState('all');
-  const [opened, setOpened] = useState<{ item: Capture; source: Opened } | null>(null);
+  // `source` is null while the capture is being fetched, which the first time includes writing its article.
+  const [opened, setOpened] = useState<{ item: Capture; source: Opened | null } | null>(null);
+  const [fullText, setFullText] = useState(false);
 
   const load = useCallback(() => {
     fetch('/api/feed').then(r => r.json()).then(res => { setFeed(res); setError(''); }).catch(() => setError('The API is not reachable.'));
   }, []);
   useEffect(load, [load]);
 
-  // A capture opens to its text. A passed card and an Arena day lead to their own screens.
+  // A capture opens to the article written from it. A passed card and an Arena day lead to their own screens.
   const open = async (item: Item) => {
     if (item.kind === 'card') return navigate('/sprint');
     if (item.kind === 'arena') return navigate('/arena');
-    const res = await fetch(`/api/feed/${item.sourceId}/open`, { method: 'POST' });
-    if (!res.ok) return void toast.error('That item could not be opened.');
-    setOpened({ item, source: await res.json() });
+    setFullText(false);
+    setOpened({ item, source: null });
+    const res = await fetch(`/api/feed/${item.sourceId}/open`, { method: 'POST' }).catch(() => null);
+    if (!res?.ok) {
+      setOpened(null);
+      return void toast.error('That item could not be opened.');
+    }
+    const source: Opened = await res.json();
+    // Ignored if the student has closed the sheet or opened another capture meanwhile.
+    setOpened(o => (o?.item.key === item.key ? { item, source } : o));
     load();
   };
 
@@ -82,6 +92,17 @@ export default function FeedPage() {
         ))
         : item.skillIds.slice(0, max).map(name).join(' · ')}
     </p>
+  );
+
+  // The capture's lead photo, credited the way Unsplash asks.
+  const Photo = ({ image }: { image: LeadImage }) => (
+    <figure className="space-y-xs">
+      <img src={image.url} alt={image.alt} loading="lazy" className="aspect-[16/9] w-full border border-foreground/30 object-cover grayscale-[0.25]" />
+      <figcaption className="font-sans text-[11px] text-muted-foreground">
+        Photo: <a href={image.photographerUrl} target="_blank" rel="noreferrer" className="underline">{image.photographer}</a>
+        {' / '}<a href={image.photoUrl} target="_blank" rel="noreferrer" className="underline">Unsplash</a>
+      </figcaption>
+    </figure>
   );
 
   const SectionHead = ({ children }: { children: React.ReactNode }) => (
@@ -125,6 +146,9 @@ export default function FeedPage() {
         <p className="pt-sm font-body text-[15px] italic text-muted-foreground">
           A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.
         </p>
+        <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
+          Learning apps track what you consumed. ComeUnity tracks what you can actually do.
+        </p>
       </header>
 
       <nav aria-label="Skills" className={cn(smallCaps, 'flex flex-wrap justify-center gap-x-lg gap-y-xs border-y-[3px] border-double py-sm font-medium')}>
@@ -151,6 +175,7 @@ export default function FeedPage() {
               <button onClick={() => open(lead)} className="text-left hover:underline">{lead.title}</button>
             </h2>
             <Byline item={lead} />
+            {lead.kind === 'capture' && lead.image && <Photo image={lead.image} />}
             <p className="drop-cap font-body text-[18px] leading-[1.55]">{lead.excerpt}</p>
             <div className="flex flex-wrap items-center justify-between gap-md border-t border-foreground/30 pt-sm">
               <Relevance item={lead} max={4} />
@@ -178,21 +203,49 @@ export default function FeedPage() {
             <article className="space-y-lg p-xl pt-2xl">
               <SheetHeader className="space-y-sm border-b-[3px] border-double pb-md text-left">
                 <p className={kicker}>{section(opened.item)}</p>
-                <SheetTitle className="font-headline text-[38px] font-black leading-[1.05] tracking-tight text-foreground">{opened.source.title}</SheetTitle>
+                <SheetTitle className="font-headline text-[38px] font-black leading-[1.05] tracking-tight text-foreground">{opened.item.title}</SheetTitle>
                 <SheetDescription className="font-body text-[14px] italic text-muted-foreground">{KIND_LABEL.capture} · {day(opened.item.date)}</SheetDescription>
                 <Relevance item={opened.item} max={4} />
               </SheetHeader>
+              {opened.item.image && <Photo image={opened.item.image} />}
               <p className="border-l-2 pl-md font-body text-[14px] italic leading-relaxed text-muted-foreground">
                 {opened.item.cards.length
                   ? <>Linked to {opened.item.cards.map(c => `${c.title} (${STATUS_LABEL[c.status] ?? c.status})`).join(', ')}.</>
                   : 'This capture is not linked to a sprint card.'}
               </p>
-              <div className="drop-cap whitespace-pre-wrap font-body text-[17px] leading-[1.65]">{opened.source.body}</div>
-              {opened.source.url && (
-                <a href={opened.source.url} target="_blank" rel="noreferrer" className={cn(smallCaps, 'inline-flex items-center gap-xs underline underline-offset-4')}>
-                  Open the source <ExternalLink size={12} />
-                </a>
+              {!opened.source && (
+                <p className="font-body text-[17px] italic leading-[1.65] text-muted-foreground">
+                  Preparing the article… The first time a capture is opened this takes about twenty seconds.
+                </p>
               )}
+              {opened.source && (() => {
+                const { summary, summaryMissing, body, url } = opened.source;
+                const text = summary && !fullText ? summary : body;
+                return (
+                  <>
+                    {summaryMissing && (
+                      <p className="font-body text-[14px] italic text-muted-foreground">
+                        The article for this capture could not be written just now, so this is its full text. Open it again to retry.
+                      </p>
+                    )}
+                    <div className="space-y-md font-body text-[17px] leading-[1.65]">
+                      {text.split(/\n{2,}/).map((para, i) => <p key={i} className={cn('whitespace-pre-wrap', i === 0 && 'drop-cap')}>{para}</p>)}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-lg border-t border-foreground/30 pt-md">
+                      {summary && (
+                        <button onClick={() => setFullText(f => !f)} className={cn(smallCaps, 'underline underline-offset-4 hover:text-[#8C1D18]')}>
+                          {fullText ? 'Back to the article' : 'Read the full text'}
+                        </button>
+                      )}
+                      {url && (
+                        <a href={url} target="_blank" rel="noreferrer" className={cn(smallCaps, 'inline-flex items-center gap-xs underline underline-offset-4')}>
+                          Open the source <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </article>
           )}
         </SheetContent>

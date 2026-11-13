@@ -4,6 +4,7 @@ import { getEmbedder } from '../llm';
 import { matchSourceToCards } from '../sprint/match';
 import { refreshPersonalEdges } from './edges';
 import { ingestSource, loadSkills, sourceAlignment } from './ingest';
+import { summariseInBackground } from './summary';
 
 export const CAPTURE_TYPES = ['youtube', 'article', 'pdf', 'doc'] as const;
 export type CaptureType = (typeof CAPTURE_TYPES)[number];
@@ -57,5 +58,7 @@ export async function addToPersonalLake(db: DB, userId: number, input: PersonalI
     reviewStatus: 'approved', createdBy: 'student', capturedAt: new Date().toISOString(),
   }, { embedder: getEmbedder(), skills });
   refreshPersonalEdges(db, userId);
+  // The feed's article is written in the background, so the capture itself returns at once.
+  summariseInBackground(db, userId, [sourceId]);
   return respond(sourceId, false, matchSourceToCards(db, userId, sourceId));
 }

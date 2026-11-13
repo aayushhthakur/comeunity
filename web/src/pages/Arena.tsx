@@ -297,7 +297,7 @@ export default function ArenaPage() {
       )}
       {!today.llmConfigured && (
         <p className="rounded-sm border border-subtle px-md py-sm text-sm text-ink-secondary">
-          No Gemini key is set. Questions from captures are fill-the-gap questions written offline, and open answers are graded by key-word overlap with the rubric.
+          No LLM key is set. Questions from captures are fill-the-gap questions written offline, and open answers are graded by key-word overlap with the rubric.
         </p>
       )}
 

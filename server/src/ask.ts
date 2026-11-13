@@ -51,6 +51,7 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
     system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
 After each claim, put the number of the passage it came from in square brackets, like [2]. If the passages do not answer the question, return an empty answer.
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
+    fast: true,
     user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] ${h.text}`).join('\n\n')}`,
   });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';

@@ -47,7 +47,7 @@ function AnswerCard({ item, fresh }: { item: Answer; fresh: boolean }) {
       )}
       <p className="font-mono text-xs text-ink-tertiary">
         {new Date(item.askedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-        {item.answeredBy === 'offline' && ' · No Gemini key is set, so this answer is quoted from the sources, not written.'}
+        {item.answeredBy === 'offline' && ' · This answer is quoted from the sources, not written.'}
       </p>
     </article>
   );

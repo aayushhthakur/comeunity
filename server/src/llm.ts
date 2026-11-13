@@ -2,13 +2,17 @@ import { GoogleGenAI } from '@google/genai';
 import { config } from '@comeunity/shared';
 
 // The single LLM adapter. Swapping provider means changing this file only.
-// Two providers today: Gemini when GEMINI_API_KEY is set, otherwise a local
-// offline provider so a fresh clone can seed and search without any key.
+// Three providers today: NVIDIA NIM when NVIDIA_API_KEY is set, Gemini when
+// GEMINI_API_KEY is set, otherwise a local offline provider so a fresh clone can
+// seed and search without any key. LLM_PROVIDER picks one when both keys are set.
+
+// NVIDIA's retrieval models embed a stored passage and a search query differently.
+export type EmbedKind = 'passage' | 'query';
 
 export interface Embedder {
   model: string;
   live: boolean; // false = offline stand-in, never overwrites a cached live vector
-  embed(texts: string[]): Promise<number[][]>;
+  embed(texts: string[], kind?: EmbedKind): Promise<number[][]>;
 }
 
 const STOP = new Set('a an and are as at be by for from has have in is it its of on or that the this to was were will with you your'.split(' '));
@@ -48,13 +52,22 @@ export const localEmbedder: Embedder = {
   embed: async texts => texts.map(t => localEmbed(t)),
 };
 
-function client(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  return apiKey ? new GoogleGenAI({ apiKey }) : null;
+type Provider = 'nvidia' | 'gemini';
+
+// Which live provider to use, or null for offline.
+export function llmProvider(): Provider | null {
+  const keys: Record<Provider, string | undefined> = { nvidia: process.env.NVIDIA_API_KEY, gemini: process.env.GEMINI_API_KEY };
+  const wanted = process.env.LLM_PROVIDER?.toLowerCase();
+  if (wanted === 'nvidia' || wanted === 'gemini') return keys[wanted] ? wanted : null;
+  return keys.nvidia ? 'nvidia' : keys.gemini ? 'gemini' : null;
 }
 
 export function llmConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY);
+  return llmProvider() !== null;
+}
+
+function gemini(): GoogleGenAI {
+  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
 function geminiEmbedder(ai: GoogleGenAI): Embedder {
@@ -79,20 +92,89 @@ function geminiEmbedder(ai: GoogleGenAI): Embedder {
   };
 }
 
+// NVIDIA NIM speaks the OpenAI wire format, so plain fetch is enough.
+async function nvidia<T>(path: string, body: unknown): Promise<T> {
+  const base = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
+  const res = await fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(config.llm.requestTimeoutMs),
+  });
+  if (!res.ok) throw new Error(`NVIDIA ${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return res.json() as Promise<T>;
+}
+
+function nvidiaEmbedder(): Embedder {
+  const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
+  return {
+    model,
+    live: true,
+    async embed(texts, kind = 'passage') {
+      const vectors: number[][] = [];
+      for (let i = 0; i < texts.length; i += config.llm.nvidiaEmbedBatch) {
+        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', {
+          model, input: texts.slice(i, i + config.llm.nvidiaEmbedBatch), input_type: kind, truncate: 'END',
+        });
+        for (const e of [...res.data].sort((a, b) => a.index - b.index)) vectors.push(e.embedding);
+      }
+      if (vectors.length !== texts.length) throw new Error(`Embedding returned ${vectors.length} of ${texts.length} vectors`);
+      return vectors;
+    },
+  };
+}
+
 export function getEmbedder(): Embedder {
-  const ai = client();
-  return ai ? geminiEmbedder(ai) : localEmbedder;
+  const provider = llmProvider();
+  return provider === 'nvidia' ? nvidiaEmbedder() : provider === 'gemini' ? geminiEmbedder(gemini()) : localEmbedder;
+}
+
+// Models without a JSON mode may wrap the object in a code fence, prose or a
+// reasoning block. Take the outermost object or array from what follows it.
+export function extractJSON<T>(text: string): T {
+  const body = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+  const start = body.search(/[{[]/);
+  const end = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
+  if (start < 0 || end < start) throw new Error('The LLM did not return JSON');
+  return JSON.parse(body.slice(start, end + 1)) as T;
+}
+
+interface ChatInput { system: string; user: string; fast?: boolean }
+
+// One chat call, returning the reply's text with any reasoning block removed.
+async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<string> {
+  const provider = llmProvider();
+  if (!provider) throw new Error('No LLM key is set');
+  if (provider === 'nvidia') {
+    const res = await nvidia<{ choices: { message: { content: string | null } }[] }>('/chat/completions', {
+      model: fast
+        ? process.env.NVIDIA_FAST_CHAT_MODEL || 'nvidia/nemotron-3.5-bolt-e4b'
+        : process.env.NVIDIA_CHAT_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
+      messages: [
+        { role: 'system', content: json ? `${system}\n\nReply with one valid JSON value and nothing else.` : system },
+        { role: 'user', content: user },
+      ],
+      temperature: config.llm.nvidiaTemperature,
+      max_tokens: config.llm.nvidiaMaxTokens,
+    });
+    return (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  }
+  const res = await gemini().models.generateContent({
+    model: process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash',
+    contents: user,
+    config: { systemInstruction: system, ...(json && { responseMimeType: 'application/json' }) },
+  });
+  return res.text ?? '';
 }
 
 // One JSON-returning chat call. Throws if the LLM is unavailable or returns
 // unparseable output; callers decide on a fallback.
-export async function chatJSON<T>({ system, user }: { system: string; user: string }): Promise<T> {
-  const ai = client();
-  if (!ai) throw new Error('GEMINI_API_KEY is not set');
-  const res = await ai.models.generateContent({
-    model: process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash',
-    contents: user,
-    config: { systemInstruction: system, responseMimeType: 'application/json' },
-  });
-  return JSON.parse(res.text ?? '') as T;
+// `fast` asks for the quicker, smaller model: used where a student is waiting on the reply.
+export async function chatJSON<T>(input: ChatInput): Promise<T> {
+  return extractJSON<T>(await chat(input, true));
+}
+
+// The same call for prose.
+export async function chatText(input: ChatInput): Promise<string> {
+  return (await chat(input, false)).trim();
 }

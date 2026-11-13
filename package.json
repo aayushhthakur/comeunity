@@ -10,6 +10,7 @@
     "build": "npm run build -w web",
     "seed": "npm run seed -w server",
     "seed:reset": "npm run seed:reset -w server",
+    "reembed": "npm run reembed -w server",
     "seed:admin": "npm run seed:admin -w server",
     "demo:reset": "npm run demo:reset -w server",
     "demo:capture": "npm run demo:capture -w server",

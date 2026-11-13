@@ -4,12 +4,14 @@ import type { DB } from '../db';
 import { studentId } from '../auth';
 import { now } from '../clock';
 import { sourceAlignment } from '../lake/ingest';
+import { storedImage, type LeadImage } from '../lake/image';
+import { needsSummary, storedSummary, summarise, summariseInBackground } from '../lake/summary';
 import { loadStudent } from '../student';
 
 type Tag = { skillId: string; relevance: number };
 interface Base { key: string; title: string; date: string; excerpt: string; skillIds: string[] }
 export type FeedItem =
-  | Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; cards: { id: number; title: string; status: string }[] }
+  | Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] }
   | Base & { kind: 'card'; cardId: number; storyPoints: number; answers: number; score: number }
   | Base & { kind: 'arena'; answers: number; correct: number; score: number; xp: number };
 
@@ -35,9 +37,11 @@ export function buildFeed(db: DB, userId: number): FeedItem[] {
     const { tags } = sourceAlignment(db, s.id);
     return {
       key: `capture-${s.id}`, kind: 'capture', sourceId: s.id, title: s.title, type: s.type, url: s.url, date: s.capturedAt,
-      excerpt: clip((opening.get(s.id) as { text: string } | undefined)?.text ?? ''),
+      // The opening of its article once one is written, of its own text until then.
+      excerpt: clip(storedSummary(db, s.id) ?? (opening.get(s.id) as { text: string } | undefined)?.text ?? ''),
       tags, skillIds: tags.filter(t => t.relevance >= config.lake.alignmentThreshold).map(t => t.skillId),
       read: Boolean(read.get(userId, s.id)),
+      image: storedImage(db, s.id),
       cards: linked.all(s.id, userId) as { id: number; title: string; status: string }[],
     };
   });
@@ -82,26 +86,37 @@ export function feedRoutes(db: DB) {
   router.get('/', (_req, res) => {
     const userId = studentId(res);
     const student = loadStudent(db, userId);
+    const items = buildFeed(db, userId);
+    // Captures still without an article or a lead photo get them while the feed is read.
+    summariseInBackground(db, userId, items.flatMap(i => (i.kind === 'capture' ? [i.sourceId] : [])));
     res.json({
-      items: buildFeed(db, userId),
+      items,
       goal: student?.goal ?? null,
       skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
       alignmentThreshold: config.lake.alignmentThreshold,
     });
   });
 
-  // Opening a capture returns its text and records the read. Only the student's
-  // own captures open here: the generic and professor lakes are never handed out whole.
-  router.post('/:sourceId/open', (req, res) => {
+  // Opening a capture returns the article written from it and records the read.
+  // The article is written here if it does not exist yet; without one the capture's
+  // own text is read. Only the student's own captures open here: the generic and
+  // professor lakes are never handed out whole.
+  router.post('/:sourceId/open', async (req, res, next) => {
     const userId = studentId(res);
-    const item = db.prepare(`
-      SELECT id, title, type, url, lake, body FROM sources
-      WHERE id = @id AND review_status != 'rejected' AND lake = 'personal' AND user_id = @userId`)
-      .get({ id: Number(req.params.sourceId), userId });
-    if (!item) return res.status(404).json({ error: 'That item is not in your feed.' });
-    db.prepare('INSERT OR REPLACE INTO source_reads (user_id, source_id, read_at) VALUES (?, ?, ?)')
-      .run(userId, Number(req.params.sourceId), now(db, userId).toISOString());
-    res.json(item);
+    try {
+      const item = db.prepare(`
+        SELECT id, title, type, url, lake, body FROM sources
+        WHERE id = @id AND review_status != 'rejected' AND lake = 'personal' AND user_id = @userId`)
+        .get({ id: Number(req.params.sourceId), userId }) as { id: number; body: string } | undefined;
+      if (!item) return res.status(404).json({ error: 'That item is not in your feed.' });
+      db.prepare('INSERT OR REPLACE INTO source_reads (user_id, source_id, read_at) VALUES (?, ?, ?)')
+        .run(userId, item.id, now(db, userId).toISOString());
+      const summary = await summarise(db, userId, item.id);
+      // summaryMissing: the capture is long enough to need an article and has none.
+      res.json({ ...item, summary, summaryMissing: !summary && needsSummary(item.body) });
+    } catch (err) {
+      next(err);
+    }
   });
 
   return router;

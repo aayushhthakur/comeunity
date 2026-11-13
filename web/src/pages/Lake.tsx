@@ -51,7 +51,7 @@ export default function LakePage() {
         </p>
         {!data.llmConfigured && (
           <p className="text-sm text-amber">
-            Offline mode: no Gemini key, so search matches vocabulary and tags come from keywords. Add GEMINI_API_KEY to .env and run the seed reset for real embeddings and AI tags.
+            Offline mode: no LLM key, so search matches vocabulary and tags come from keywords. Add NVIDIA_API_KEY or GEMINI_API_KEY to .env and run `npm run reembed` for real embeddings.
           </p>
         )}
       </header>
