@@ -118,8 +118,10 @@ auto-generated captions).
   by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
   It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
   `/lake` send them to the feed, and every `/api/admin` and `/api/lake` route answers 403 for them.
-- **The professor** is one account, created the same way from `PROFESSOR_EMAIL` and
-  `PROFESSOR_PASSWORD`. It sees one screen, Course material (`/professor`): attach files
+- **Professors** are onboarded by the admin: Admin → Professors takes a name, an email and
+  a password, which the admin passes on (nothing is emailed, and a professor cannot sign
+  themselves up). The seeded demo professor is created from `PROFESSOR_EMAIL` and
+  `PROFESSOR_PASSWORD`. A professor sees one screen, Course material (`/professor`): attach files
   or paste text into the professor lake and see how many students an answer has cited it to. It gets 403
   on every student and admin route.
 - **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token

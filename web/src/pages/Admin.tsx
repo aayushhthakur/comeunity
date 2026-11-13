@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, RotateCcw, Undo2, X } from 'lucide-react';
+import { config } from '@comeunity/shared';
 import AnimatedTabs from '../ported/stratedge/components/AnimatedTabs';
 
 type Status = 'approved' | 'needs_review' | 'rejected';
@@ -11,9 +12,10 @@ interface Question {
 interface Primer { id: number; title: string; skillName: string; difficulty: number; body: string; reviewStatus: Status }
 interface Generated extends Omit<Question, 'reviewStatus' | 'storyPoints'> { studentName: string; sourceTitle: string | null; createdBy: string }
 interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: number; approved: number; needsReview: number; rejected: number }[] }
-type Kind = 'questions' | 'primers' | 'generated';
+interface Professor { id: number; name: string; email: string; createdAt: string; sources: number }
+type Kind = 'questions' | 'primers' | 'generated' | 'professors';
 
-const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }];
+const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }];
 // Fewer approved questions than this at a skill and difficulty is flagged as thin.
 const THIN = 1;
 const FILTERS = [
@@ -46,6 +48,82 @@ function ReviewButtons({ current, onReview }: { current: Status; onReview: (stat
   );
 }
 
+const field = 'block w-full rounded-md border border-subtle bg-surface px-md py-sm text-base outline-none focus:border-teal';
+
+// Professors cannot create their own account. The admin adds each one here and passes on the password.
+function Professors() {
+  const [professors, setProfessors] = useState<Professor[] | null>(null);
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState('');
+
+  const load = useCallback(() => {
+    fetch('/api/admin/professors').then(r => r.json()).then(res => setProfessors(res.professors)).catch(() => setError('The API is not reachable.'));
+  }, []);
+  useEffect(load, [load]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    setAdded('');
+    try {
+      const res = await fetch('/api/admin/professors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const body = await res.json();
+      if (!res.ok) return setError(body.error ?? 'The professor was not added.');
+      setAdded(`${body.professor.name} can now sign in as a professor with ${body.professor.email} and the password you set.`);
+      setForm({ name: '', email: '', password: '' });
+      load();
+    } catch {
+      setError('The API is not reachable.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [key]: e.target.value }));
+
+  return (
+    <div className="grid gap-lg lg:grid-cols-[minmax(0,22rem)_1fr]">
+      <form onSubmit={submit} className="space-y-md self-start rounded-lg border border-subtle bg-surface p-lg">
+        <h2 className="font-serif text-xl">Onboard a professor</h2>
+        <p className="text-sm text-ink-secondary">This creates their sign-in. Pass the password on to them yourself: it is not emailed and cannot be shown again.</p>
+        <label className="block space-y-xs text-sm">Name
+          <input value={form.name} onChange={set('name')} required autoComplete="off" className={field} />
+        </label>
+        <label className="block space-y-xs text-sm">Email
+          <input type="email" value={form.email} onChange={set('email')} required autoComplete="off" className={field} />
+        </label>
+        <label className="block space-y-xs text-sm">Password
+          <input type="password" value={form.password} onChange={set('password')} required minLength={config.auth.minPasswordLength} autoComplete="new-password" className={field} />
+          <span className="block text-xs text-ink-tertiary">At least {config.auth.minPasswordLength} characters.</span>
+        </label>
+        <button type="submit" disabled={saving} className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas disabled:opacity-40">
+          {saving ? 'Adding…' : 'Add professor'}
+        </button>
+        {error && <p role="alert" className="text-sm text-rose">{error}</p>}
+        {added && <p role="status" className="text-sm text-teal">{added}</p>}
+      </form>
+
+      <div className="space-y-sm">
+        {professors?.length === 0 && <p className="text-ink-tertiary">No professors yet.</p>}
+        {professors?.map(p => (
+          <article key={p.id} className="flex flex-wrap items-baseline justify-between gap-md rounded-lg border border-subtle bg-surface p-lg">
+            <div>
+              <p className="text-md">{p.name}</p>
+              <p className="font-mono text-xs text-ink-tertiary">{p.email}</p>
+            </div>
+            <p className="font-mono text-xs text-ink-tertiary">
+              {p.sources} {p.sources === 1 ? 'source' : 'sources'} · added {new Date(p.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </p>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminPage({ onReset }: { onReset?: () => void }) {
   const [kind, setKind] = useState<Kind>('questions');
   const [filter, setFilter] = useState<Status>('needs_review');
@@ -60,11 +138,11 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
   const load = useCallback(async () => {
     try {
       const [res, cover] = await Promise.all([
-        fetch(`/api/admin/${kind}`).then(r => r.json()),
+        kind === 'professors' ? null : fetch(`/api/admin/${kind}`).then(r => r.json()),
         fetch('/api/admin/coverage').then(r => r.json()),
       ]);
       if (kind === 'generated') setGenerated(res.questions);
-      else { setItems(res[kind]); setCounts(res.counts); }
+      else if (kind !== 'professors') { setItems(res[kind]); setCounts(res.counts); }
       setCoverage(cover.skills);
       setError('');
     } catch {
@@ -130,14 +208,14 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
 
       <div className="flex flex-wrap items-center gap-md">
         <AnimatedTabs items={KINDS} value={kind} onChange={(id: string) => setKind(id as Kind)} ariaLabel="Content type" />
-        {kind !== 'generated' && <AnimatedTabs
+        {kind !== 'generated' && kind !== 'professors' && <AnimatedTabs
           size="sm"
           items={FILTERS.map(f => ({ ...f, label: `${f.label} (${counts?.[f.id as Status] ?? 0})` }))}
           value={filter}
           onChange={(id: string) => setFilter(id as Status)}
           ariaLabel="Review status"
         />}
-        {kind !== 'primers' && (
+        {kind !== 'primers' && kind !== 'professors' && (
           <select value={skill} onChange={e => setSkill(e.target.value)} aria-label="Skill"
             className="rounded-md border border-subtle bg-surface px-md py-xs text-sm">
             <option value="">All skills</option>
@@ -145,7 +223,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
           </select>
         )}
         <div className="ml-auto flex flex-wrap gap-sm">
-          {kind !== 'generated' && (
+          {kind !== 'generated' && kind !== 'professors' && (
             <button
               onClick={() => post('bulk-approve')}
               disabled={!counts?.needs_review}
@@ -166,8 +244,9 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
           Questions written from a student's own captures. They are asked only to that student and never enter the shared bank, so there is nothing to approve here.
         </p>
       )}
+      {kind === 'professors' && <Professors />}
       {error && <p className="text-rose">{error}</p>}
-      {!error && empty && <p className="text-ink-tertiary">Nothing here.</p>}
+      {!error && empty && kind !== 'professors' && <p className="text-ink-tertiary">Nothing here.</p>}
 
       <div className="space-y-sm">
         {kind === 'questions' && (visible as Question[]).map(q => (

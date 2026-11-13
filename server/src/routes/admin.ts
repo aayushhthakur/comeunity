@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createAccount, validateSignUp } from '../auth';
 import type { DB } from '../db';
 import { resetToDemo } from '../seed/seed';
 
@@ -73,6 +74,25 @@ export function adminRoutes(db: DB) {
         rubric: q.rubric ? JSON.parse(q.rubric) : null,
       }));
     res.json({ questions: rows });
+  });
+
+  // Professors do not sign themselves up: the admin onboards each one here and
+  // passes on the password. The password is stored hashed and never sent back.
+  router.get('/professors', (_req, res) => {
+    const professors = db.prepare(`
+      SELECT u.id, u.name, a.email, a.created_at AS createdAt,
+             (SELECT COUNT(*) FROM sources s WHERE s.user_id = u.id AND s.lake = 'professor') AS sources
+      FROM accounts a JOIN users u ON u.id = a.user_id
+      WHERE a.role = 'professor' ORDER BY a.created_at DESC, u.id DESC`).all();
+    res.json({ professors });
+  });
+
+  router.post('/professors', (req, res) => {
+    const input = validateSignUp(req.body);
+    if ('error' in input) return res.status(400).json({ error: input.error.replace('your name', "the professor's name") });
+    if (db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(input.email)) return res.status(409).json({ error: 'That email already has an account.' });
+    const { id, name, email } = createAccount(db, { ...input, role: 'professor' });
+    res.status(201).json({ professor: { id, name, email } });
   });
 
   // Back to the state the demo script starts from. Everything the demo student

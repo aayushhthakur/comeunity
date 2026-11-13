@@ -154,6 +154,24 @@ describe('admin', () => {
     expect((await admin('GET', '/api/admin/questions')).status).toBe(200);
   });
 
+  it('onboards a professor, who can then sign in and add course material', async () => {
+    const admin = client();
+    await admin('POST', '/api/auth/sign-in', { email: 'admin@example.test', password: PASSWORD });
+    const added = await admin('POST', '/api/admin/professors', { name: 'Meera Iyer', email: 'Meera@Example.test', password: PASSWORD });
+    expect(added.status).toBe(201);
+    expect(added.body.professor).toMatchObject({ name: 'Meera Iyer', email: 'meera@example.test' });
+    expect(JSON.stringify(added.body)).not.toContain(PASSWORD);
+
+    expect((await admin('POST', '/api/admin/professors', { name: 'Again', email: 'meera@example.test', password: PASSWORD })).status).toBe(409);
+    expect((await admin('POST', '/api/admin/professors', { name: 'Short', email: 'short@example.test', password: 'abc' })).status).toBe(400);
+    expect((await admin('GET', '/api/admin/professors')).body.professors).toContainEqual(expect.objectContaining({ email: 'meera@example.test', sources: 0 }));
+
+    const professor = client();
+    expect((await professor('POST', '/api/auth/sign-in', { email: 'meera@example.test', password: PASSWORD })).body.user.role).toBe('professor');
+    expect((await professor('GET', '/api/professor/material')).status).toBe(200);
+    expect((await professor('POST', '/api/admin/professors', { name: 'X', email: 'x@example.test', password: PASSWORD })).status).toBe(403);
+  });
+
   it('keeps the admin out of student screens', async () => {
     const admin = client();
     await admin('POST', '/api/auth/sign-in', { email: 'admin@example.test', password: PASSWORD });
