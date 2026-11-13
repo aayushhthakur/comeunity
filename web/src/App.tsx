@@ -20,6 +20,7 @@ import BatchPage from './pages/Batch';
 import DayControl from './components/DayControl';
 import Landing from './pages/Landing';
 import SignInPage from './pages/SignIn';
+import Home, { type Role } from './pages/Home';
 import { AuthProvider, useAuth } from './auth';
 
 // Brain games and Progress are still the ported StratEdge pages on stub data. Every other screen is wired to the API.
@@ -49,10 +50,24 @@ function Shell() {
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey(k => k + 1);
 
-  if (loading) return <div className="min-h-screen bg-canvas" />;
-  if (!user) return <SignInPage />;
+  // Every load starts on the home page, signed in or not. `entered` is set once someone comes
+  // in through it; `role` is the door they picked while they are on the sign-in form.
+  const [entered, setEntered] = useState(false);
+  const [role, setRole] = useState<Role | null>(null);
 
-  const leave = async () => { await signOut(); navigate('/'); };
+  if (loading) return <div className="min-h-screen bg-black" />;
+  if (!user || !entered) {
+    if (role) return <SignInPage role={role} onBack={() => setRole(null)} onDone={() => { setEntered(true); setRole(null); }} />;
+    return (
+      <Home
+        user={user}
+        onContinue={() => setEntered(true)}
+        onChoose={chosen => (user?.role === chosen ? setEntered(true) : setRole(chosen))}
+      />
+    );
+  }
+
+  const leave = async () => { await signOut(); setEntered(false); navigate('/'); };
   const account = (
     <div className="ml-auto flex items-center gap-md text-base text-ink-secondary">
       <span>{user.name}{user.role !== 'student' && <span className="ml-sm rounded-sm border border-subtle px-sm py-[1px] font-mono text-xs text-ink-tertiary">{user.role}</span>}</span>

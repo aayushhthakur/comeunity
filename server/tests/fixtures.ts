@@ -9,7 +9,7 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
 });
 const crc32 = (data: Buffer) => (data.reduce((c, byte) => crcTable[(c ^ byte) & 0xff] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
 
-function zip(files: Record<string, string>) {
+function zip(files: Record<string, string | Buffer>) {
   const local: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
@@ -44,6 +44,27 @@ export function docx(text: string) {
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${text.split('\n').map(line => `<w:p><w:r><w:t xml:space="preserve">${xml(line)}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`,
   });
+}
+
+// A PowerPoint file. Slides are listed in the order given, but stored under file names in the
+// reverse order, as happens when a deck is rearranged. A slide can carry speaker notes and a picture.
+export function pptx(slides: { text: string; notes?: string; picture?: Buffer }[]) {
+  const part = (text: string) => `<p:sld xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp><p:txBody>${text.split('\n').map(line => `<a:p><a:r><a:t>${xml(line)}</a:t></a:r></a:p>`).join('')}<a:p><a:fld type="slidenum"><a:t>9</a:t></a:fld></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+  const rels = (items: [kind: string, target: string][]) => `<Relationships>${items.map(([kind, target], i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${kind}" Target="${target}"/>`).join('')}</Relationships>`;
+  const file = (i: number) => slides.length - i;
+  const files: Record<string, string | Buffer> = {
+    'ppt/presentation.xml': `<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`).join('')}</p:sldIdLst></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': rels(slides.map((_, i) => ['slide', `slides/slide${file(i)}.xml`])),
+  };
+  slides.forEach((slide, i) => {
+    const n = file(i);
+    files[`ppt/slides/slide${n}.xml`] = part(slide.text);
+    const links: [string, string][] = [];
+    if (slide.notes) { links.push(['notesSlide', `../notesSlides/notesSlide${n}.xml`]); files[`ppt/notesSlides/notesSlide${n}.xml`] = part(slide.notes); }
+    if (slide.picture) { links.push(['image', `../media/image${n}.png`]); files[`ppt/media/image${n}.png`] = slide.picture; }
+    files[`ppt/slides/_rels/slide${n}.xml.rels`] = rels(links);
+  });
+  return zip(files);
 }
 
 // A one-page PDF with one line of type per line of text. No text makes a blank page, like a scan.

@@ -6,9 +6,10 @@ interface Auth {
   user: SessionUser | null;
   loading: boolean;
   // Each returns an error message for the form, or null when it worked.
-  signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (name: string, email: string, password: string) => Promise<string | null>;
-  demo: () => Promise<string | null>;
+  // `remember` keeps the session after the browser closes.
+  signIn: (email: string, password: string, remember: boolean) => Promise<string | null>;
+  signUp: (name: string, email: string, password: string, remember: boolean) => Promise<string | null>;
+  demo: (remember: boolean) => Promise<string | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -48,9 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: Auth = {
     user, loading, refresh,
-    signIn: (email, password) => post('sign-in', { email, password }),
-    signUp: (name, email, password) => post('sign-up', { name, email, password }),
-    demo: () => post('demo'),
+    signIn: (email, password, remember) => post('sign-in', { email, password, remember }),
+    signUp: (name, email, password, remember) => post('sign-up', { name, email, password, remember }),
+    demo: remember => post('demo', { remember }),
     signOut: async () => { await post('sign-out'); setUser(null); },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

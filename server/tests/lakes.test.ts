@@ -188,6 +188,37 @@ describe('ask', () => {
     }
   });
 
+  it('lists every source the answer points at, also when the model cites two at once and lists neither', async () => {
+    const seen: string[] = [];
+    const chat = (async (input: any) => {
+      seen.push(input.user);
+      return { answer: 'Start from the floor [1][1]. Then the ceiling [2, 6]. And a bad one [9, 1].', citations: [{ passage: 1, quote: '' }] };
+    }) as any;
+    const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
+    const numbers = [...result.answer.matchAll(/\[([\d, ]+)\]/g)].flatMap(m => m[1].split(', ').map(Number));
+    expect(numbers.length).toBeGreaterThanOrEqual(4);
+    expect(result.answer).not.toMatch(/9/);
+    expect(result.answer).toContain('floor [1]. Then');
+    expect([...new Set(numbers)].sort()).toEqual(result.citations.map(c => c.n));
+    for (const c of result.citations) expect(seen[0]).toContain(c.passage);
+  });
+
+  it('says whose each source is and links to the original when it has one', async () => {
+    db.prepare(`UPDATE sources SET url = 'https://example.com/lecture-6' WHERE lake = 'professor'`).run();
+    const professor = db.prepare(`SELECT u.name FROM sources s JOIN users u ON u.id = s.user_id WHERE s.lake = 'professor'`).get() as { name: string };
+    const chat = (async (input: any) => ({ answer: [...input.user.matchAll(/^\[(\d)\]/gm)].map(m => `Claim [${m[1]}].`).join(' '), citations: [] })) as any;
+    const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
+    const lakes = new Set(result.citations.map(c => c.lake));
+    expect(lakes.has('professor')).toBe(true);
+    for (const c of result.citations) {
+      expect(c.owner).toBe(c.lake === 'professor' ? professor.name : null);
+      if (c.lake === 'professor') expect(c.url).toBe('https://example.com/lecture-6');
+      if (c.lake === 'generic') expect(c.url).toBeNull();
+    }
+    const stored = (await student('GET', '/api/ask')).body.asks.find((a: any) => a.id === result.id);
+    expect(stored.citations).toEqual(result.citations);
+  });
+
   it('falls back to quoting the sources when the model fails', async () => {
     const chat = (async () => { throw new Error('model down'); }) as any;
     const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });

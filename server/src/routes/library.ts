@@ -1,10 +1,11 @@
-import express, { Router } from 'express';
+import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { studentId } from '../auth';
 import { sourceAlignment } from '../lake/ingest';
 import { extractFile, UploadError } from '../lake/extract';
 import { addToPersonalLake, textProblem } from '../lake/personal';
+import { fileBody, uploadedFile } from './upload';
 
 export function libraryRoutes(db: DB) {
   const router = Router();
@@ -26,20 +27,11 @@ export function libraryRoutes(db: DB) {
 
   // A file the student uploads straight into their personal lake. The bytes are the
   // request body and the name is in a header; only the text read from it is kept.
-  router.post('/upload', (req, res, next) => {
-    if (Number(req.headers['content-length']) > config.upload.maxBytes) {
-      return res.status(413).json({ error: `That file is too large. The limit is ${config.upload.maxBytes / 1024 / 1024} MB.` });
-    }
-    next();
-  }, express.raw({ type: () => true, limit: config.upload.maxBytes }), async (req, res, next) => {
+  router.post('/upload', ...fileBody, async (req, res, next) => {
     const userId = studentId(res);
     try {
-      let name = '';
-      try { name = decodeURIComponent(String(req.headers['x-file-name'] ?? '')).trim(); } catch { /* a badly encoded name is no name */ }
-      if (!name) return res.status(400).json({ error: 'The file name is missing.' });
-      if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Send the file itself as the request body.' });
-
-      const file = await extractFile(name, req.body);
+      const { name, data } = uploadedFile(req);
+      const file = await extractFile(name, data);
       const problem = textProblem(file.text);
       if (problem) return res.status(problem.status).json({ error: problem.error });
       const saved = await addToPersonalLake(db, userId, { ...file, excerpt: true });

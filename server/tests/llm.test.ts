@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatJSON, extractJSON, getEmbedder, llmConfigured, llmProvider, localEmbedder } from '../src/llm';
+import { tagChunk } from '../src/lake/tag';
 
 const reply = (body: unknown, ok = true, status = 200) =>
   ({ ok, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
@@ -77,5 +78,24 @@ describe('extractJSON', () => {
     expect(extractJSON('<think>maybe {"a": 0}</think>Here it is: {"a": [1, 2]} Done.')).toEqual({ a: [1, 2] });
     expect(extractJSON('[{"a": 1}]')).toEqual([{ a: 1 }]);
     expect(() => extractJSON('no json here')).toThrow();
+  });
+});
+
+describe('tagging a passage when the model misbehaves', () => {
+  const skills = [{ id: 'pricing', name: 'Pricing', description: 'Setting a price', keywords: ['price floor'] }];
+
+  it('tries again, then uses the keyword tagger so the material is still stored', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = vi.fn().mockRejectedValue(new Error('The LLM did not return JSON'));
+    expect(await tagChunk('The price floor is the unit cost.', skills, undefined, failing)).toEqual({ pricing: 0.15 });
+    expect(failing).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the model tags when the second try works', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const flaky = vi.fn().mockRejectedValueOnce(new Error('The LLM did not return JSON')).mockResolvedValue({ pricing: 0.9 });
+    expect(await tagChunk('The price floor is the unit cost.', skills, undefined, flaky)).toEqual({ pricing: 0.9 });
   });
 });

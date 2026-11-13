@@ -6,7 +6,14 @@ import { chatJSON, getEmbedder, llmConfigured, tokenize, type Embedder } from '.
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
-export interface Citation { n: number; sourceId: number; title: string; lake: RetrievalHit['lake']; quote: string }
+export interface Citation {
+  n: number; sourceId: number; title: string; lake: RetrievalHit['lake']; quote: string;
+  // The passage the answer drew on, so the student can read more than the one quoted line.
+  passage?: string;
+  // Whose material it is (the professor's name, for the professor lake) and where the original is, if it has a link.
+  owner?: string | null;
+  url?: string | null;
+}
 export interface AskResult {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
@@ -46,32 +53,45 @@ export function offlineAnswer(question: string, hits: RetrievalHit[]) {
   };
 }
 
+// A citation in an answer: [2], or several at once, [2, 3].
+const MARKER = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+const RUN = /\[\d+(?:\s*,\s*\d+)*\](?:\s*\[\d+(?:\s*,\s*\d+)*\])*/g;
+
+const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum', professor: "professor's course material", personal: "student's own notes" };
+
 async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
   const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({
     system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
-After each claim, put the number of the passage it came from in square brackets, like [2]. If the passages do not answer the question, return an empty answer.
+After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
     fast: true,
-    user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] ${h.text}`).join('\n\n')}`,
+    user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}) ${h.text}`).join('\n\n')}`,
   });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
+  const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
+  // Every passage the answer points at is listed, whether or not the model also listed it:
+  // first the numbers in the answer, in order, then any the model listed without using.
+  const used = [...answer.matchAll(MARKER)].flatMap(m => m[1].split(',').map(Number));
   // Passage numbers are renumbered in the order the answer cites them, one per source.
   const cited: { hit: RetrievalHit; quote: string }[] = [];
   const renumber = new Map<number, number>();
-  for (const c of out.citations ?? []) {
-    const hit = hits[Number(c.passage) - 1];
-    if (!hit || renumber.has(Number(c.passage))) continue;
+  for (const passage of [...used, ...quotes.keys()]) {
+    const hit = hits[passage - 1];
+    if (!hit || renumber.has(passage)) continue;
     const same = cited.findIndex(x => x.hit.sourceId === hit.sourceId);
-    if (same >= 0) { renumber.set(Number(c.passage), same + 1); continue; }
+    if (same >= 0) { renumber.set(passage, same + 1); continue; }
     // A quote the passage does not contain is replaced by the passage's opening.
-    const quote = typeof c.quote === 'string' && c.quote.trim() && hit.text.includes(c.quote.trim()) ? c.quote.trim() : (sentencesOf(hit.text)[0] ?? hit.text);
-    cited.push({ hit, quote });
-    renumber.set(Number(c.passage), cited.length);
+    const quote = quotes.get(passage);
+    cited.push({ hit, quote: quote && hit.text.includes(quote) ? quote : (sentencesOf(hit.text)[0] ?? hit.text) });
+    renumber.set(passage, cited.length);
   }
-  return {
-    answer: answer.replace(/\[(\d+)\]/g, (_m, n) => (renumber.has(Number(n)) ? `[${renumber.get(Number(n))}]` : '')).replace(/\s+([.,;])/g, '$1').trim(),
-    cited,
-  };
+  // Markers that sit together become one, so two passages of one source read [1], not [1][1].
+  const merged = answer.replace(RUN, run => {
+    const kept = [...new Set((run.match(/\d+/g) ?? []).map(n => renumber.get(Number(n))).filter((n): n is number => n !== undefined))].sort((x, y) => x - y);
+    return kept.length ? `[${kept.join(', ')}]` : '';
+  });
+  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited };
 }
 
 // The only way a student reaches the generic and professor lakes: ask, and get an
@@ -104,7 +124,7 @@ export async function ask(
   }
   if (answeredBy === 'none') result = { answer: NOTHING, cited: [] };
 
-  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote) }));
+  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote), passage: c.hit.text }));
   const askedAt = now(db, userId).toISOString();
   const sourceIds = [...new Set(citations.map(c => c.sourceId))];
   const cardTitle = db.prepare('SELECT title FROM sprint_cards WHERE id = ?');
@@ -117,13 +137,25 @@ export async function ask(
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt);
-    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations, cards, askedAt };
+    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt };
   })();
+}
+
+// Whose each cited source is and where its original lives. Looked up when an answer is
+// read, not stored with it, so a link added to a source later still shows.
+function withOrigin(db: DB, citations: Citation[]): Citation[] {
+  const origin = db.prepare(`
+    SELECT s.url, CASE WHEN s.lake = 'professor' THEN u.name END AS owner
+    FROM sources s JOIN users u ON u.id = s.user_id WHERE s.id = ?`);
+  return citations.map(c => {
+    const found = origin.get(c.sourceId) as { url: string | null; owner: string | null } | undefined;
+    return { ...c, owner: found?.owner ?? null, url: found?.url && /^https?:\/\//i.test(found.url) ? found.url : null };
+  });
 }
 
 export function askHistory(db: DB, userId: number): AskResult[] {
   return (db.prepare(`
     SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt
     FROM asks WHERE user_id = ? ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, config.ask.historyLimit) as any[])
-    .map(r => ({ ...r, citations: JSON.parse(r.citations), cards: JSON.parse(r.cards) }));
+    .map(r => ({ ...r, citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards) }));
 }

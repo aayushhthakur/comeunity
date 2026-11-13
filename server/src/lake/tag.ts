@@ -1,4 +1,5 @@
 import { chatJSON, llmConfigured, tokenize } from '../llm';
+import { config } from '@comeunity/shared';
 
 export interface SkillRef {
   id: string;
@@ -52,6 +53,16 @@ export async function liveTag(text: string, skills: SkillRef[]): Promise<Tags> {
   return tags;
 }
 
-export function tagChunk(text: string, skills: SkillRef[], declaredSkill?: string): Promise<Tags> {
-  return llmConfigured() ? liveTag(text, skills) : Promise.resolve(localTag(text, skills, declaredSkill));
+// A bad reply from the tagging model must not lose the material being added: try again,
+// then fall back to the keyword tagger for that passage.
+export async function tagChunk(text: string, skills: SkillRef[], declaredSkill?: string, live = liveTag): Promise<Tags> {
+  if (!llmConfigured()) return localTag(text, skills, declaredSkill);
+  for (let attempt = 1; attempt <= config.tagging.liveAttempts; attempt++) {
+    try {
+      return await live(text, skills);
+    } catch (err) {
+      console.error(`Tagging attempt ${attempt} failed: ${(err as Error).message}`);
+    }
+  }
+  return localTag(text, skills, declaredSkill);
 }

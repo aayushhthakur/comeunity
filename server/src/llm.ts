@@ -167,6 +167,34 @@ async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<s
   return res.text ?? '';
 }
 
+// Reading a picture of a page or a slide needs a model that takes images. Only NVIDIA's is wired up.
+export function visionConfigured(): boolean {
+  return Boolean(process.env.NVIDIA_API_KEY);
+}
+
+// The text in one image, in reading order. Empty when the image holds nothing useful.
+export async function readImage(image: Buffer, mime: string): Promise<string> {
+  const res = await nvidia<{ choices: { message: { content: string | null } }[] }>('/chat/completions', {
+    model: process.env.NVIDIA_VISION_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    messages: [{
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: 'This is a page of course material. Write out all the text on it exactly, in reading order. '
+            + 'For a chart, table or diagram, also say in one or two sentences what it shows. '
+            + 'Reply with that only. If there is nothing to read, reply NONE.',
+        },
+        { type: 'image_url', image_url: { url: `data:${mime};base64,${image.toString('base64')}` } },
+      ],
+    }],
+    temperature: 0,
+    max_tokens: config.llm.nvidiaMaxTokens,
+  });
+  const text = (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  return /^none\.?$/i.test(text) ? '' : text;
+}
+
 // One JSON-returning chat call. Throws if the LLM is unavailable or returns
 // unparseable output; callers decide on a fallback.
 // `fast` asks for the quicker, smaller model: used where a student is waiting on the reply.

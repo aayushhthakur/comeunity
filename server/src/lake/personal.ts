@@ -6,7 +6,7 @@ import { refreshPersonalEdges } from './edges';
 import { ingestSource, loadSkills, sourceAlignment } from './ingest';
 import { summariseInBackground } from './summary';
 
-export const CAPTURE_TYPES = ['youtube', 'article', 'pdf', 'doc'] as const;
+export const CAPTURE_TYPES = ['youtube', 'article', 'pdf', 'doc', 'slides'] as const;
 export type CaptureType = (typeof CAPTURE_TYPES)[number];
 
 export interface PersonalInput {

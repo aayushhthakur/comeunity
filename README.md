@@ -119,11 +119,16 @@ auto-generated captions).
   It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
   `/lake` send them to the feed, and every `/api/admin` and `/api/lake` route answers 403 for them.
 - **The professor** is one account, created the same way from `PROFESSOR_EMAIL` and
-  `PROFESSOR_PASSWORD`. It sees one screen, Course material (`/professor`): add material
-  to the professor lake and see how many students an answer has cited it to. It gets 403
+  `PROFESSOR_PASSWORD`. It sees one screen, Course material (`/professor`): attach files
+  or paste text into the professor lake and see how many students an answer has cited it to. It gets 403
   on every student and admin route.
 - **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token
-  in an HttpOnly cookie, stored hashed, valid for `auth.sessionDays`.
+  in an HttpOnly cookie, stored hashed, valid for `auth.sessionDays` when "Keep me signed in"
+  is ticked. Without it the cookie ends with the browser and the session lasts
+  `auth.briefSessionHours`.
+- **The home page** is the first screen on every load, signed in or not. It asks whether
+  you are a student, a professor or an admin, then shows that sign-in. Someone already
+  signed in continues with one click.
 - **The extension** sends the session cookie, so a capture lands in the signed-in
   student's lake. With no session it goes to the demo student
   (`auth.captureFallsBackToDemoStudent`), which keeps `npm run demo:capture` working.
@@ -280,12 +285,23 @@ on for the extension. Uploading it in the Library is simpler.
 ## Uploading files
 
 The Library (`/library`) takes files straight into the student's personal lake: drop
-them on **Add your own files** or choose them. It accepts `.pdf`, `.docx`, `.txt` and
-`.md` up to `upload.maxBytes` (20 MB). The server reads the text
-(`server/src/lake/extract.ts`), keeps only that, and runs it through the same
-store-and-tag pipeline as a capture, so an upload can move a card to Ready to verify.
-The same text is stored once, whatever the file is called. A scanned PDF has no text and
-is refused with that reason; an old `.doc` file has to be saved as `.docx` or PDF first.
+them on **Add your own files** or choose them. A professor does the same on Course
+material (`/professor`) under **Attach files**, and those go into the professor lake.
+Both accept `.pdf`, `.pptx`, `.docx`, `.txt` and `.md` up to `upload.maxBytes` (20 MB).
+
+The server reads the text (`server/src/lake/extract.ts`), keeps only that, and runs it
+through the same store-and-tag pipeline as a capture, so a student's upload can move a
+card to Ready to verify. The same text is stored once, whatever the file is called.
+
+- **Text in the file is read directly.** PDF text, Word paragraphs, and for PowerPoint
+  each slide's text and speaker notes, in the order the slides are shown.
+- **Pictures are read by NVIDIA's image-reading model** (`NVIDIA_VISION_MODEL`). A PDF
+  page with fewer than `upload.pageMinChars` characters is a scan or a slide exported as
+  an image: it is rendered and sent to the model. So is each picture on a slide larger
+  than `upload.pictureMinBytes`. One file sends at most `upload.visionMaxImages` images.
+  This needs `NVIDIA_API_KEY`. Without it, a scanned PDF is refused with that reason and
+  slide pictures are left out. NVIDIA's hosted endpoints log requests: demo material only.
+- Old `.doc` and `.ppt` files have to be saved as `.docx`, `.pptx` or PDF first.
 
 ## Layout
 

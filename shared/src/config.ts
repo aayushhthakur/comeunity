@@ -14,7 +14,10 @@ export const config = {
   },
   auth: {
     cookieName: 'comeunity_session',
+    // How long a sign-in lasts with "Keep me signed in" ticked.
     sessionDays: 30,
+    // Without it the cookie ends with the browser, and the server forgets the session after this long.
+    briefSessionHours: 12,
     minPasswordLength: 8,
     // The sign-in screen offers the seeded demo student without a password.
     demoSignIn: true,
@@ -29,6 +32,10 @@ export const config = {
     chunkOverlap: 120,
     searchLimit: 8,
   },
+  tagging: {
+    // Tries of the tagging model for one passage before the keyword tagger is used for it.
+    liveAttempts: 2,
+  },
   capture: {
     // Shorter than this is usually a failed extraction, not real content.
     minChars: 100,
@@ -37,7 +44,19 @@ export const config = {
   upload: {
     // Files a student can add to their personal lake from the Library.
     maxBytes: 20 * 1024 * 1024,
-    extensions: ['pdf', 'docx', 'txt', 'md'],
+    extensions: ['pdf', 'pptx', 'docx', 'txt', 'md'],
+    // A PDF page with less text than this is treated as a picture of a page (a scan,
+    // or slides exported as images) and is read by the image-reading model.
+    pageMinChars: 40,
+    // The most page images and slide pictures one file sends to the model, and how
+    // many are read at once.
+    visionMaxImages: 40,
+    visionParallel: 4,
+    // The long side, in pixels, of a page rendered for the model.
+    visionPagePixels: 1400,
+    // Slide pictures smaller than this are logos and icons, not content.
+    pictureMinBytes: 15_000,
+    maxSlides: 500,
   },
   retrieval: {
     // With a goal set, a passage on one of the student's interests ranks this much

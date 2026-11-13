@@ -13,7 +13,7 @@ interface Library { captured: Captured[]; skills: { id: string; name: string }[]
 
 interface Uploaded { name: string; state: 'reading' | 'saved' | 'duplicate' | 'failed'; note: string }
 
-const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF', doc: 'Document' };
+const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF', doc: 'Document', slides: 'Slides' };
 const FILE_TYPES = config.upload.extensions.map(e => `.${e}`);
 const MAX_MB = config.upload.maxBytes / 1024 / 1024;
 

@@ -102,11 +102,14 @@ export function ensureProfessor(db: DB, env: NodeJS.ProcessEnv = process.env) {
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export function createSession(db: DB, userId: number): string {
+// `remember` is the "Keep me signed in" box: a long session, or one that ends with the browser.
+const sessionMs = (remember: boolean) => (remember ? config.auth.sessionDays * DAY_MS : config.auth.briefSessionHours * 3_600_000);
+
+export function createSession(db: DB, userId: number, remember: boolean): string {
   const token = randomBytes(32).toString('hex');
   const at = Date.now();
   db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .run(tokenHash(token), userId, new Date(at).toISOString(), new Date(at + config.auth.sessionDays * DAY_MS).toISOString());
+    .run(tokenHash(token), userId, new Date(at).toISOString(), new Date(at + sessionMs(remember)).toISOString());
   return token;
 }
 
@@ -127,9 +130,10 @@ export function sessionToken(req: Request): string | null {
   return null;
 }
 
-export function setSessionCookie(res: Response, token: string | null) {
+// Without `remember` the cookie has no lifetime, so the browser drops it when it closes.
+export function setSessionCookie(res: Response, token: string | null, remember = false) {
   const base = { httpOnly: true, sameSite: 'lax' as const, path: '/' };
-  if (token) res.cookie(config.auth.cookieName, token, { ...base, maxAge: config.auth.sessionDays * DAY_MS });
+  if (token) res.cookie(config.auth.cookieName, token, remember ? { ...base, maxAge: sessionMs(true) } : base);
   else res.clearCookie(config.auth.cookieName, base);
 }
 

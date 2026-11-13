@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { config } from '@comeunity/shared';
+import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../auth';
+import type { Role } from './Home';
 
 const field = 'block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal';
 
-export default function SignInPage() {
+const ROLE_LABEL: Record<Role, string> = { student: 'Student', professor: 'Professor', admin: 'Admin' };
+
+// `role` is the door picked on the home page. Only students can create an account or use the demo.
+export default function SignInPage({ role, onBack, onDone }: { role: Role; onBack: () => void; onDone: () => void }) {
   const { signIn, signUp, demo } = useAuth();
+  const isStudent = role === 'student';
+  const [remember, setRemember] = useState(false);
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,20 +24,25 @@ export default function SignInPage() {
     setBusy(true);
     setError('');
     const message = await action();
-    if (message) setError(message);
     setBusy(false);
+    if (message) setError(message);
+    else onDone();
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(() => (mode === 'in' ? signIn(email, password) : signUp(name, email, password)));
+    run(() => (mode === 'in' ? signIn(email, password, remember) : signUp(name, email, password, remember)));
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-lg py-xl text-ink-primary">
       <div className="w-full max-w-sm space-y-xl">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-sm text-base text-ink-secondary hover:text-teal">
+          <ArrowLeft size={14} /> Home
+        </button>
         <header className="space-y-sm text-center">
           <p className="font-serif text-4xl">ComeUnity</p>
+          <p className="font-mono text-xs uppercase tracking-wider text-teal">{ROLE_LABEL[role]}</p>
           <p className="text-md text-ink-secondary">{mode === 'in' ? 'Sign in to pick up where you left off.' : 'Create your account. You choose your interests next.'}</p>
         </header>
 
@@ -54,6 +66,10 @@ export default function SignInPage() {
             />
             {mode === 'up' && <span className="block text-sm text-ink-tertiary">At least {config.auth.minPasswordLength} characters.</span>}
           </label>
+          <label className="flex items-center gap-sm text-base text-ink-secondary">
+            <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="h-4 w-4 accent-teal" />
+            Keep me signed in
+          </label>
           {error && <p role="alert" className="text-base text-rose">{error}</p>}
           <button type="submit" disabled={busy} className="w-full rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
             {mode === 'in' ? 'Sign in' : 'Create account'}
@@ -61,14 +77,15 @@ export default function SignInPage() {
         </form>
 
         <div className="space-y-md text-center text-base text-ink-secondary">
-          <p>
+          {isStudent && <p>
             {mode === 'in' ? 'New here?' : 'Already have an account?'}{' '}
             <button type="button" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setError(''); }} className="text-teal hover:underline">
               {mode === 'in' ? 'Create an account' : 'Sign in'}
             </button>
-          </p>
-          {config.auth.demoSignIn && (
-            <button type="button" disabled={busy} onClick={() => run(demo)} className="rounded-md border border-subtle px-lg py-sm text-ink-secondary hover:border-teal hover:text-teal disabled:opacity-50">
+          </p>}
+          {!isStudent && <p>{ROLE_LABEL[role]} accounts are set up for you. Ask whoever runs ComeUnity for yours.</p>}
+          {isStudent && config.auth.demoSignIn && (
+            <button type="button" disabled={busy} onClick={() => run(() => demo(remember))} className="rounded-md border border-subtle px-lg py-sm text-ink-secondary hover:border-teal hover:text-teal disabled:opacity-50">
               Continue as the demo student
             </button>
           )}

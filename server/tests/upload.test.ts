@@ -6,7 +6,9 @@ import { openDb, type DB } from '../src/db';
 import { localEmbedder } from '../src/llm';
 import { retrieve } from '../src/lake/retrieve';
 import { seedAll } from '../src/seed/seed';
-import { docx, pdf } from './fixtures';
+import { randomBytes } from 'node:crypto';
+import { extractFile } from '../src/lake/extract';
+import { docx, pdf, pptx } from './fixtures';
 
 const DEMO = config.users.demoUserId;
 const CASE_TEXT = `Should a company enter a new market? Start with barriers to entry, then the entry mode:
@@ -89,11 +91,11 @@ describe('uploading into the personal lake', () => {
   it('rejects what it cannot read, with a reason, and stores nothing', async () => {
     const before = count();
     const cases: [string | null, Buffer | string, number, RegExp][] = [
-      ['slides.pptx', 'x', 415, /not supported/],
+      ['sheet.xlsx', 'x', 415, /not supported/],
       ['old.doc', 'x', 415, /\.docx or PDF/],
       ['no-extension', CASE_TEXT, 415, /not supported/],
       [null, CASE_TEXT, 400, /name is missing/],
-      ['scan.pdf', pdf(''), 422, /scanned PDF/],
+      ['scan.pdf', pdf(''), 422, /pages are pictures/],
       ['fake.pdf', CASE_TEXT, 422, /could not be read/],
       ['broken.docx', 'PK but not a real archive', 422, /could not be read/],
       ['short.txt', 'too short', 400, /too short/],
@@ -141,5 +143,82 @@ describe('an excerpt sent from the extension', () => {
     const { status, body } = await send({ url: 'https://docs.google.com/document/d/abc/edit', title: 'My case notes', type: 'doc', excerpt: false });
     expect(status).toBe(201);
     expect(body.source.type).toBe('doc');
+  });
+});
+
+const DECK = [
+  { text: 'Lecture 7: Price wars\nA price war starts when a rival cuts price to win share', notes: 'Ask which segment the incumbent can least afford to lose.' },
+  { text: 'Responding to a cut\nMatch selectively & protect the core segment <first>' },
+];
+
+describe('reading slides and pages that are pictures', () => {
+  it('reads a PowerPoint file in the order the slides are shown, with speaker notes', async () => {
+    const file = await extractFile('Lecture 7.pptx', pptx(DECK), null);
+    expect(file).toMatchObject({ title: 'Lecture 7', type: 'slides', imagesRead: 0, imagesSkipped: 0 });
+    expect(file.text).toBe([
+      'Lecture 7: Price wars\nA price war starts when a rival cuts price to win share\nSpeaker notes: Ask which segment the incumbent can least afford to lose.',
+      'Responding to a cut\nMatch selectively & protect the core segment <first>',
+    ].join('\n\n'));
+  });
+
+  it('sends a slide\'s picture to the image reader, once, and leaves logos out', async () => {
+    const chart = randomBytes(config.upload.pictureMinBytes);
+    const seen: string[] = [];
+    const read = async (image: Buffer, mime: string) => { seen.push(`${mime} ${image.equals(chart)}`); return 'Average revenue per user fell from Rs 180 to Rs 110'; };
+    const deck = pptx([{ ...DECK[0], picture: chart }, { ...DECK[1], picture: randomBytes(200) }]);
+    const file = await extractFile('Lecture 7.pptx', deck, read);
+    expect(seen).toEqual(['image/png true']);
+    expect(file).toMatchObject({ imagesRead: 1, imagesSkipped: 0 });
+    expect(file.text).toContain('least afford to lose.\nPicture on the slide: Average revenue per user fell from Rs 180 to Rs 110\n\nResponding');
+
+    const unread = await extractFile('Lecture 7.pptx', deck, null);
+    expect(unread).toMatchObject({ imagesRead: 0, imagesSkipped: 1 });
+    expect(unread.text).not.toContain('Picture on the slide');
+  });
+
+  it('renders a PDF page that has no text and reads it as an image', async () => {
+    const seen: string[] = [];
+    const read = async (image: Buffer, mime: string) => { seen.push(`${mime} ${image.subarray(1, 4).toString('latin1')}`); return CASE_TEXT; };
+    const file = await extractFile('scan.pdf', pdf(''), read);
+    expect(seen).toEqual(['image/png PNG']);
+    expect(file).toMatchObject({ type: 'pdf', imagesRead: 1, imagesSkipped: 0 });
+    expect(file.text).toContain('barriers to entry');
+    // A page with its own text is never sent to the reader.
+    expect((await extractFile('typed.pdf', pdf(CASE_TEXT), async () => { throw new Error('not called'); })).imagesRead).toBe(0);
+  });
+
+  it('says why when the pages are pictures and the reader finds nothing', async () => {
+    await expect(extractFile('scan.pdf', pdf(''), async () => { throw new Error('model down'); })).rejects.toThrow(/could not read them/);
+    await expect(extractFile('old.ppt', Buffer.from('x'), null)).rejects.toThrow(/Save an old \.ppt file as \.pptx/);
+  });
+});
+
+describe('a professor attaching files', () => {
+  const attach = (name: string, data: Buffer) => fetch(`${base}/api/professor/upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) },
+    body: new Uint8Array(data),
+  }).then(async r => ({ status: r.status, body: await r.json() as any }));
+
+  it('stores slides in the professor lake, not in a student\'s', async () => {
+    const before = count();
+    const added = await attach('Lecture 7.pptx', pptx(DECK));
+    expect(added.status).toBe(201);
+    expect(added.body).toMatchObject({ duplicate: false, imagesRead: 0 });
+    expect(db.prepare('SELECT user_id AS userId, lake, type, title, created_by AS createdBy, review_status AS reviewStatus FROM sources WHERE id = ?').get(added.body.id))
+      .toEqual({ userId: config.users.demoProfessorId, lake: 'professor', type: 'slides', title: 'Lecture 7', createdBy: 'professor', reviewStatus: 'approved' });
+    expect(added.body.material.find((m: any) => m.id === added.body.id).passages).toBeGreaterThan(0);
+    expect(count()).toBe(before + 1);
+
+    const again = await attach('Lecture 7 copy.pptx', pptx(DECK));
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ id: added.body.id, duplicate: true });
+    expect(count()).toBe(before + 1);
+  });
+
+  it('turns away files it cannot read', async () => {
+    expect((await attach('deck.ppt', Buffer.from('x'))).status).toBe(415);
+    expect((await attach('deck.pptx', Buffer.from('PK not a zip'))).status).toBe(422);
+    expect((await attach('scan.pdf', pdf(''))).status).toBe(422);
   });
 });

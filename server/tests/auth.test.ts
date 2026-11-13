@@ -93,6 +93,21 @@ describe('sign-in', () => {
     expect((await call('GET', '/api/auth/me')).status).toBe(401);
   });
 
+  it('keeps a session past the browser closing only when asked to', async () => {
+    await signUp('stay@example.test');
+    const lifetimeHours = (id: number) => {
+      const row = db.prepare('SELECT created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(id) as { created_at: string; expires_at: string };
+      return (Date.parse(row.expires_at) - Date.parse(row.created_at)) / 3_600_000;
+    };
+    const brief = await client()('POST', '/api/auth/sign-in', { email: 'stay@example.test', password: PASSWORD });
+    expect(brief.setCookie).not.toMatch(/Max-Age|Expires/i);
+    expect(lifetimeHours(brief.body.user.id)).toBe(config.auth.briefSessionHours);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(brief.body.user.id);
+    const kept = await client()('POST', '/api/auth/sign-in', { email: 'stay@example.test', password: PASSWORD, remember: true });
+    expect(kept.setCookie).toMatch(new RegExp(`Max-Age=${config.auth.sessionDays * 86_400}`));
+    expect(lifetimeHours(kept.body.user.id)).toBe(config.auth.sessionDays * 24);
+  });
+
   it('opens the seeded demo student without a password', async () => {
     const call = client();
     const { body } = await call('POST', '/api/auth/demo');

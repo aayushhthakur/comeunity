@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 type Lake = 'generic' | 'professor' | 'personal';
-interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string }
+interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null }
 interface Answer {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
@@ -11,6 +11,27 @@ interface Answer {
 
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
 const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secondary', professor: 'border-teal text-teal', personal: 'border-amber text-amber' };
+// Whose the source is: the professor by name, so their material reads apart from the student's own.
+const from = (c: Citation) => (c.lake === 'professor' && c.owner ? (/prof/i.test(c.owner) ? c.owner : `Prof. ${c.owner}`) : LAKE_LABEL[c.lake]);
+const chip = 'rounded-sm border px-sm py-[1px] font-mono text-xs';
+
+// The answer, with each [n] marker turned into a chip that names where that claim came from.
+function AnswerText({ item }: { item: Answer }) {
+  const parts = item.answer.split(/(\[\d+(?:,\s*\d+)*\])/);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part;
+        const cited = part.slice(1, -1).split(',').map(n => item.citations.find(c => c.n === Number(n))).filter((c): c is Citation => Boolean(c));
+        return cited.map(c => (
+          <a key={`${i}-${c.n}`} href={`#ask-${item.id}-source-${c.n}`} className={`mx-[2px] whitespace-nowrap align-baseline no-underline ${chip} ${LAKE_TONE[c.lake]}`}>
+            {c.n} · {from(c)}
+          </a>
+        ));
+      })}
+    </>
+  );
+}
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
 const MAX_CHARS = 500;
 
@@ -19,18 +40,25 @@ function AnswerCard({ item, fresh }: { item: Answer; fresh: boolean }) {
   return (
     <article className={`space-y-md rounded-sm border border-subtle bg-surface p-lg ${fresh ? 'reveal' : ''}`}>
       <h3 className="font-serif text-xl">{item.question}</h3>
-      <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}>{item.answer}</p>
+      <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}><AnswerText item={item} /></p>
       {item.citations.length > 0 && (
         <ol className="space-y-sm border-t border-subtle pt-md">
           {item.citations.map(c => (
-            <li key={c.n} className="flex gap-md text-sm">
+            <li key={c.n} id={`ask-${item.id}-source-${c.n}`} className="flex gap-md text-sm">
               <span className="font-mono text-xs text-ink-tertiary">[{c.n}]</span>
               <div className="min-w-0 space-y-[2px]">
                 <p className="flex flex-wrap items-center gap-sm">
-                  <span className={`rounded-sm border px-sm py-[1px] font-mono text-xs ${LAKE_TONE[c.lake]}`}>{LAKE_LABEL[c.lake]}</span>
+                  <span className={`${chip} ${LAKE_TONE[c.lake]}`}>{from(c)}</span>
                   <span className="text-ink-primary">{c.title}</span>
+                  {c.url && <a href={c.url} target="_blank" rel="noreferrer" className="text-teal underline">Open the source ↗</a>}
                 </p>
                 <p className="italic text-ink-secondary">“{c.quote}”</p>
+                {c.passage && c.passage.length > c.quote.length && (
+                  <details className="text-ink-secondary">
+                    <summary className="cursor-pointer text-xs text-ink-tertiary hover:text-ink-secondary">Read the passage this came from</summary>
+                    <p className="whitespace-pre-line pt-xs leading-relaxed">{c.passage}</p>
+                  </details>
+                )}
               </div>
             </li>
           ))}
