@@ -1,6 +1,7 @@
 import { config } from '@comeunity/shared';
 import { createApp } from './app';
 import { openDb } from './db';
+import { catchUpEmbeddings } from './lake/reembed';
 import { isSeeded } from './seed/seed';
 
 const db = openDb();
@@ -10,3 +11,4 @@ const port = Number(process.env.API_PORT) || config.server.port;
 createApp(db).listen(port, () => {
   console.log(`ComeUnity API listening on http://localhost:${port}`);
 });
+catchUpEmbeddings(db);

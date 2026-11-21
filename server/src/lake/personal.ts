@@ -3,7 +3,7 @@ import type { DB } from '../db';
 import { getEmbedder } from '../llm';
 import { matchSourceToCards } from '../sprint/match';
 import { refreshPersonalEdges } from './edges';
-import { ingestSource, loadSkills, sourceAlignment } from './ingest';
+import { ingestSource, loadSkills, sourceAlignment, type IngestProgress } from './ingest';
 import { summariseInBackground } from './summary';
 
 export const CAPTURE_TYPES = ['youtube', 'article', 'pdf', 'doc', 'slides'] as const;
@@ -31,7 +31,7 @@ export function textProblem(text: string): { status: number; error: string } | n
 
 // The one way into a student's personal lake, for the extension and for uploads:
 // store, tag, refresh the student's own edges and link the source to their cards.
-export async function addToPersonalLake(db: DB, userId: number, input: PersonalInput) {
+export async function addToPersonalLake(db: DB, userId: number, input: PersonalInput, onProgress?: (progress: IngestProgress) => void) {
   const url = input.url ?? null;
   const skills = loadSkills(db);
   const cardTitle = db.prepare('SELECT title FROM sprint_cards WHERE id = ?');
@@ -56,7 +56,7 @@ export async function addToPersonalLake(db: DB, userId: number, input: PersonalI
   const sourceId = await ingestSource(db, {
     userId, lake: 'personal', type: input.type, url, title: input.title, text: input.text,
     reviewStatus: 'approved', createdBy: 'student', capturedAt: new Date().toISOString(),
-  }, { embedder: getEmbedder(), skills });
+  }, { embedder: getEmbedder(), skills, onProgress });
   refreshPersonalEdges(db, userId);
   // The feed's article is written in the background, so the capture itself returns at once.
   summariseInBackground(db, userId, [sourceId]);

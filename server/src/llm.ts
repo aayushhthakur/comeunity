@@ -92,17 +92,38 @@ function geminiEmbedder(ai: GoogleGenAI): Embedder {
   };
 }
 
-// NVIDIA NIM speaks the OpenAI wire format, so plain fetch is enough.
-async function nvidia<T>(path: string, body: unknown): Promise<T> {
+// Replies that mean "busy, try again shortly": rate limited, overloaded or unavailable.
+const BUSY = new Set([429, 502, 503, 504]);
+
+// NVIDIA NIM speaks the OpenAI wire format, so plain fetch is enough. A busy reply is
+// retried a few times with a growing pause; any other failure is reported at once.
+// Embedding one batch is quick, so an embedding call has a short timeout and a call
+// that runs out of time counts as busy. A chat reply can take longer and is not retried.
+// A student's question is embedded with a shorter timeout and fewer tries (`waiting`).
+async function nvidia<T>(path: string, body: unknown, waiting = false): Promise<T> {
   const base = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
-  const res = await fetch(`${base}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(config.llm.requestTimeoutMs),
-  });
-  if (!res.ok) throw new Error(`NVIDIA ${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return res.json() as Promise<T>;
+  const embedding = path === '/embeddings';
+  const timeout = !embedding ? config.llm.requestTimeoutMs : waiting ? config.llm.queryEmbedTimeoutMs : config.llm.embedTimeoutMs;
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= (waiting ? config.llm.queryEmbedRetries : config.llm.busyRetries);
+    let detail: string;
+    try {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (res.ok) return res.json() as Promise<T>;
+      detail = `NVIDIA ${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`;
+      if (!BUSY.has(res.status) || last) throw new Error(detail);
+    } catch (err) {
+      if ((err as Error).name !== 'TimeoutError') throw err;
+      detail = `NVIDIA ${path} timed out`;
+      if (!embedding || last) throw new Error(detail);
+    }
+    await new Promise(done => setTimeout(done, config.llm.busyRetryMs * 2 ** attempt));
+  }
 }
 
 function nvidiaEmbedder(): Embedder {
@@ -112,7 +133,7 @@ function nvidiaEmbedder(): Embedder {
     live: true,
     async embed(texts, kind = 'passage') {
       const call = async (input: string[]) => {
-        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', { model, input, input_type: kind, truncate: 'END' });
+        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', { model, input, input_type: kind, truncate: 'END' }, kind === 'query');
         return [...res.data].sort((a, b) => a.index - b.index).map(e => e.embedding);
       };
       const vectors: number[][] = [];
@@ -153,15 +174,24 @@ export function extractJSON<T>(text: string): T {
 
 interface ChatInput { system: string; user: string; fast?: boolean }
 
+// The chat model a call goes to, or null when no LLM key is set.
+export function chatModel(fast = false): string | null {
+  const provider = llmProvider();
+  if (provider === 'nvidia') {
+    return fast
+      ? process.env.NVIDIA_FAST_CHAT_MODEL || 'nvidia/nemotron-3.5-bolt-e4b'
+      : process.env.NVIDIA_CHAT_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+  }
+  return provider === 'gemini' ? process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash' : null;
+}
+
 // One chat call, returning the reply's text with any reasoning block removed.
 async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<string> {
   const provider = llmProvider();
   if (!provider) throw new Error('No LLM key is set');
   if (provider === 'nvidia') {
     const res = await nvidia<{ choices: { message: { content: string | null } }[] }>('/chat/completions', {
-      model: fast
-        ? process.env.NVIDIA_FAST_CHAT_MODEL || 'nvidia/nemotron-3.5-bolt-e4b'
-        : process.env.NVIDIA_CHAT_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
+      model: chatModel(fast),
       messages: [
         { role: 'system', content: json ? `${system}\n\nReply with one valid JSON value and nothing else.` : system },
         { role: 'user', content: user },
@@ -172,7 +202,7 @@ async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<s
     return (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
   }
   const res = await gemini().models.generateContent({
-    model: process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash',
+    model: chatModel(fast)!,
     contents: user,
     config: { systemInstruction: system, ...(json && { responseMimeType: 'application/json' }) },
   });

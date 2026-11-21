@@ -1,7 +1,7 @@
 {
   "name": "@comeunity/server",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
@@ -12,6 +12,8 @@
     "reembed": "tsx --env-file-if-exists=../.env src/seed/cli.ts --reembed",
     "seed:admin": "tsx --env-file-if-exists=../.env src/seed/cli.ts --admin",
     "demo:capture": "tsx src/seed/demoCapture.ts",
+    "eval:ask": "tsx --env-file-if-exists=../.env src/eval/cli.ts",
+    "eval:trace": "tsx src/eval/trace.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -1,6 +1,7 @@
+import { config } from '@comeunity/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatJSON, extractJSON, getEmbedder, llmConfigured, llmProvider, localEmbedder } from '../src/llm';
-import { tagChunk } from '../src/lake/tag';
+import { tagChunks } from '../src/lake/tag';
 
 const reply = (body: unknown, ok = true, status = 200) =>
   ({ ok, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
@@ -62,6 +63,39 @@ describe('NVIDIA NIM', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).input_type).toBe('query');
   });
 
+  it('tries again when the service is busy, and reports any other failure at once', async () => {
+    noKeys();
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.useFakeTimers();
+    try {
+      const busy = vi.fn()
+        .mockResolvedValueOnce(reply({ message: 'Service is overloaded' }, false, 503))
+        .mockResolvedValueOnce(reply({ detail: 'Too Many Requests' }, false, 429))
+        .mockResolvedValue(reply({ data: [{ index: 0, embedding: [1] }] }));
+      vi.stubGlobal('fetch', busy);
+      const embedded = getEmbedder().embed(['a']);
+      await vi.runAllTimersAsync();
+      expect(await embedded).toEqual([[1]]);
+      expect(busy).toHaveBeenCalledTimes(3);
+
+      const slow = vi.fn()
+        .mockRejectedValueOnce(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }))
+        .mockResolvedValue(reply({ data: [{ index: 0, embedding: [2] }] }));
+      vi.stubGlobal('fetch', slow);
+      const retried = getEmbedder().embed(['a']);
+      await vi.runAllTimersAsync();
+      expect(await retried).toEqual([[2]]);
+      expect(slow).toHaveBeenCalledTimes(2);
+
+      const broken = vi.fn(async () => reply({ message: 'bad request' }, false, 400));
+      vi.stubGlobal('fetch', broken);
+      await expect(getEmbedder().embed(['a'])).rejects.toThrow(/400/);
+      expect(broken).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('embeds one text per request when the service refuses a batch', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
@@ -88,8 +122,8 @@ describe('NVIDIA NIM', () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({ choices: [{ message: { content: '```json\n{"score": 0.8}\n```' } }] })));
     expect(await chatJSON<{ score: number }>({ system: 's', user: 'u' })).toEqual({ score: 0.8 });
 
-    vi.stubGlobal('fetch', vi.fn(async () => reply({ detail: 'Too Many Requests' }, false, 429)));
-    await expect(chatJSON({ system: 's', user: 'u' })).rejects.toThrow('429');
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ detail: 'Unauthorized' }, false, 401)));
+    await expect(chatJSON({ system: 's', user: 'u' })).rejects.toThrow('401');
   });
 });
 
@@ -101,21 +135,43 @@ describe('extractJSON', () => {
   });
 });
 
-describe('tagging a passage when the model misbehaves', () => {
+describe('tagging passages when the model misbehaves', () => {
   const skills = [{ id: 'pricing', name: 'Pricing', description: 'Setting a price', keywords: ['price floor'] }];
+  const FLOOR = 'The price floor is the unit cost.';
 
-  it('tries again, then uses the keyword tagger so the material is still stored', async () => {
+  it('tries a batch again, then uses the keyword tagger so the material is still stored', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const failing = vi.fn().mockRejectedValue(new Error('The LLM did not return JSON'));
-    expect(await tagChunk('The price floor is the unit cost.', skills, undefined, failing)).toEqual({ pricing: 0.15 });
+    expect(await tagChunks([FLOOR], skills, undefined, undefined, failing)).toEqual([{ pricing: 0.15 }]);
     expect(failing).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the model tags when the second try works', async () => {
+  it('keeps the model tags when the second try works, and keyword-tags only a passage the reply left out', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const flaky = vi.fn().mockRejectedValueOnce(new Error('The LLM did not return JSON')).mockResolvedValue({ pricing: 0.9 });
-    expect(await tagChunk('The price floor is the unit cost.', skills, undefined, flaky)).toEqual({ pricing: 0.9 });
+    const flaky = vi.fn().mockRejectedValueOnce(new Error('The LLM did not return JSON')).mockResolvedValue([{ pricing: 0.9 }, null]);
+    expect(await tagChunks([FLOOR, FLOOR], skills, undefined, undefined, flaky)).toEqual([{ pricing: 0.9 }, { pricing: 0.15 }]);
+  });
+
+  it('sends a few passages per request, a few requests at a time, and reports progress in order', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    const texts = Array.from({ length: 20 }, (_, i) => `Passage ${i}`);
+    let running = 0;
+    let most = 0;
+    const live = vi.fn(async (batch: string[]) => {
+      most = Math.max(most, ++running);
+      await new Promise(done => setTimeout(done, 5));
+      running--;
+      return batch.map(text => ({ pricing: Number(text.split(' ')[1]) / 100 }));
+    });
+    const progress: number[] = [];
+    const tags = await tagChunks(texts, skills, undefined, done => progress.push(done), live);
+    expect(tags).toEqual(texts.map((_t, i) => ({ pricing: i / 100 })));
+    expect(live).toHaveBeenCalledTimes(Math.ceil(texts.length / config.tagging.batchSize));
+    expect(live.mock.calls.every(([batch]) => batch.length <= config.tagging.batchSize)).toBe(true);
+    expect(most).toBe(config.tagging.parallel);
+    expect(progress.at(-1)).toBe(texts.length);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
   });
 });

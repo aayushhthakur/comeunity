@@ -224,6 +224,32 @@ describe('ask', () => {
     const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
     expect(result.answeredBy).toBe('offline');
     expect(result.citations.length).toBeGreaterThan(0);
+    const log = db.prepare('SELECT error FROM ask_contexts WHERE ask_id = ?').get(result.id) as { error: string };
+    expect(log.error).toBe('model down');
+  });
+
+  it('still answers when the embedding model cannot be reached, matching passages by shared words', async () => {
+    const down = { ...localEmbedder, live: true, embed: async () => { throw new Error('NVIDIA /embeddings timed out'); } };
+    const chat = (async () => ({ answer: 'Start from the floor [1].', citations: [{ passage: 1, quote: '' }] })) as any;
+    const result = await ask(db, 1, PRICING, { embedder: down, chat });
+    expect(result.answeredBy).toBe('gemini');
+    expect(result.citations.length).toBe(1);
+    const log = db.prepare('SELECT embed_model, error, passages FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
+    expect(log.embed_model).toBe(localEmbedder.model);
+    expect(log.error).toBe('Searched by shared words: NVIDIA /embeddings timed out');
+    expect(JSON.parse(log.passages).every((p: any) => p.sent)).toBe(true);
+  });
+
+  it('logs what each answer was prepared from: every passage retrieved, which were sent and which were cited', async () => {
+    const chat = (async () => ({ answer: 'Start from the floor [1].', citations: [{ passage: 1, quote: '' }] })) as any;
+    const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
+    const log = db.prepare('SELECT * FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
+    const passages = JSON.parse(log.passages) as { chunkId: number; sourceId: number; sent: boolean; cited: boolean }[];
+    expect(log).toMatchObject({ user_id: 1, prompt_version: 'ask-v1', embed_model: localEmbedder.model, error: null });
+    expect(log.prompt_chars).toBeGreaterThan(0);
+    expect(passages.length).toBeGreaterThan(1);
+    expect(passages.every(p => p.sent)).toBe(true);
+    expect(passages.filter(p => p.cited).map(p => p.sourceId)).toEqual([result.citations[0].sourceId]);
   });
 });
 

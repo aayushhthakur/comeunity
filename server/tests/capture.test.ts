@@ -85,6 +85,25 @@ describe('capture', () => {
     expect(body.source.aligned).toBe(false);
   });
 
+  it('streams its progress, then the result, to a client that asks for a stream', async () => {
+    const res = await fetch(`${base}/api/capture`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+      body: JSON.stringify({ url: 'https://www.youtube.com/watch?v=long', title: 'A long lecture', type: 'youtube', text: `${MARKET_ENTRY_TEXT}\n\n`.repeat(8) }),
+    });
+    expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+    const lines = (await res.text()).trim().split('\n').map(line => JSON.parse(line));
+    const steps = lines.filter(l => l.progress).map(l => l.progress);
+    expect(steps.map(p => p.stage)).toEqual(expect.arrayContaining(['tagging', 'embedding', 'saving']));
+    const tagging = steps.filter(p => p.stage === 'tagging');
+    expect(tagging[0].done).toBe(0);
+    expect(tagging.at(-1).done).toBe(tagging.at(-1).total);
+    expect(tagging.at(-1).total).toBeGreaterThan(1);
+    const last = lines.at(-1);
+    expect(last.status).toBe(201);
+    expect(last.result.source.title).toBe('A long lecture');
+    expect(last.result.source.aligned).toBe(true);
+  });
+
   it('does not store the same URL twice', async () => {
     const count = () => (db.prepare('SELECT COUNT(*) n FROM sources').get() as any).n;
     const before = count();

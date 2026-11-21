@@ -7,3 +7,4 @@ server/data/*.db-*
 .DS_Store
 extension/vendor/
 brag-output/
+server/eval/runs/

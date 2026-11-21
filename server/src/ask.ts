@@ -2,7 +2,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from './db';
 import { sentencesOf, type Chat } from './arena/generate';
 import { now } from './clock';
-import { chatJSON, getEmbedder, llmConfigured, tokenize, type Embedder } from './llm';
+import { chatJSON, chatModel, getEmbedder, llmConfigured, localEmbedder, tokenize, type Embedder } from './llm';
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
@@ -60,14 +60,21 @@ const RUN = /\[\d+(?:\s*,\s*\d+)*\](?:\s*\[\d+(?:\s*,\s*\d+)*\])*/g;
 
 const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum', professor: "professor's course material", personal: "student's own notes" };
 
-async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
-  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({
+// Logged with every answer. Change it whenever the prompt changes, so the evaluation
+// runs and the logs show which prompt an answer came from.
+export const PROMPT_VERSION = 'ask-v1';
+
+export function askPrompt(question: string, hits: RetrievalHit[]) {
+  return {
     system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
 After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
-    fast: true,
     user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}) ${h.text}`).join('\n\n')}`,
-  });
+  };
+}
+
+async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
+  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits), fast: true });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
   const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
   // Every passage the answer points at is listed, whether or not the model also listed it:
@@ -103,21 +110,42 @@ export async function ask(
 ): Promise<AskResult> {
   const embedder = deps.embedder ?? getEmbedder();
   const chat = deps.chat === undefined ? (llmConfigured() ? chatJSON : null) : deps.chat;
-  const found = await retrieve(db, {
-    userId, owners: ['system', 'professor', 'student'], query: question, embedder,
+  const started = Date.now();
+  const search = (by: Embedder) => retrieve(db, {
+    userId, owners: ['system', 'professor', 'student'], query: question, embedder: by,
     limit: chat ? config.ask.passages : config.ask.offlineCandidates,
   });
+  // When the embedding model cannot be reached, passages are matched to the question
+  // by the words they share instead, so the student still gets an answer.
+  const notes: string[] = [];
+  let searchedWith = embedder;
+  let found: RetrievalHit[];
+  try {
+    found = await search(embedder);
+  } catch (err) {
+    if (!embedder.live) throw err;
+    notes.push(`Searched by shared words: ${(err as Error).message}`);
+    searchedWith = localEmbedder;
+    found = await search(localEmbedder);
+  }
   // The offline embedder matches shared words, not meaning, so its score is no floor.
-  const hits = embedder.live ? found.filter(h => h.score >= config.ask.minScore) : found;
+  const hits = searchedWith.live ? found.filter(h => h.score >= config.ask.minScore) : found;
+  const retrieved = Date.now();
 
   let answeredBy: AskResult['answeredBy'] = 'none';
   let result = { answer: '', cited: [] as { hit: RetrievalHit; quote: string }[] };
-  if (hits.length && chat) {
+  const prompted = hits.length && chat;
+  if (prompted) {
     try {
       result = await llmAnswer(question, hits, chat);
       if (result.answer && result.cited.length) answeredBy = 'gemini';
-    } catch { /* fall through to the offline answer */ }
+      else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
+    } catch (err) {
+      // Fall through to the offline answer.
+      notes.push((err as Error).message);
+    }
   }
+  const answered = Date.now();
   if (hits.length && answeredBy === 'none') {
     result = offlineAnswer(question, hits);
     if (result.cited.length) answeredBy = 'offline';
@@ -137,6 +165,15 @@ export async function ask(
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt);
+    const sent = new Set(hits.map(h => h.chunkId));
+    const cited = new Set(result.cited.map(c => c.hit.chunkId));
+    const prompt = prompted ? askPrompt(question, hits) : null;
+    db.prepare(`
+      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(lastInsertRowid, userId, PROMPT_VERSION, prompt ? chatModel(true) : null, searchedWith.model,
+        JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
+        prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null);
     return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt };
   })();
 }

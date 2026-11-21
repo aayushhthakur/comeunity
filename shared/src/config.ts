@@ -33,8 +33,13 @@ export const config = {
     searchLimit: 8,
   },
   tagging: {
-    // Tries of the tagging model for one passage before the keyword tagger is used for it.
+    // Tries of the tagging model for one batch before the keyword tagger is used for it.
     liveAttempts: 2,
+    // Passages tagged in one request, and requests sent at a time. Measured on NVIDIA's
+    // free endpoint with the large model: one passage per request took 15 to 19 s, six took
+    // 33 s, and three requests at a time came close to the 60 s timeout.
+    batchSize: 6,
+    parallel: 2,
   },
   capture: {
     // Shorter than this is usually a failed extraction, not real content.
@@ -130,6 +135,19 @@ export const config = {
     // NVIDIA NIM. Its free endpoints are slower and stricter than Gemini's.
     requestTimeoutMs: 60_000,
     nvidiaEmbedBatch: 32,
+    // A rate-limited or overloaded reply is tried again this many times, waiting
+    // busyRetryMs, then twice that, and so on.
+    busyRetries: 3,
+    // An embedding request takes well under a second, so one taking longer than this is
+    // treated as busy and tried again.
+    embedTimeoutMs: 15_000,
+    // Embedding a student's question while they wait: a short timeout and one more try,
+    // then Ask searches by shared words instead.
+    queryEmbedTimeoutMs: 5_000,
+    queryEmbedRetries: 1,
+    // How often the server re-embeds passages stored with offline vectors during an outage.
+    catchUpMinutes: 10,
+    busyRetryMs: 1500,
     // When a batch is refused, texts are embedded one per request, this many at once.
     nvidiaEmbedParallel: 4,
     nvidiaMaxTokens: 4096,

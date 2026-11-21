@@ -61,17 +61,61 @@ function passageUrl(text) {
   return `${page}${page.includes('#') ? '' : '#'}:~:text=${opening}`;
 }
 
+// What the student sees while a long capture is tagged. Tagging is most of the wait,
+// so it fills the bar up to 90%; the embedding and the write take the rest.
+const STEP = {
+  tagging: ({ done, total }) => [5 + 85 * (total ? done / total : 1), `Sorting it into topics: ${done} of ${total} parts done…`],
+  embedding: () => [92, 'Preparing it for search…'],
+  saving: () => [97, 'Saving…'],
+};
+
+function showProgress(step) {
+  el('progress').hidden = false;
+  if (!step) {
+    // No value yet: the bar moves without claiming a share.
+    el('bar').removeAttribute('value');
+    return;
+  }
+  const [value, message] = STEP[step.stage](step);
+  el('bar').value = value;
+  el('status').textContent = message;
+}
+
+// The server sends one JSON line per step while it works, then the result.
 async function send(text) {
-  const res = await fetch(`${API}/api/capture`, {
-    method: 'POST',
-    // Sends the ComeUnity session cookie, so the capture lands in the signed-in student's lake.
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: excerpt ? passageUrl(text) : tab.url, title: el('title').value.trim() || tab.title, type, text, excerpt }),
-  }).catch(() => { throw new Error('ComeUnity is not running. Start it with npm run dev.'); });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error ?? 'The capture was not saved.');
-  return body;
+  showProgress(null);
+  el('status').textContent = 'Sending to ComeUnity…';
+  try {
+    const res = await fetch(`${API}/api/capture`, {
+      method: 'POST',
+      // Sends the ComeUnity session cookie, so the capture lands in the signed-in student's lake.
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+      body: JSON.stringify({ url: excerpt ? passageUrl(text) : tab.url, title: el('title').value.trim() || tab.title, type, text, excerpt }),
+    }).catch(() => { throw new Error('ComeUnity is not running. Start it with npm run dev.'); });
+    if (!(res.headers.get('content-type') ?? '').includes('application/x-ndjson')) {
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? 'The capture was not saved.');
+      return body;
+    }
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (pending + value).split('\n');
+      pending = lines.pop();
+      for (const line of lines.filter(l => l.trim())) {
+        const message = JSON.parse(line);
+        if (message.error) throw new Error(message.error);
+        if (message.result) return message.result;
+        if (message.progress) showProgress(message.progress);
+      }
+    }
+    throw new Error('The capture was not saved.');
+  } finally {
+    el('progress').hidden = true;
+  }
 }
 
 function showSaved({ source, duplicate, skills, cards = [] }) {
@@ -88,6 +132,8 @@ function showSaved({ source, duplicate, skills, cards = [] }) {
 (async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   type = detectType(tab.url);
+  // Shown so a reloaded extension can be told from the old one.
+  el('version').textContent = `v${chrome.runtime.getManifest().version}`;
   el('meta').textContent = `${LABEL[type]} · ${new URL(tab.url).hostname}`;
   el('title').value = tab.title.replace(/ - (YouTube|Google Docs)$/, '');
 
@@ -120,7 +166,6 @@ el('send').addEventListener('click', () => run(el('send'), async () => {
   excerpt = false;
   el('title').value = el('title').value.replace(/ \(selection\)$/, '');
   if (pasting) {
-    el('status').textContent = 'Saving and tagging…';
     showSaved(await send(el('paste').value));
     return;
   }
@@ -138,7 +183,6 @@ el('send').addEventListener('click', () => run(el('send'), async () => {
     showPasteBox(`${reason} Paste the text here, then click Send.`);
     return;
   }
-  el('status').textContent = 'Saving and tagging…';
   showSaved(await send(text));
 }));
 
@@ -157,6 +201,5 @@ el('selection').addEventListener('click', () => run(el('selection'), async () =>
   }
   excerpt = true;
   if (!/\(selection\)$/.test(el('title').value)) el('title').value = `${el('title').value.trim()} (selection)`;
-  el('status').textContent = 'Saving and tagging…';
   showSaved(await send(text));
 }));

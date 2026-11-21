@@ -24,6 +24,8 @@ npm test
 | `npm run demo:reset` | `seed:reset`, then approves the bank and primers so the Arena has questions. Keeps sign-ins (see below). |
 | `npm run seed:admin` | Creates the admin and professor sign-ins from `ADMIN_*` and `PROFESSOR_*` in `.env`, or changes their passwords. Adds the seeded professor lecture if it is missing. |
 | `npm run demo:capture` | Sends the stand-in market entry transcript as a capture (needs `npm run dev`). |
+| `npm run eval:ask` | Scores Ask against the fixed question set (see [Evaluating Ask](#evaluating-ask)). Never touches the dev database. |
+| `npm run eval:trace` | Shows what one answer in the dev database was prepared from. |
 
 Resets work in place, so `npm run dev` can stay running. The Admin screen has the same
 **Reset to demo state** button.
@@ -280,6 +282,17 @@ no background worker. Capture needs `npm run dev` running.
   are kept apart.
 - The title can be edited before sending. The popup says whose personal lake the capture
   goes to; with no student signed in, that is the demo student.
+- A long capture shows a progress bar. The server streams each step to the popup: the
+  passages tagged so far, then the embedding, then the write. Closing the popup does not
+  stop a capture; it appears in the Library when it is done.
+
+Tagging is most of the wait. The model takes `tagging.batchSize` passages per request,
+`tagging.parallel` requests at a time: a 28-minute video (32 passages) took 9 to 10 minutes
+one passage at a time, and about 2 to 2.5 minutes this way when NVIDIA is not overloaded.
+A batch the model fails twice gets keyword tags. If the embedding model is down, the
+capture is still saved with offline vectors, and the server embeds it again every
+`llm.catchUpMinutes` until the model answers; until then the lake is searched by shared
+words. Ask does the same for a question it cannot embed.
 
 A PDF opened from your own disk (`file://`) needs **Allow access to file URLs** switched
 on for the extension. Uploading it in the Library is simpler.
@@ -304,6 +317,36 @@ card to Ready to verify. The same text is stored once, whatever the file is call
   This needs `NVIDIA_API_KEY`. Without it, a scanned PDF is refused with that reason and
   slide pictures are left out. NVIDIA's hosted endpoints log requests: demo material only.
 - Old `.doc` and `.ppt` files have to be saved as `.docx`, `.pptx` or PDF first.
+
+## Evaluating Ask
+
+`server/eval/ask-cases.json` holds 32 questions in five groups. *Single* questions are
+each answered by one primer. *Professor* questions should cite the seeded lecture.
+*Cross-lake* questions need two lakes or two primers together. *Follow-ups* only make
+sense after the question before them. *Not covered* questions should get no answer.
+Each case lists the sources the answer must cite, sources it may also cite, and phrases
+it must contain.
+
+`npm run eval:ask` builds a fresh seed in memory, asks every question and prints, per
+group: how many cases passed; how many expected sources were sent to the model
+(*retrieved*); how many the answer cited (*cited*); how many cited sources were expected
+(*precision*); and how many required phrases appeared (*mentions*). A case passes when it
+cites every expected source, nothing unexpected, and makes every mention. Each run is
+saved to `server/eval/runs/` (not committed) and compared with the last run of the same
+mode, so a change to Ask shows as a gain or a loss.
+
+- `--offline` runs without the model: local embeddings and the quoted answer. It is fast
+  and repeatable, and measures retrieval only roughly.
+- `--only id1,id2` runs some cases. `--label "what changed"` is saved with the run.
+- A live run calls the model once per question and once per earlier turn, about 40
+  calls. It uses `NVIDIA_API_KEY` or `GEMINI_API_KEY` like the app.
+
+Every answer also logs what it was prepared from, in `ask_contexts`: each passage
+retrieval returned with its score, whether it cleared `ask.minScore` and was sent, whether
+it was cited, the prompt version (`PROMPT_VERSION` in `server/src/ask.ts`, changed with
+every prompt change), the models, the prompt size, the time taken, and why the model's
+answer was not used if it was not. `npm run eval:trace` prints this for the latest
+question in the dev database, or `npm run eval:trace 42` for ask 42.
 
 ## Layout
 

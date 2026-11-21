@@ -1,9 +1,9 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
-import type { Embedder } from '../llm';
+import { localEmbedder, type Embedder } from '../llm';
 import { chunkText } from './chunk';
 import { contentHash, type LakeCache } from './cache';
-import { tagChunk, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
+import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
 import { fromBlob, toBlob } from './vector';
 
 export interface IngestInput {
@@ -21,6 +21,10 @@ export interface IngestInput {
   capturedAt: string;
 }
 
+// How far adding one source has got, for a progress bar: passages tagged so far, then
+// the embedding, then the write.
+export interface IngestProgress { stage: 'tagging' | 'embedding' | 'saving'; done: number; total: number }
+
 export function loadSkills(db: DB): SkillRef[] {
   return (db.prepare('SELECT id, name, description, keywords FROM skills ORDER BY id').all() as any[])
     .map(s => ({ ...s, keywords: JSON.parse(s.keywords) }));
@@ -31,33 +35,56 @@ export function loadSkills(db: DB): SkillRef[] {
 export async function ingestSource(
   db: DB,
   input: IngestInput,
-  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache },
+  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache; onProgress?: (progress: IngestProgress) => void },
 ) {
-  const { embedder, skills, cache } = deps;
+  const { embedder, skills, cache, onProgress } = deps;
   const chunks = chunkText(input.text);
 
   const resolved: { text: string; hash: string; vector: Buffer; model: string; tags: Tags }[] = [];
   const toEmbed: number[] = [];
+  const toTag: number[] = [];
   for (const [i, text] of chunks.entries()) {
     const hash = contentHash(text);
     const hit = cache?.[hash];
     // An offline run reuses whatever is cached. A live run replaces offline vectors.
     const usableEmbedding = hit && (hit.embedModel === embedder.model || !embedder.live);
     const usableTags = hit && (hit.tagger !== LOCAL_TAGGER || activeTagger() === LOCAL_TAGGER);
-    const tags = usableTags ? hit.tags : await tagChunk(text, skills, input.primarySkill ?? undefined);
+    if (!usableTags) toTag.push(i);
     resolved.push({
-      text, hash, tags,
+      text, hash, tags: usableTags ? hit.tags : {},
       vector: usableEmbedding ? Buffer.from(hit.embedding, 'base64') : Buffer.alloc(0),
       model: usableEmbedding ? hit.embedModel : embedder.model,
     });
     if (!usableEmbedding) toEmbed.push(i);
   }
 
-  if (toEmbed.length) {
-    const vectors = await embedder.embed(toEmbed.map(i => resolved[i].text));
-    toEmbed.forEach((i, n) => { resolved[i].vector = toBlob(vectors[n]); });
+  if (toTag.length) {
+    const total = toTag.length;
+    onProgress?.({ stage: 'tagging', done: 0, total });
+    const tagged = await tagChunks(toTag.map(i => resolved[i].text), skills, input.primarySkill ?? undefined,
+      done => onProgress?.({ stage: 'tagging', done, total }));
+    toTag.forEach((i, n) => { resolved[i].tags = tagged[n]; });
   }
 
+  if (toEmbed.length) {
+    onProgress?.({ stage: 'embedding', done: 0, total: toEmbed.length });
+    const texts = toEmbed.map(i => resolved[i].text);
+    let by = embedder;
+    let vectors: number[][];
+    try {
+      vectors = await embedder.embed(texts);
+    } catch (err) {
+      // Material is never lost to an embedding outage. It is stored with offline vectors,
+      // which catchUpEmbeddings replaces once the model answers again.
+      if (!embedder.live) throw err;
+      console.error(`Embedding failed, storing with offline vectors for now: ${(err as Error).message}`);
+      by = localEmbedder;
+      vectors = await localEmbedder.embed(texts);
+    }
+    toEmbed.forEach((i, n) => { resolved[i].vector = toBlob(vectors[n]); resolved[i].model = by.model; });
+  }
+
+  onProgress?.({ stage: 'saving', done: 0, total: 1 });
   const write = db.transaction(() => {
     const { lastInsertRowid: sourceId } = db.prepare(`
       INSERT INTO sources (user_id, lake, url, slug, title, type, primary_skill, difficulty, body, review_status, created_by, captured_at)
