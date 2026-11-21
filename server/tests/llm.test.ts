@@ -52,7 +52,7 @@ describe('NVIDIA NIM', () => {
 
     const embedder = getEmbedder();
     expect(embedder.live).toBe(true);
-    expect(embedder.model).toBe('nvidia/nemotron-3.5-embed-1b');
+    expect(embedder.model).toBe('nvidia/nemotron-3.5-embed-1b+title');
     expect(await embedder.embed(['a', 'b'])).toEqual([[1, 0], [0, 1]]);
     await embedder.embed(['a', 'b'], 'query');
 
@@ -60,6 +60,7 @@ describe('NVIDIA NIM', () => {
     expect(url).toBe('https://integrate.api.nvidia.com/v1/embeddings');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-nvidia');
     expect(JSON.parse(init.body as string).input_type).toBe('passage');
+    expect(JSON.parse(init.body as string).model).toBe('nvidia/nemotron-3.5-embed-1b');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).input_type).toBe('query');
   });
 
@@ -128,6 +129,12 @@ describe('NVIDIA NIM', () => {
 });
 
 describe('extractJSON', () => {
+  it('repairs quote marks a model left unescaped inside a string', () => {
+    const reply = '{ "answer": "Outthink uses a "Skunkworks" model [1].", "citations": [{ "passage": 1, "quote": "The \\"Skunkworks\\" Model" }] }';
+    expect(extractJSON<any>(reply)).toEqual({ answer: 'Outthink uses a "Skunkworks" model [1].', citations: [{ passage: 1, quote: 'The "Skunkworks" Model' }] });
+    expect(() => extractJSON('{ "answer": "unfinished }')).toThrow();
+  });
+
   it('takes the JSON from fences, prose and reasoning blocks', () => {
     expect(extractJSON('<think>maybe {"a": 0}</think>Here it is: {"a": [1, 2]} Done.')).toEqual({ a: [1, 2] });
     expect(extractJSON('[{"a": 1}]')).toEqual([{ a: 1 }]);

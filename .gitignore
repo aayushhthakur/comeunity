@@ -8,3 +8,4 @@ server/data/*.db-*
 extension/vendor/
 brag-output/
 server/eval/runs/
+server/data/models/

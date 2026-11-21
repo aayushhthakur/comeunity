@@ -2,7 +2,8 @@ import { config } from '@comeunity/shared';
 import type { DB } from './db';
 import { sentencesOf, type Chat } from './arena/generate';
 import { now } from './clock';
-import { chatJSON, chatModel, getEmbedder, llmConfigured, localEmbedder, tokenize, type Embedder } from './llm';
+import { chatJSON, chatModel, getEmbedder, llmConfigured, tokenize, type Embedder } from './llm';
+import { backupEmbedder } from './lake/backup';
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
@@ -13,6 +14,8 @@ export interface Citation {
   // Whose material it is (the professor's name, for the professor lake) and where the original is, if it has a link.
   owner?: string | null;
   url?: string | null;
+  // What the professor says the material is about, if they said.
+  about?: string | null;
 }
 export interface AskResult {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
@@ -62,14 +65,14 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v1';
+export const PROMPT_VERSION = 'ask-v2';
 
 export function askPrompt(question: string, hits: RetrievalHit[]) {
   return {
     system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
-After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.
+After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
-    user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}) ${h.text}`).join('\n\n')}`,
+    user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}") ${h.text}`).join('\n\n')}`,
   };
 }
 
@@ -104,45 +107,99 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
 // The only way a student reaches the generic and professor lakes: ask, and get an
 // answer that names its sources and quotes a line of each. What the answer cites
 // counts as consumed, and can move a sprint card to Ready to verify.
+const SPLIT = `A student asked a question about MBA study material. Write the searches needed to find the passages that answer it.
+If it asks about one thing, return one search: the question as asked.
+If it asks about several things, such as a comparison or two topics, return one short standalone search per thing, keeping the names and terms the student used (companies, frameworks, documents). At most ${config.ask.maxSearches}.
+Return JSON: { "searches": [string] }`;
+
+// A question about several things gets one search per thing, so the thing with the most
+// matching passages can't take every slot. The quick model writes the searches; if it
+// fails or is slow, the question itself is the one search.
+export async function searchesFor(question: string, split: Chat | null): Promise<string[]> {
+  if (!split) return [question];
+  try {
+    const out = await split<{ searches?: unknown }>({ system: SPLIT, user: question, fast: true, timeoutMs: config.ask.splitTimeoutMs });
+    const searches = (Array.isArray(out?.searches) ? out.searches : [])
+      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      .map(s => s.trim().slice(0, config.ask.maxQuestionChars));
+    return searches.length ? [...new Set(searches)].slice(0, config.ask.maxSearches) : [question];
+  } catch {
+    return [question];
+  }
+}
+
+// The passages sent to the model: the best of each search in turn, never the same passage
+// twice, and at most `ask.maxPerSource` from one document, so one long video can't crowd
+// out the rest.
+export function pickPassages(lists: RetrievalHit[][], slots = config.ask.passages, perSource = config.ask.maxPerSource): RetrievalHit[] {
+  const picked: RetrievalHit[] = [];
+  const taken = new Set<number>();
+  const fromSource = new Map<number, number>();
+  const next = lists.map(() => 0);
+  for (let progressed = true; progressed && picked.length < slots;) {
+    progressed = false;
+    for (const [i, list] of lists.entries()) {
+      if (picked.length >= slots) break;
+      while (next[i] < list.length) {
+        const hit = list[next[i]++];
+        if (taken.has(hit.chunkId) || (fromSource.get(hit.sourceId) ?? 0) >= perSource) continue;
+        taken.add(hit.chunkId);
+        fromSource.set(hit.sourceId, (fromSource.get(hit.sourceId) ?? 0) + 1);
+        picked.push(hit);
+        progressed = true;
+        break;
+      }
+    }
+  }
+  return picked;
+}
+
 export async function ask(
   db: DB, userId: number, question: string,
-  deps: { embedder?: Embedder; chat?: Chat | null } = {},
+  deps: { embedder?: Embedder; chat?: Chat | null; backup?: Embedder | null; split?: Chat | null } = {},
 ): Promise<AskResult> {
   const embedder = deps.embedder ?? getEmbedder();
+  const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
   const chat = deps.chat === undefined ? (llmConfigured() ? chatJSON : null) : deps.chat;
+  // The live model splits questions unless a caller (a test) passes its own chat.
+  const split = deps.split !== undefined ? deps.split : deps.chat === undefined && llmConfigured() ? chatJSON : null;
   const started = Date.now();
-  const search = (by: Embedder) => retrieve(db, {
-    userId, owners: ['system', 'professor', 'student'], query: question, embedder: by,
-    limit: chat ? config.ask.passages : config.ask.offlineCandidates,
-  });
-  // When the embedding model cannot be reached, passages are matched to the question
-  // by the words they share instead, so the student still gets an answer.
-  const notes: string[] = [];
-  let searchedWith = embedder;
-  let found: RetrievalHit[];
-  try {
-    found = await search(embedder);
-  } catch (err) {
-    if (!embedder.live) throw err;
-    notes.push(`Searched by shared words: ${(err as Error).message}`);
-    searchedWith = localEmbedder;
-    found = await search(localEmbedder);
-  }
-  // The offline embedder matches shared words, not meaning, so its score is no floor.
-  const hits = searchedWith.live ? found.filter(h => h.score >= config.ask.minScore) : found;
+  const searches = chat ? await searchesFor(question, split) : [question];
+  // When the embedding model can't be reached, or has not embedded every passage yet,
+  // retrieval searches with the backup model on this machine, or else by shared words,
+  // so the student still gets an answer. Why is kept in the log.
+  const fellBack = new Set<string>();
+  const lists = await Promise.all(searches.map(query => retrieve(db, {
+    userId, owners: ['system', 'professor', 'student'], query, embedder, backup,
+    limit: chat ? config.ask.passages * config.ask.candidatesPerSlot : config.ask.offlineCandidates,
+    onFallback: why => fellBack.add(why),
+  })));
+  const scoredBy = lists.flat()[0]?.scoredBy ?? embedder.model;
+  const notes: string[] = scoredBy !== embedder.model && fellBack.size ? [`Searched with ${scoredBy}: ${[...fellBack].join('; ')}.`] : [];
+  // Each meaning model has its own floor; shared words are no measure of meaning, so none.
+  const floor = scoredBy === embedder.model && embedder.live ? config.ask.minScore
+    : scoredBy === backup?.model ? config.ask.backupMinScore : null;
+  const kept = lists.map(list => (floor === null ? list : list.filter(h => h.score >= floor)));
+  // Without the model the answer is quoted, one sentence per source, from every candidate.
+  const hits = chat ? pickPassages(kept) : kept[0];
+  // Every passage retrieval returned, best score first, for the log.
+  const found = [...new Map(lists.flat().sort((a, b) => a.score - b.score).map(h => [h.chunkId, h])).values()].sort((a, b) => b.score - a.score);
   const retrieved = Date.now();
 
   let answeredBy: AskResult['answeredBy'] = 'none';
   let result = { answer: '', cited: [] as { hit: RetrievalHit; quote: string }[] };
   const prompted = hits.length && chat;
   if (prompted) {
-    try {
-      result = await llmAnswer(question, hits, chat);
-      if (result.answer && result.cited.length) answeredBy = 'gemini';
-      else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
-    } catch (err) {
-      // Fall through to the offline answer.
-      notes.push((err as Error).message);
+    // A reply that is not valid JSON is asked for again; after that the answer is quoted.
+    for (let attempt = 1; attempt <= config.ask.writerAttempts; attempt++) {
+      try {
+        result = await llmAnswer(question, hits, chat);
+        if (result.answer && result.cited.length) answeredBy = 'gemini';
+        else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
+        break;
+      } catch (err) {
+        notes.push((err as Error).message);
+      }
     }
   }
   const answered = Date.now();
@@ -169,11 +226,11 @@ export async function ask(
     const cited = new Set(result.cited.map(c => c.hit.chunkId));
     const prompt = prompted ? askPrompt(question, hits) : null;
     db.prepare(`
-      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(lastInsertRowid, userId, PROMPT_VERSION, prompt ? chatModel(true) : null, searchedWith.model,
+      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error, searches)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(lastInsertRowid, userId, PROMPT_VERSION, prompt ? chatModel(true) : null, scoredBy,
         JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
-        prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null);
+        prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches));
     return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt };
   })();
 }
@@ -182,11 +239,12 @@ export async function ask(
 // read, not stored with it, so a link added to a source later still shows.
 function withOrigin(db: DB, citations: Citation[]): Citation[] {
   const origin = db.prepare(`
-    SELECT s.url, CASE WHEN s.lake = 'professor' THEN u.name END AS owner
+    SELECT s.url, s.title, CASE WHEN s.lake = 'professor' THEN u.name END AS owner, CASE WHEN s.lake = 'professor' THEN s.description END AS about
     FROM sources s JOIN users u ON u.id = s.user_id WHERE s.id = ?`);
   return citations.map(c => {
-    const found = origin.get(c.sourceId) as { url: string | null; owner: string | null } | undefined;
-    return { ...c, owner: found?.owner ?? null, url: found?.url && /^https?:\/\//i.test(found.url) ? found.url : null };
+    const found = origin.get(c.sourceId) as { url: string | null; title: string; owner: string | null; about: string | null } | undefined;
+    // The current title, so a material the professor renamed shows its new name.
+    return { ...c, title: found?.title ?? c.title, owner: found?.owner ?? null, about: found?.about ?? null, url: found?.url && /^https?:\/\//i.test(found.url) ? found.url : null };
   });
 }
 

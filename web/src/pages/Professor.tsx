@@ -3,7 +3,7 @@ import { config } from '@comeunity/shared';
 
 interface Tag { skillId: string; relevance: number }
 interface Material {
-  id: number; title: string; type: string; url: string | null; addedAt: string; createdBy: string; reviewStatus: string;
+  id: number; title: string; description: string | null; type: string; url: string | null; addedAt: string; createdBy: string; reviewStatus: string;
   passages: number; studentsReached: number; tags: Tag[]; aligned: boolean;
 }
 interface Attached { name: string; state: 'reading' | 'added' | 'duplicate' | 'failed'; note: string }
@@ -29,6 +29,9 @@ export default function ProfessorPage() {
   const [error, setError] = useState('');
   const [attached, setAttached] = useState<Attached[]>([]);
   const [dragging, setDragging] = useState(false);
+  // The material whose details are open for editing, and a problem with a change to one.
+  const [editing, setEditing] = useState<number | null>(null);
+  const [problem, setProblem] = useState<{ id: number; text: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -73,7 +76,7 @@ export default function ProfessorPage() {
         setData(d => d && { ...d, material: body.material });
         if (body.duplicate) { set('duplicate', 'Already in your lake.'); continue; }
         set('added', [
-          `Added: ${body.characters.toLocaleString('en-US')} characters of text.`,
+          `Added: ${body.characters.toLocaleString('en-US')} characters of text. Use Edit details below to rename it or say what it is about.`,
           body.imagesRead > 0 && `${plural(body.imagesRead, 'page or picture')} read as ${body.imagesRead === 1 ? 'an image' : 'images'}.`,
           body.imagesSkipped > 0 && `${plural(body.imagesSkipped, 'page or picture')} could not be read as ${body.imagesSkipped === 1 ? 'an image' : 'images'}.`,
         ].filter(Boolean).join(' '));
@@ -83,17 +86,25 @@ export default function ProfessorPage() {
     }
   };
 
-  // The link students get under an answer that cites this material. An empty one removes it.
-  const saveLink = async (id: number, url: string) => {
-    setError('');
+  // Changes a material's title, description or link, or removes it. An empty link or
+  // description clears it.
+  const change = async (id: number, method: 'PATCH' | 'DELETE', fields?: Record<string, string>) => {
+    setProblem(null);
     try {
-      const res = await fetch(`/api/professor/material/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: url.trim() }) });
+      const res = await fetch(`/api/professor/material/${id}`, {
+        method, headers: { 'Content-Type': 'application/json' }, body: fields ? JSON.stringify(fields) : undefined,
+      });
       const body = await res.json();
-      if (!res.ok) return setError(body.error ?? 'That link was not saved.');
+      if (!res.ok) { setProblem({ id, text: body.error ?? 'That change was not saved.' }); return false; }
       setData(d => d && { ...d, material: body.material });
+      return true;
     } catch {
-      setError('The API is not reachable.');
+      setProblem({ id, text: 'The API is not reachable.' });
+      return false;
     }
+  };
+  const remove = (m: Material) => {
+    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it. This cannot be undone.`)) change(m.id, 'DELETE');
   };
 
   if (!data) return error ? <p className="text-rose">{error}</p> : <p className="text-ink-tertiary">Loading your material…</p>;
@@ -140,7 +151,12 @@ export default function ProfessorPage() {
       </div>
 
       <form onSubmit={add} className="space-y-md rounded-sm border border-subtle bg-surface p-lg">
-        <p className={kicker}>Or paste text</p>
+        <div className="space-y-xs">
+          <p className={kicker}>Or paste the material itself</p>
+          <p className="max-w-2xl text-sm text-ink-tertiary">
+            Paste the full text of lecture notes, an article or a transcript. To describe a file you attached, use Edit details on it below instead.
+          </p>
+        </div>
         <div className="grid gap-md md:grid-cols-[1fr_16rem]">
           <label className="block space-y-xs">
             <span className="text-base text-ink-secondary">Title</span>
@@ -174,7 +190,18 @@ export default function ProfessorPage() {
         {data.material.length === 0 && <p className="text-ink-tertiary">Nothing added yet.</p>}
         {data.material.map(m => (
           <article key={m.id} className="space-y-xs rounded-sm border border-subtle p-lg">
-            <h3 className="font-serif text-xl">{m.title}</h3>
+            <div className="flex flex-wrap items-start justify-between gap-md">
+              <h3 className="font-serif text-xl">{m.title}</h3>
+              <div className="flex gap-sm">
+                <button type="button" onClick={() => { setProblem(null); setEditing(editing === m.id ? null : m.id); }}
+                  className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:text-ink-primary">
+                  {editing === m.id ? 'Close' : 'Edit details'}
+                </button>
+                <button type="button" onClick={() => remove(m)}
+                  className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:border-rose hover:text-rose">Remove</button>
+              </div>
+            </div>
+            {m.description && editing !== m.id && <p className="text-base text-ink-secondary">{m.description}</p>}
             <p className="font-mono text-xs text-ink-tertiary">
               {TYPES.find(t => t.id === m.type)?.label ?? m.type} · {day(m.addedAt)} · {plural(m.passages, 'passage')} · cited in answers to {plural(m.studentsReached, 'student')}
               {m.createdBy === 'ai' && ' · AI-drafted sample, needs review'}
@@ -186,11 +213,32 @@ export default function ProfessorPage() {
                 </span>
               ))}
             </p>
-            <form onSubmit={e => { e.preventDefault(); saveLink(m.id, new FormData(e.currentTarget).get('url') as string); }} className="flex flex-wrap items-center gap-sm pt-xs">
-              <input key={m.url ?? ''} name="url" type="url" defaultValue={m.url ?? ''} placeholder="Link students can open: https://…" aria-label={`Link for ${m.title}`}
-                className="min-w-0 flex-1 rounded-md border border-default bg-surface px-md py-xs text-sm outline-none placeholder:text-ink-quaternary focus:border-teal" />
-              <button type="submit" className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:text-ink-primary">Save link</button>
-            </form>
+            {editing === m.id ? (
+              <form
+                onSubmit={async e => {
+                  e.preventDefault();
+                  const form = new FormData(e.currentTarget);
+                  const fields = Object.fromEntries(['title', 'description', 'url'].map(k => [k, String(form.get(k) ?? '')]));
+                  if (await change(m.id, 'PATCH', fields)) setEditing(null);
+                }}
+                className="space-y-sm pt-xs">
+                <label className="block space-y-xs">
+                  <span className="text-sm text-ink-secondary">Title</span>
+                  <input name="title" defaultValue={m.title} maxLength={config.professor.titleMaxChars} required className={field} />
+                </label>
+                <label className="block space-y-xs">
+                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title when an answer cites it)</span>
+                  <textarea name="description" defaultValue={m.description ?? ''} rows={2} maxLength={config.professor.descriptionMaxChars}
+                    placeholder="Notes on how corporate strategy is done, prepared for a case competition." className={field} />
+                </label>
+                <label className="block space-y-xs">
+                  <span className="text-sm text-ink-secondary">Link students can open (optional)</span>
+                  <input name="url" type="url" defaultValue={m.url ?? ''} placeholder="https://…" className={field} />
+                </label>
+                <button type="submit" className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas">Save details</button>
+              </form>
+            ) : m.url && <a href={m.url} target="_blank" rel="noreferrer" className="text-sm text-teal underline">{m.url}</a>}
+            {problem?.id === m.id && <p role="alert" className="text-sm text-rose">{problem.text}</p>}
           </article>
         ))}
       </div>

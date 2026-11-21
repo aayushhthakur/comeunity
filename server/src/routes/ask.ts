@@ -24,5 +24,15 @@ export function askRoutes(db: DB) {
     }
   });
 
+  // Removes one of the student's own past answers from their history, with its log. What
+  // the answer did stays: the sources it cited still count as read, and a card it moved
+  // stays where it is.
+  router.delete('/:id', (req, res) => {
+    const userId = studentId(res);
+    const { changes } = db.prepare('DELETE FROM asks WHERE id = ? AND user_id = ?').run(Number(req.params.id), userId);
+    if (!changes) return res.status(404).json({ error: 'That answer is not in your history.' });
+    res.json({ asks: askHistory(db, userId) });
+  });
+
   return router;
 }

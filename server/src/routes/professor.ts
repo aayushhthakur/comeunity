@@ -4,8 +4,9 @@ import type { DB } from '../db';
 import { professorId } from '../auth';
 import { getEmbedder } from '../llm';
 import { extractFile, UploadError } from '../lake/extract';
-import { ingestSource, loadSkills, sourceAlignment } from '../lake/ingest';
+import { ingestSource, loadSkills, removeSource, sourceAlignment } from '../lake/ingest';
 import { textProblem } from '../lake/personal';
+import { retitled } from '../lake/reembed';
 import { fileBody, uploadedFile } from './upload';
 
 const TYPES = ['slides', 'article', 'pdf', 'video'] as const;
@@ -18,7 +19,7 @@ export function professorRoutes(db: DB) {
   const router = Router();
 
   const material = (userId: number) => (db.prepare(`
-    SELECT s.id, s.title, s.type, s.url, s.captured_at AS addedAt, s.created_by AS createdBy, s.review_status AS reviewStatus,
+    SELECT s.id, s.title, s.description, s.type, s.url, s.captured_at AS addedAt, s.created_by AS createdBy, s.review_status AS reviewStatus,
            (SELECT COUNT(*) FROM chunks c WHERE c.source_id = s.id) AS passages,
            (SELECT COUNT(DISTINCT r.user_id) FROM source_reads r WHERE r.source_id = s.id) AS studentsReached
     FROM sources s WHERE s.user_id = ? AND s.lake = 'professor' ORDER BY s.captured_at DESC, s.id DESC`).all(userId) as any[])
@@ -57,14 +58,49 @@ export function professorRoutes(db: DB) {
     }
   });
 
-  // Where students can find the original: shown as a link under answers that cite this material.
+  // A material's details: its title, what it is about, and where students can find the
+  // original (shown as a link under answers that cite it). Only the fields sent change.
   router.patch('/material/:id', (req, res) => {
     const userId = professorId(res);
-    const url = req.body?.url;
-    if (url && !isLink(url)) return res.status(400).json({ error: 'The link must start with http:// or https://.' });
-    const { changes } = db.prepare(`UPDATE sources SET url = ? WHERE id = ? AND user_id = ? AND lake = 'professor'`)
-      .run(url ? url.trim() : null, Number(req.params.id), userId);
-    if (!changes) return res.status(404).json({ error: 'That material is not in your lake.' });
+    const id = Number(req.params.id);
+    const body = req.body ?? {};
+    if (!db.prepare(`SELECT 1 FROM sources WHERE id = ? AND user_id = ? AND lake = 'professor'`).get(id, userId)) {
+      return res.status(404).json({ error: 'That material is not in your lake.' });
+    }
+    const changes: Record<string, string | null> = {};
+    if ('url' in body) {
+      if (body.url && !isLink(body.url)) return res.status(400).json({ error: 'The link must start with http:// or https://.' });
+      changes.url = body.url ? body.url.trim() : null;
+    }
+    if ('title' in body) {
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      if (!title) return res.status(400).json({ error: 'The title cannot be empty.' });
+      if (title.length > config.professor.titleMaxChars) return res.status(400).json({ error: `Keep the title under ${config.professor.titleMaxChars} characters.` });
+      changes.title = title;
+    }
+    if ('description' in body) {
+      const description = typeof body.description === 'string' ? body.description.trim() : '';
+      if (description.length > config.professor.descriptionMaxChars) {
+        return res.status(400).json({ error: `Keep the description under ${config.professor.descriptionMaxChars} characters.` });
+      }
+      changes.description = description || null;
+    }
+    const set = Object.keys(changes);
+    const before = db.prepare('SELECT title FROM sources WHERE id = ?').get(id) as { title: string };
+    if (set.length) db.prepare(`UPDATE sources SET ${set.map(k => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...changes, id });
+    if (changes.title && changes.title !== before.title) retitled(db, id);
+    res.json({ material: material(userId) });
+  });
+
+  // Removes a material and its passages. Test questions already written from it stay,
+  // without the link to the passage, so students' past answers keep their history.
+  router.delete('/material/:id', (req, res) => {
+    const userId = professorId(res);
+    const id = Number(req.params.id);
+    if (!db.prepare(`SELECT 1 FROM sources WHERE id = ? AND user_id = ? AND lake = 'professor'`).get(id, userId)) {
+      return res.status(404).json({ error: 'That material is not in your lake.' });
+    }
+    removeSource(db, id);
     res.json({ material: material(userId) });
   });
 

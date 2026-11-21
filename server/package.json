@@ -1,7 +1,7 @@
 {
   "name": "@comeunity/server",
   "private": true,
-  "version": "0.0.2",
+  "version": "0.0.3",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
@@ -20,6 +20,7 @@
   "dependencies": {
     "@comeunity/shared": "*",
     "@google/genai": "^2.32.0",
+    "@huggingface/transformers": "4.3.2",
     "better-sqlite3": "^13.0.3",
     "cors": "^2.8.5",
     "express": "^4.21.2",

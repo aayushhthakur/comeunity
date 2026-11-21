@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Check, Upload } from 'lucide-react';
+import { ArrowUpRight, Check, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +45,21 @@ export default function LibraryPage() {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
+
+  // Takes a capture and its passages out of the personal lake. Cards it helped move stay
+  // where they are, and answered tests keep their history.
+  const remove = async (source: Captured) => {
+    if (!window.confirm(`Remove "${source.title}" from your library? Ask will stop using it. This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/library/${source.id}`, { method: 'DELETE' });
+      const body = await res.json();
+      if (!res.ok) return toast.error(body.error ?? 'That was not removed.');
+      setData(body);
+      toast.success('Removed from your library', { description: source.title });
+    } catch {
+      toast.error('The API is not reachable.');
+    }
+  };
 
   // Files go up one at a time: the server reads each one, keeps its text and tags it.
   const uploadFiles = async (files: File[]) => {
@@ -249,7 +264,7 @@ export default function LibraryPage() {
             {captured.map(source => (
               <article key={source.id} className="flex items-center gap-md">
                 <Cover skillId={topSkill(source)} label={TYPE_LABEL[source.type] ?? source.type} size="sm" className="h-[76px] w-[76px] shrink-0" />
-                <div className="min-w-0 space-y-xs">
+                <div className="min-w-0 flex-1 space-y-xs">
                   <p className="flex flex-wrap items-center gap-sm text-[11px] text-muted-foreground">{meta(source)}<Aligned source={source} /></p>
                   <h3 className="font-display text-[19px] font-medium leading-tight">
                     {source.url
@@ -258,6 +273,10 @@ export default function LibraryPage() {
                   </h3>
                   <Tags source={source} />
                 </div>
+                <button type="button" onClick={() => remove(source)} aria-label={`Remove ${source.title}`} title="Remove from your library"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                  <Trash2 size={15} />
+                </button>
               </article>
             ))}
           </div>

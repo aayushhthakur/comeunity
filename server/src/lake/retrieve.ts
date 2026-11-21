@@ -1,6 +1,7 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { getEmbedder, localEmbed, localEmbedder, type Embedder } from '../llm';
+import { backupEmbedder } from './backup';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -21,6 +22,10 @@ export interface RetrievalRequest {
   skillId?: string;
   limit?: number;
   embedder?: Embedder;
+  // The model on this machine, used when `embedder` can't be reached. Defaults to backupEmbedder().
+  backup?: Embedder | null;
+  // Told why the search did not use the main model, when it did not.
+  onFallback?: (why: string) => void;
 }
 
 export interface RetrievalHit {
@@ -30,6 +35,9 @@ export interface RetrievalHit {
   lake: 'generic' | 'personal' | 'professor';
   text: string;
   score: number;
+  // The model the score came from. When some passages are not embedded by the current
+  // model yet, every passage is compared offline, by shared words, and this says so.
+  scoredBy: string;
   tags: { skillId: string; relevance: number }[];
 }
 
@@ -41,7 +49,7 @@ export async function retrieve(
   db: DB,
   {
     userId, owners = ['system', 'student'], domain, interests = [], goal = null, query, skillId,
-    limit = config.lake.searchLimit, embedder = getEmbedder(),
+    limit = config.lake.searchLimit, embedder = getEmbedder(), backup = backupEmbedder(), onFallback,
   }: RetrievalRequest,
 ): Promise<RetrievalHit[]> {
   const allowed = [
@@ -52,7 +60,8 @@ export async function retrieve(
   if (!allowed.length) return [];
 
   const rows = db.prepare(`
-    SELECT c.id AS chunkId, c.source_id AS sourceId, s.title AS sourceTitle, c.lake, c.text, c.embedding, c.embed_model AS embedModel
+    SELECT c.id AS chunkId, c.source_id AS sourceId, s.title AS sourceTitle, c.lake, c.text, c.embedding, c.embed_model AS embedModel,
+           c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel
     FROM chunks c JOIN sources s ON s.id = c.source_id JOIN users u ON u.id = c.user_id
     WHERE s.review_status != 'rejected' AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
 
@@ -74,16 +83,38 @@ export async function retrieve(
     .filter(r => !wanted.size || covers(r.tags, wanted));
   if (!candidates.length) return [];
 
-  // Vectors from different models are not comparable. If the stored vectors came
-  // from a model we can't run now (for example no key), compare offline instead.
-  const storedModel = candidates[0].embedModel as string;
-  const comparable = candidates.every(r => r.embedModel === storedModel) && storedModel === embedder.model;
-  const queryVector = !query ? null : comparable ? (await embedder.embed([query], 'query'))[0] : (await localEmbedder.embed([query]))[0];
+  // Vectors from different models are not comparable, so one model scores every passage:
+  // the main embedding model; the backup model on this machine when the main one can't be
+  // reached or has not embedded every passage yet (or there is no key); else shared words.
+  type Row = (typeof candidates)[number];
+  const main = { by: embedder, model: (r: Row) => r.embedModel, blob: (r: Row) => r.embedding };
+  const local = backup ? [{ by: backup, model: (r: Row) => r.backupModel, blob: (r: Row) => r.backupEmbedding }] : [];
+  let scoredBy = localEmbedder.model;
+  let queryVector: ArrayLike<number> | null = null;
+  let vectorOf = (r: Row): ArrayLike<number> => localEmbed(r.text);
+  if (query) {
+    for (const way of embedder.live ? [main, ...local] : [...local, main]) {
+      if (!candidates.every(r => way.model(r) === way.by.model)) {
+        if (way.by.live) onFallback?.(`some passages are not embedded by ${way.by.model} yet`);
+        continue;
+      }
+      try {
+        queryVector = (await way.by.embed([query], 'query'))[0];
+        vectorOf = r => fromBlob(way.blob(r));
+        scoredBy = way.by.model;
+        break;
+      } catch (err) {
+        if (!way.by.live) throw err;
+        onFallback?.(`${way.by.model} could not be reached: ${(err as Error).message}`);
+      }
+    }
+    queryVector ??= localEmbed(query);
+  }
 
   // With no query, rank by how strongly a passage teaches the skills asked for.
   const focus = skillId ? new Set([skillId]) : wanted;
   const baseScore = (r: (typeof candidates)[number]) => {
-    if (queryVector) return cosine(queryVector, comparable ? fromBlob(r.embedding) : localEmbed(r.text));
+    if (queryVector) return cosine(queryVector, vectorOf(r));
     return r.tags.find((t: TagRow) => !focus.size || focus.has(t.skillId))?.relevance ?? 0;
   };
 
@@ -95,7 +126,7 @@ export async function retrieve(
     .sort((a, b) => b.score - a.score || a.chunkId - b.chunkId)
     .slice(0, limit)
     .map(({ chunkId, sourceId, sourceTitle, lake, text, score, tags }) => ({
-      chunkId, sourceId, sourceTitle, lake, text, score,
+      chunkId, sourceId, sourceTitle, lake, text, score, scoredBy,
       tags: tags.map(({ skillId, relevance }: TagRow) => ({ skillId, relevance })),
     }));
 }

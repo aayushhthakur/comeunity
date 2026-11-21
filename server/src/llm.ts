@@ -10,10 +10,18 @@ import { config } from '@comeunity/shared';
 export type EmbedKind = 'passage' | 'query';
 
 export interface Embedder {
+  // What stored vectors are labelled with. A titled embedder's label says so, so passages
+  // embedded without their document title count as stale and are embedded again.
   model: string;
   live: boolean; // false = offline stand-in, never overwrites a cached live vector
+  // Passages are embedded together with their document's title (see passageInput), so a
+  // question naming a document finds it even when its passages never repeat the name.
+  titled?: boolean;
   embed(texts: string[], kind?: EmbedKind): Promise<number[][]>;
 }
+
+// What an embedder is given for one stored passage.
+export const passageInput = (embedder: Embedder, title: string, text: string) => (embedder.titled ? `${title}\n${text}` : text);
 
 const STOP = new Set('a an and are as at be by for from has have in is it its of on or that the this to was were will with you your'.split(' '));
 
@@ -73,8 +81,9 @@ function gemini(): GoogleGenAI {
 function geminiEmbedder(ai: GoogleGenAI): Embedder {
   const model = process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-001';
   return {
-    model,
+    model: `${model}+title`,
     live: true,
+    titled: true,
     async embed(texts) {
       const vectors: number[][] = [];
       // The embedding API takes small batches.
@@ -100,10 +109,11 @@ const BUSY = new Set([429, 502, 503, 504]);
 // Embedding one batch is quick, so an embedding call has a short timeout and a call
 // that runs out of time counts as busy. A chat reply can take longer and is not retried.
 // A student's question is embedded with a shorter timeout and fewer tries (`waiting`).
-async function nvidia<T>(path: string, body: unknown, waiting = false): Promise<T> {
+// `timeoutMs` overrides the timeout for one call.
+async function nvidia<T>(path: string, body: unknown, { waiting = false, timeoutMs }: { waiting?: boolean; timeoutMs?: number } = {}): Promise<T> {
   const base = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
   const embedding = path === '/embeddings';
-  const timeout = !embedding ? config.llm.requestTimeoutMs : waiting ? config.llm.queryEmbedTimeoutMs : config.llm.embedTimeoutMs;
+  const timeout = timeoutMs ?? (!embedding ? config.llm.requestTimeoutMs : waiting ? config.llm.queryEmbedTimeoutMs : config.llm.embedTimeoutMs);
   for (let attempt = 0; ; attempt++) {
     const last = attempt >= (waiting ? config.llm.queryEmbedRetries : config.llm.busyRetries);
     let detail: string;
@@ -129,11 +139,12 @@ async function nvidia<T>(path: string, body: unknown, waiting = false): Promise<
 function nvidiaEmbedder(): Embedder {
   const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
   return {
-    model,
+    model: `${model}+title`,
     live: true,
+    titled: true,
     async embed(texts, kind = 'passage') {
       const call = async (input: string[]) => {
-        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', { model, input, input_type: kind, truncate: 'END' }, kind === 'query');
+        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', { model, input, input_type: kind, truncate: 'END' }, { waiting: kind === 'query' });
         return [...res.data].sort((a, b) => a.index - b.index).map(e => e.embedding);
       };
       const vectors: number[][] = [];
@@ -169,10 +180,40 @@ export function extractJSON<T>(text: string): T {
   const start = body.search(/[{[]/);
   const end = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
   if (start < 0 || end < start) throw new Error('The LLM did not return JSON');
-  return JSON.parse(body.slice(start, end + 1)) as T;
+  const json = body.slice(start, end + 1);
+  try {
+    return JSON.parse(json) as T;
+  } catch (err) {
+    // Models often quote a phrase inside a string without escaping it: "a "Skunkworks" model".
+    try {
+      return JSON.parse(escapeStrayQuotes(json)) as T;
+    } catch {
+      throw err;
+    }
+  }
 }
 
-interface ChatInput { system: string; user: string; fast?: boolean }
+// Inside a JSON string, a quote mark that is not followed by what can come after a string
+// (a comma, a colon, a closing bracket or the end) is taken as part of the text and escaped.
+export function escapeStrayQuotes(json: string): string {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inString && c === '\\') { out += c + (json[++i] ?? ''); continue; }
+    if (c === '"') {
+      if (!inString) { inString = true; out += c; continue; }
+      const after = json.slice(i + 1).match(/^\s*(.)/)?.[1];
+      if (after === undefined || ',:}]'.includes(after)) { inString = false; out += c; } else out += '\\"';
+      continue;
+    }
+    out += c;
+  }
+  return out;
+}
+
+// `timeoutMs` shortens the wait for a reply a student is waiting on.
+interface ChatInput { system: string; user: string; fast?: boolean; timeoutMs?: number }
 
 // The chat model a call goes to, or null when no LLM key is set.
 export function chatModel(fast = false): string | null {
@@ -186,7 +227,7 @@ export function chatModel(fast = false): string | null {
 }
 
 // One chat call, returning the reply's text with any reasoning block removed.
-async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<string> {
+async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean): Promise<string> {
   const provider = llmProvider();
   if (!provider) throw new Error('No LLM key is set');
   if (provider === 'nvidia') {
@@ -198,7 +239,7 @@ async function chat({ system, user, fast }: ChatInput, json: boolean): Promise<s
       ],
       temperature: config.llm.nvidiaTemperature,
       max_tokens: config.llm.nvidiaMaxTokens,
-    });
+    }, { timeoutMs });
     return (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
   }
   const res = await gemini().models.generateContent({

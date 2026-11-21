@@ -1,69 +1,836 @@
 {
-  "about": "Questions for `npm run eval:ask`, answered against a fresh seed: 25 primers (keyed by slug), the seeded professor lecture and the demo student's one capture (keyed by title). `sources` must all be cited; `also` may be cited without counting against precision; each `mentions` group passes when the answer contains any one of its phrases; `notCovered` expects no answer. A case with several `turns` asks them in order and scores the last.",
+  "about": "Questions for `npm run eval:ask`, answered against a fresh seed: 25 primers (keyed by slug), the seeded professor lecture and the demo student's one capture (keyed by title). `sources` must all be cited; `also` may be cited without counting against precision; each `mentions` group passes when the answer contains any one of its phrases; `notCovered` expects no answer. A comparison case asks about two things at once, so both must be found. A case with several `turns` asks them in order and scores the last.",
   "cases": [
-    { "id": "entry-framework", "category": "single", "turns": ["What are the four questions in a market entry framework?"],
-      "expect": { "sources": ["market-entry-framework"], "also": ["market-entry-barriers", "market-entry-modes"], "mentions": [["attractive"], ["win"], ["cost", "return"]] } },
-    { "id": "breakeven", "category": "single", "turns": ["How do I calculate break-even volume?"],
-      "expect": { "sources": ["profitability-breakeven"], "also": ["ops-capacity"], "mentions": [["fixed cost"], ["contribution"]] } },
-    { "id": "elasticity", "category": "single", "turns": ["What is price elasticity, and when is demand called elastic?"],
-      "expect": { "sources": ["pricing-elasticity"], "also": ["pricing-three-references", "pricing-tactics", "Lecture 6: Setting a price (synthetic)"], "mentions": [["volume", "demand"], ["elastic"]] } },
-    { "id": "bottleneck", "category": "single", "turns": ["How do I find the bottleneck in a process?"],
-      "expect": { "sources": ["ops-bottleneck"], "also": ["ops-capacity"], "mentions": [["slowest"], ["throughput", "output"]] } },
-    { "id": "utilisation", "category": "single", "turns": ["Why does running close to full utilisation lead to long queues?"],
-      "expect": { "sources": ["ops-capacity"], "also": ["ops-bottleneck"], "mentions": [["queue", "wait"], ["variation", "buffer"]] } },
-    { "id": "synergies", "category": "single", "turns": ["When do synergies justify the premium paid in an acquisition?"],
-      "expect": { "sources": ["mna-synergies"], "also": ["mna-rationale", "mna-integration"], "mentions": [["premium"], ["cost synerg"], ["revenue synerg"]] } },
-    { "id": "diligence", "category": "single", "turns": ["What red flags should due diligence look for?"],
-      "expect": { "sources": ["mna-integration"], "also": ["mna-rationale", "mna-synergies"], "mentions": [["customer concentration", "two customers"], ["earnings", "one-off"]] } },
-    { "id": "failure-question", "category": "single", "turns": ["How do I answer 'tell me about a time you failed'?"],
-      "expect": { "sources": ["fit-why-and-failure"], "also": ["fit-star-stories"], "mentions": [["self-awareness", "own"], ["changed", "learn"]] } },
-    { "id": "star", "category": "single", "turns": ["How should I structure an answer to a behavioural question?"],
-      "expect": { "sources": ["fit-star-stories"], "also": ["fit-why-and-failure"], "mentions": [["situation"], ["result"]] } },
-    { "id": "sanity-check", "category": "single", "turns": ["How do I check whether my market size estimate makes sense?"],
-      "expect": { "sources": ["sizing-sanity-checks"], "also": ["sizing-top-down-bottom-up", "sizing-supply-side"], "mentions": [["per-person", "per person", "population", "household"], ["second route", "bottom-up", "compar"]] } },
-    { "id": "top-down", "category": "single", "turns": ["What is the difference between top-down and bottom-up estimation?"],
-      "expect": { "sources": ["sizing-top-down-bottom-up"], "also": ["sizing-sanity-checks", "sizing-supply-side"], "mentions": [["top-down"], ["bottom-up"]] } },
-    { "id": "haircuts", "category": "single", "turns": ["How would I estimate how many haircuts happen in a city each day?"],
-      "expect": { "sources": ["sizing-supply-side"], "also": ["sizing-top-down-bottom-up", "sizing-sanity-checks"], "mentions": [["utilisation", "utilization"], ["chair", "salon"]] } },
-    { "id": "lifetime-value", "category": "single", "turns": ["What is customer lifetime value, and how does churn change it?"],
-      "expect": { "sources": ["growth-retention"], "also": ["Growth for mature consumer brands (synthetic)"], "mentions": [["churn"], ["lifetime value"]] } },
-    { "id": "entry-modes", "category": "single", "turns": ["What are the ways to enter a new market, and how do they trade off?"],
-      "expect": { "sources": ["market-entry-modes"], "also": ["market-entry-framework", "market-entry-barriers"], "mentions": [["acqui"], ["joint venture", "partner"], ["licens", "export", "greenfield", "build"]] } },
-    { "id": "pocket-price", "category": "single", "turns": ["What is the pocket price, and why does it differ from list price?"],
-      "expect": { "sources": ["pricing-tactics"], "also": ["pricing-three-references"], "mentions": [["discount", "rebate"]] } },
-    { "id": "five-forces", "category": "single", "turns": ["Which of the five forces should I focus on when analysing an industry?"],
-      "expect": { "sources": ["competitive-five-forces"], "also": ["competitive-response", "market-entry-barriers"], "mentions": [["one or two", "matter most"]] } },
-
-    { "id": "floor-ceiling", "category": "professor", "turns": ["How should I set the price floor and ceiling for a new product?"],
-      "expect": { "sources": ["Lecture 6: Setting a price (synthetic)", "pricing-three-references"], "also": ["pricing-elasticity", "pricing-tactics"], "mentions": [["cost"], ["willingness to pay", "value"]] } },
-    { "id": "cost-plus", "category": "professor", "turns": ["Why does cost-plus pricing leave money on the table?"],
-      "expect": { "sources": ["pricing-three-references", "Lecture 6: Setting a price (synthetic)"], "also": ["pricing-tactics"], "mentions": [["value", "willingness to pay"]] } },
-    { "id": "pricing-order", "category": "professor", "turns": ["In what order should I structure a pricing case in an interview?"],
-      "expect": { "sources": ["Lecture 6: Setting a price (synthetic)"], "also": ["pricing-three-references", "pricing-elasticity", "pricing-tactics"], "mentions": [["objective"]] } },
-    { "id": "segments", "category": "professor", "turns": ["How do customer segments and price discrimination let a firm capture more value?"],
-      "expect": { "sources": ["Lecture 6: Setting a price (synthetic)", "pricing-tactics"], "also": ["pricing-three-references"], "mentions": [["willingness to pay"], ["bundle", "version", "timing"]] } },
-
-    { "id": "mature-brand", "category": "cross-lake", "turns": ["How should a mature consumer brand look for growth?"],
-      "expect": { "sources": ["Growth for mature consumer brands (synthetic)", "growth-ansoff"], "also": ["growth-adjacency", "growth-retention"], "mentions": [["adjacen", "cross-sell", "existing customers"]] } },
-    { "id": "adjacency", "category": "cross-lake", "turns": ["How can I tell a real adjacency from a diversification in disguise?"],
-      "expect": { "sources": ["growth-adjacency"], "also": ["Growth for mature consumer brands (synthetic)", "growth-ansoff"], "mentions": [["brand"], ["distribution", "customers", "cost structure"]] } },
-    { "id": "entry-price-cut", "category": "cross-lake", "turns": ["Should we cut price to win share when entering a market with strong incumbents?"],
-      "expect": { "sources": ["competitive-response", "market-entry-barriers"], "also": ["pricing-tactics", "pricing-elasticity", "Lecture 6: Setting a price (synthetic)", "market-entry-framework"], "mentions": [["respon", "retaliat", "match"]] } },
-    { "id": "mix-shift", "category": "cross-lake", "turns": ["Why can total margin fall even when every product keeps its own margin?"],
-      "expect": { "sources": ["profitability-root-cause"], "also": ["profitability-tree"], "mentions": [["mix"]] } },
-
-    { "id": "breakeven-followup", "category": "follow-up", "turns": ["How do I calculate break-even volume?", "And what happens to it if the fixed cost doubles?"],
-      "expect": { "sources": ["profitability-breakeven"], "also": ["ops-capacity"], "mentions": [["double", "twice"]] } },
-    { "id": "ansoff-followup", "category": "follow-up", "turns": ["What is the Ansoff matrix?", "Which of those four is the riskiest, and why?"],
-      "expect": { "sources": ["growth-ansoff"], "also": ["growth-adjacency"], "mentions": [["diversification"]] } },
-    { "id": "lecture-followup", "category": "follow-up", "turns": ["What does the professor's lecture say about setting a price?", "How would I apply that to the class exercise?"],
-      "expect": { "sources": ["Lecture 6: Setting a price (synthetic)"], "also": ["pricing-three-references"], "mentions": [["streaming", "subscription"], ["floor", "ceiling"]] } },
-    { "id": "barriers-followup", "category": "follow-up", "turns": ["What are the main barriers to entry?", "How do incumbents usually react once someone gets past them?"],
-      "expect": { "sources": ["market-entry-barriers"], "also": ["competitive-response", "market-entry-framework"], "mentions": [["retaliat", "respon", "cut price", "price"]] } },
-
-    { "id": "capital-city", "category": "not-covered", "turns": ["What is the capital of Australia?"], "expect": { "notCovered": true } },
-    { "id": "sql-join", "category": "not-covered", "turns": ["How do I write a SQL join between two tables?"], "expect": { "notCovered": true } },
-    { "id": "biryani", "category": "not-covered", "turns": ["What is a good recipe for biryani?"], "expect": { "notCovered": true } },
-    { "id": "black-scholes", "category": "not-covered", "turns": ["Explain the Black-Scholes formula for pricing an option."], "expect": { "notCovered": true } }
+    {
+      "id": "entry-framework",
+      "category": "single",
+      "turns": [
+        "What are the four questions in a market entry framework?"
+      ],
+      "expect": {
+        "sources": [
+          "market-entry-framework"
+        ],
+        "also": [
+          "market-entry-barriers",
+          "market-entry-modes"
+        ],
+        "mentions": [
+          [
+            "attractive"
+          ],
+          [
+            "win"
+          ],
+          [
+            "cost",
+            "return"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "breakeven",
+      "category": "single",
+      "turns": [
+        "How do I calculate break-even volume?"
+      ],
+      "expect": {
+        "sources": [
+          "profitability-breakeven"
+        ],
+        "also": [
+          "ops-capacity"
+        ],
+        "mentions": [
+          [
+            "fixed cost"
+          ],
+          [
+            "contribution"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "elasticity",
+      "category": "single",
+      "turns": [
+        "What is price elasticity, and when is demand called elastic?"
+      ],
+      "expect": {
+        "sources": [
+          "pricing-elasticity"
+        ],
+        "also": [
+          "pricing-three-references",
+          "pricing-tactics",
+          "Lecture 6: Setting a price (synthetic)"
+        ],
+        "mentions": [
+          [
+            "volume",
+            "demand"
+          ],
+          [
+            "elastic"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "bottleneck",
+      "category": "single",
+      "turns": [
+        "How do I find the bottleneck in a process?"
+      ],
+      "expect": {
+        "sources": [
+          "ops-bottleneck"
+        ],
+        "also": [
+          "ops-capacity"
+        ],
+        "mentions": [
+          [
+            "slowest"
+          ],
+          [
+            "throughput",
+            "output"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "utilisation",
+      "category": "single",
+      "turns": [
+        "Why does running close to full utilisation lead to long queues?"
+      ],
+      "expect": {
+        "sources": [
+          "ops-capacity"
+        ],
+        "also": [
+          "ops-bottleneck"
+        ],
+        "mentions": [
+          [
+            "queue",
+            "wait"
+          ],
+          [
+            "variation",
+            "buffer"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "synergies",
+      "category": "single",
+      "turns": [
+        "When do synergies justify the premium paid in an acquisition?"
+      ],
+      "expect": {
+        "sources": [
+          "mna-synergies"
+        ],
+        "also": [
+          "mna-rationale",
+          "mna-integration"
+        ],
+        "mentions": [
+          [
+            "premium"
+          ],
+          [
+            "cost synerg"
+          ],
+          [
+            "revenue synerg"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "diligence",
+      "category": "single",
+      "turns": [
+        "What red flags should due diligence look for?"
+      ],
+      "expect": {
+        "sources": [
+          "mna-integration"
+        ],
+        "also": [
+          "mna-rationale",
+          "mna-synergies"
+        ],
+        "mentions": [
+          [
+            "customer concentration",
+            "two customers"
+          ],
+          [
+            "earnings",
+            "one-off"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "failure-question",
+      "category": "single",
+      "turns": [
+        "How do I answer 'tell me about a time you failed'?"
+      ],
+      "expect": {
+        "sources": [
+          "fit-why-and-failure"
+        ],
+        "also": [
+          "fit-star-stories"
+        ],
+        "mentions": [
+          [
+            "self-awareness",
+            "own"
+          ],
+          [
+            "changed",
+            "learn"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "star",
+      "category": "single",
+      "turns": [
+        "How should I structure an answer to a behavioural question?"
+      ],
+      "expect": {
+        "sources": [
+          "fit-star-stories"
+        ],
+        "also": [
+          "fit-why-and-failure"
+        ],
+        "mentions": [
+          [
+            "situation"
+          ],
+          [
+            "result"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sanity-check",
+      "category": "single",
+      "turns": [
+        "How do I check whether my market size estimate makes sense?"
+      ],
+      "expect": {
+        "sources": [
+          "sizing-sanity-checks"
+        ],
+        "also": [
+          "sizing-top-down-bottom-up",
+          "sizing-supply-side"
+        ],
+        "mentions": [
+          [
+            "per-person",
+            "per person",
+            "population",
+            "household"
+          ],
+          [
+            "second route",
+            "bottom-up",
+            "compar"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "top-down",
+      "category": "single",
+      "turns": [
+        "What is the difference between top-down and bottom-up estimation?"
+      ],
+      "expect": {
+        "sources": [
+          "sizing-top-down-bottom-up"
+        ],
+        "also": [
+          "sizing-sanity-checks",
+          "sizing-supply-side"
+        ],
+        "mentions": [
+          [
+            "top-down"
+          ],
+          [
+            "bottom-up"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "haircuts",
+      "category": "single",
+      "turns": [
+        "How would I estimate how many haircuts happen in a city each day?"
+      ],
+      "expect": {
+        "sources": [
+          "sizing-supply-side"
+        ],
+        "also": [
+          "sizing-top-down-bottom-up",
+          "sizing-sanity-checks"
+        ],
+        "mentions": [
+          [
+            "utilisation",
+            "utilization"
+          ],
+          [
+            "chair",
+            "salon"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "lifetime-value",
+      "category": "single",
+      "turns": [
+        "What is customer lifetime value, and how does churn change it?"
+      ],
+      "expect": {
+        "sources": [
+          "growth-retention"
+        ],
+        "also": [
+          "Growth for mature consumer brands (synthetic)"
+        ],
+        "mentions": [
+          [
+            "churn"
+          ],
+          [
+            "lifetime value"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "entry-modes",
+      "category": "single",
+      "turns": [
+        "What are the ways to enter a new market, and how do they trade off?"
+      ],
+      "expect": {
+        "sources": [
+          "market-entry-modes"
+        ],
+        "also": [
+          "market-entry-framework",
+          "market-entry-barriers"
+        ],
+        "mentions": [
+          [
+            "acqui"
+          ],
+          [
+            "joint venture",
+            "partner"
+          ],
+          [
+            "licens",
+            "export",
+            "greenfield",
+            "build"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pocket-price",
+      "category": "single",
+      "turns": [
+        "What is the pocket price, and why does it differ from list price?"
+      ],
+      "expect": {
+        "sources": [
+          "pricing-tactics"
+        ],
+        "also": [
+          "pricing-three-references"
+        ],
+        "mentions": [
+          [
+            "discount",
+            "rebate"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "five-forces",
+      "category": "single",
+      "turns": [
+        "Which of the five forces should I focus on when analysing an industry?"
+      ],
+      "expect": {
+        "sources": [
+          "competitive-five-forces"
+        ],
+        "also": [
+          "competitive-response",
+          "market-entry-barriers"
+        ],
+        "mentions": [
+          [
+            "one or two",
+            "matter most"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "floor-ceiling",
+      "category": "professor",
+      "turns": [
+        "How should I set the price floor and ceiling for a new product?"
+      ],
+      "expect": {
+        "sources": [
+          "Lecture 6: Setting a price (synthetic)",
+          "pricing-three-references"
+        ],
+        "also": [
+          "pricing-elasticity",
+          "pricing-tactics"
+        ],
+        "mentions": [
+          [
+            "cost"
+          ],
+          [
+            "willingness to pay",
+            "value"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cost-plus",
+      "category": "professor",
+      "turns": [
+        "Why does cost-plus pricing leave money on the table?"
+      ],
+      "expect": {
+        "sources": [
+          "pricing-three-references",
+          "Lecture 6: Setting a price (synthetic)"
+        ],
+        "also": [
+          "pricing-tactics"
+        ],
+        "mentions": [
+          [
+            "value",
+            "willingness to pay"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pricing-order",
+      "category": "professor",
+      "turns": [
+        "In what order should I structure a pricing case in an interview?"
+      ],
+      "expect": {
+        "sources": [
+          "Lecture 6: Setting a price (synthetic)"
+        ],
+        "also": [
+          "pricing-three-references",
+          "pricing-elasticity",
+          "pricing-tactics"
+        ],
+        "mentions": [
+          [
+            "objective"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "segments",
+      "category": "professor",
+      "turns": [
+        "How do customer segments and price discrimination let a firm capture more value?"
+      ],
+      "expect": {
+        "sources": [
+          "Lecture 6: Setting a price (synthetic)",
+          "pricing-tactics"
+        ],
+        "also": [
+          "pricing-three-references"
+        ],
+        "mentions": [
+          [
+            "willingness to pay"
+          ],
+          [
+            "bundle",
+            "version",
+            "timing"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mature-brand",
+      "category": "cross-lake",
+      "turns": [
+        "How should a mature consumer brand look for growth?"
+      ],
+      "expect": {
+        "sources": [
+          "Growth for mature consumer brands (synthetic)",
+          "growth-ansoff"
+        ],
+        "also": [
+          "growth-adjacency",
+          "growth-retention"
+        ],
+        "mentions": [
+          [
+            "adjacen",
+            "cross-sell",
+            "existing customers"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "adjacency",
+      "category": "cross-lake",
+      "turns": [
+        "How can I tell a real adjacency from a diversification in disguise?"
+      ],
+      "expect": {
+        "sources": [
+          "growth-adjacency"
+        ],
+        "also": [
+          "Growth for mature consumer brands (synthetic)",
+          "growth-ansoff"
+        ],
+        "mentions": [
+          [
+            "brand"
+          ],
+          [
+            "distribution",
+            "customers",
+            "cost structure"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "entry-price-cut",
+      "category": "cross-lake",
+      "turns": [
+        "Should we cut price to win share when entering a market with strong incumbents?"
+      ],
+      "expect": {
+        "sources": [
+          "competitive-response",
+          "market-entry-barriers"
+        ],
+        "also": [
+          "pricing-tactics",
+          "pricing-elasticity",
+          "Lecture 6: Setting a price (synthetic)",
+          "market-entry-framework"
+        ],
+        "mentions": [
+          [
+            "respon",
+            "retaliat",
+            "match"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mix-shift",
+      "category": "cross-lake",
+      "turns": [
+        "Why can total margin fall even when every product keeps its own margin?"
+      ],
+      "expect": {
+        "sources": [
+          "profitability-root-cause"
+        ],
+        "also": [
+          "profitability-tree"
+        ],
+        "mentions": [
+          [
+            "mix"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ansoff-vs-adjacency",
+      "category": "comparison",
+      "turns": [
+        "How does the Ansoff matrix compare with choosing adjacencies?"
+      ],
+      "expect": {
+        "sources": [
+          "growth-ansoff",
+          "growth-adjacency"
+        ],
+        "also": [
+          "growth-retention",
+          "Growth for mature consumer brands (synthetic)"
+        ],
+        "mentions": [
+          [
+            "diversification",
+            "market development",
+            "product development"
+          ],
+          [
+            "adjacen"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "breakeven-vs-sizing",
+      "category": "comparison",
+      "turns": [
+        "Compare working out break-even volume with sizing a market top-down."
+      ],
+      "expect": {
+        "sources": [
+          "profitability-breakeven",
+          "sizing-top-down-bottom-up"
+        ],
+        "also": [
+          "sizing-sanity-checks",
+          "ops-capacity",
+          "profitability-tree"
+        ],
+        "mentions": [
+          [
+            "fixed cost",
+            "contribution"
+          ],
+          [
+            "top-down",
+            "population"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "barriers-vs-forces",
+      "category": "comparison",
+      "turns": [
+        "How do barriers to entry relate to the five forces?"
+      ],
+      "expect": {
+        "sources": [
+          "market-entry-barriers",
+          "competitive-five-forces"
+        ],
+        "also": [
+          "competitive-response",
+          "market-entry-framework"
+        ],
+        "mentions": [
+          [
+            "new entrants",
+            "entrant"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "lecture-vs-response",
+      "category": "comparison",
+      "turns": [
+        "What does the professor's pricing lecture say about competitors, and how does that compare with the note on anticipating competitor response?"
+      ],
+      "expect": {
+        "sources": [
+          "Lecture 6: Setting a price (synthetic)",
+          "competitive-response"
+        ],
+        "also": [
+          "pricing-tactics",
+          "pricing-three-references",
+          "market-entry-barriers"
+        ],
+        "mentions": [
+          [
+            "price war",
+            "match"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "breakeven-followup",
+      "category": "follow-up",
+      "turns": [
+        "How do I calculate break-even volume?",
+        "And what happens to it if the fixed cost doubles?"
+      ],
+      "expect": {
+        "sources": [
+          "profitability-breakeven"
+        ],
+        "also": [
+          "ops-capacity"
+        ],
+        "mentions": [
+          [
+            "double",
+            "twice"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ansoff-followup",
+      "category": "follow-up",
+      "turns": [
+        "What is the Ansoff matrix?",
+        "Which of those four is the riskiest, and why?"
+      ],
+      "expect": {
+        "sources": [
+          "growth-ansoff"
+        ],
+        "also": [
+          "growth-adjacency"
+        ],
+        "mentions": [
+          [
+            "diversification"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "lecture-followup",
+      "category": "follow-up",
+      "turns": [
+        "What does the professor's lecture say about setting a price?",
+        "How would I apply that to the class exercise?"
+      ],
+      "expect": {
+        "sources": [
+          "Lecture 6: Setting a price (synthetic)"
+        ],
+        "also": [
+          "pricing-three-references"
+        ],
+        "mentions": [
+          [
+            "streaming",
+            "subscription"
+          ],
+          [
+            "floor",
+            "ceiling"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "barriers-followup",
+      "category": "follow-up",
+      "turns": [
+        "What are the main barriers to entry?",
+        "How do incumbents usually react once someone gets past them?"
+      ],
+      "expect": {
+        "sources": [
+          "market-entry-barriers"
+        ],
+        "also": [
+          "competitive-response",
+          "market-entry-framework"
+        ],
+        "mentions": [
+          [
+            "retaliat",
+            "respon",
+            "cut price",
+            "price"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "capital-city",
+      "category": "not-covered",
+      "turns": [
+        "What is the capital of Australia?"
+      ],
+      "expect": {
+        "notCovered": true
+      }
+    },
+    {
+      "id": "sql-join",
+      "category": "not-covered",
+      "turns": [
+        "How do I write a SQL join between two tables?"
+      ],
+      "expect": {
+        "notCovered": true
+      }
+    },
+    {
+      "id": "biryani",
+      "category": "not-covered",
+      "turns": [
+        "What is a good recipe for biryani?"
+      ],
+      "expect": {
+        "notCovered": true
+      }
+    },
+    {
+      "id": "black-scholes",
+      "category": "not-covered",
+      "turns": [
+        "Explain the Black-Scholes formula for pricing an option."
+      ],
+      "expect": {
+        "notCovered": true
+      }
+    }
   ]
 }

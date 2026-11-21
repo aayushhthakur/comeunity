@@ -124,7 +124,10 @@ auto-generated captions).
   a password, which the admin passes on (nothing is emailed, and a professor cannot sign
   themselves up). The seeded demo professor is created from `PROFESSOR_EMAIL` and
   `PROFESSOR_PASSWORD`. A professor sees one screen, Course material (`/professor`): attach files
-  or paste text into the professor lake and see how many students an answer has cited it to. It gets 403
+  or paste text into the professor lake and see how many students an answer has cited it to.
+  **Edit details** renames a material, adds a short note on what it is about (shown to
+  students under the title when an answer cites it, never searched) or sets its link.
+  **Remove** deletes it and its passages; test questions written from it stay. It gets 403
   on every student and admin route.
 - **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token
   in an HttpOnly cookie, stored hashed, valid for `auth.sessionDays` when "Keep me signed in"
@@ -167,7 +170,9 @@ auto-generated captions).
   prepared from all three lakes (`server/src/ask.ts`). Every answer names its sources,
   says which lake each came from and quotes a line of each; a quote the passage does not
   contain is replaced. With no LLM key the answer is the best-matching sentences quoted
-  from the sources, and a question the lakes do not cover gets no answer.
+  from the sources, and a question the lakes do not cover gets no answer. **Remove** on a
+  past answer takes it and its log out of the student's history; the sources it cited
+  still count as read and a card it moved stays where it is.
 - **What an answer does:** each cited source is recorded as consumed, and a cited source
   aligned on a waiting card's skill moves that card to Ready to verify. That is the only
   way generic and professor material moves a card. Done still takes a passed test.
@@ -290,9 +295,53 @@ Tagging is most of the wait. The model takes `tagging.batchSize` passages per re
 `tagging.parallel` requests at a time: a 28-minute video (32 passages) took 9 to 10 minutes
 one passage at a time, and about 2 to 2.5 minutes this way when NVIDIA is not overloaded.
 A batch the model fails twice gets keyword tags. If the embedding model is down, the
-capture is still saved with offline vectors, and the server embeds it again every
-`llm.catchUpMinutes` until the model answers; until then the lake is searched by shared
-words. Ask does the same for a question it cannot embed.
+capture is still saved, and the server embeds it again every `llm.catchUpMinutes` until
+the model answers. Search keeps working by meaning meanwhile (see
+[The backup search](#the-backup-search)).
+
+## The backup search
+
+Every passage has two fingerprints: one from the main embedding model (NVIDIA) and one
+from a small open model that runs on this machine, `backup.model` (bge-small-en-v1.5 by
+BAAI, 384 numbers per passage). Search uses one model for every passage: the main one
+when it answers and has embedded the whole lake, otherwise the backup, otherwise shared
+words. Each meaning model has its own score floor (`ask.minScore`, `ask.backupMinScore`).
+The answer's log names the model used and why.
+
+- The model (about 34 MB, the 8-bit ONNX version) is downloaded once from Hugging Face
+  into `server/data/models/` (not committed) the first time the server needs it. After
+  that the library is not allowed to reach the internet, and passages and questions never
+  leave the machine. The library is `@huggingface/transformers`, pinned to one version.
+- New material gets its backup fingerprint when it is added. Older material, or material
+  added while the backup could not load, gets it from the catch-up when the server starts
+  and every `llm.catchUpMinutes`.
+- `BACKUP_EMBEDDINGS=off` in `.env` switches the backup off (the tests do this).
+- Both meaning models embed a passage together with its document's title, so a question
+  naming a document ("Outthink") finds it even when no passage repeats the name. Renaming
+  a material embeds its passages again.
+
+## How Ask picks passages
+
+1. **Searches.** The quick chat model splits a question about several things (a
+   comparison, two topics) into up to `ask.maxSearches` searches, one per thing. A question
+   about one thing, or a split that fails or takes longer than `ask.splitTimeoutMs`, is
+   one search.
+2. **Candidates.** Each search returns `ask.passages × ask.candidatesPerSlot` passages,
+   scored by one model for the whole lake, and those under that model's floor are dropped.
+3. **Picking.** The `ask.passages` slots are filled by taking the best remaining passage of
+   each search in turn, never more than `ask.maxPerSource` from one document. Before this,
+   a comparison of a 56-passage video with a PDF got six passages from the video.
+4. **Writing.** Each passage is shown to the writer with its lake and its document's title.
+   A reply that is not valid JSON is asked for again (`ask.writerAttempts`), and quote marks
+   a model leaves unescaped inside its text are repaired before that.
+
+On the eval with the backup model, the four comparison questions went from 63% to 100% of
+their sources found. The searches each answer ran are in its log (`npm run eval:trace`).
+- `ask.backupMinScore` (0.6) is set from the eval questions: the right passages scored
+  0.61 to 0.84 against their question, and the best match for an off-topic question 0.43
+  to 0.60. Black-Scholes scored 0.67 because it shares "pricing"; the writer is left to
+  decline it. With the main model switched off, the eval passed 22 of 32 and found 95% of
+  the expected sources (`npm run eval:ask -- --backup`).
 
 A PDF opened from your own disk (`file://`) needs **Allow access to file URLs** switched
 on for the extension. Uploading it in the Library is simpler.
@@ -303,6 +352,9 @@ The Library (`/library`) takes files straight into the student's personal lake: 
 them on **Add your own files** or choose them. A professor does the same on Course
 material (`/professor`) under **Attach files**, and those go into the professor lake.
 Both accept `.pdf`, `.pptx`, `.docx`, `.txt` and `.md` up to `upload.maxBytes` (20 MB).
+The bin on a capture in the Library removes it and its passages from the personal lake
+(`DELETE /api/library/:id`); the student's skill links are worked out again without it,
+while card progress and answered tests stay.
 
 The server reads the text (`server/src/lake/extract.ts`), keeps only that, and runs it
 through the same store-and-tag pipeline as a capture, so a student's upload can move a
@@ -320,12 +372,14 @@ card to Ready to verify. The same text is stored once, whatever the file is call
 
 ## Evaluating Ask
 
-`server/eval/ask-cases.json` holds 32 questions in five groups. *Single* questions are
+`server/eval/ask-cases.json` holds 36 questions in six groups. *Single* questions are
 each answered by one primer. *Professor* questions should cite the seeded lecture.
-*Cross-lake* questions need two lakes or two primers together. *Follow-ups* only make
+*Cross-lake* questions need two lakes or two primers together. *Comparison* questions ask
+about two things at once, so both must be found. *Follow-ups* only make
 sense after the question before them. *Not covered* questions should get no answer.
 Each case lists the sources the answer must cite, sources it may also cite, and phrases
-it must contain.
+it must contain. The writer's wording varies a little from run to run, so a case can pass
+or fail on the phrases alone; the *retrieved* and *cited* columns are the steadier measure.
 
 `npm run eval:ask` builds a fresh seed in memory, asks every question and prints, per
 group: how many cases passed; how many expected sources were sent to the model
@@ -337,6 +391,8 @@ mode, so a change to Ask shows as a gain or a loss.
 
 - `--offline` runs without the model: local embeddings and the quoted answer. It is fast
   and repeatable, and measures retrieval only roughly.
+- `--backup` switches the main embedding model off, so search uses the backup model on
+  this machine; the chat model still writes the answers.
 - `--only id1,id2` runs some cases. `--label "what changed"` is saved with the run.
 - A live run calls the model once per question and once per earlier turn, about 40
   calls. It uses `NVIDIA_API_KEY` or `GEMINI_API_KEY` like the app.

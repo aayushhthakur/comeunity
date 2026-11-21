@@ -63,6 +63,21 @@ export const config = {
     pictureMinBytes: 15_000,
     maxSlides: 500,
   },
+  professor: {
+    // Longest title, and longest note on what a material is about, a professor can set.
+    titleMaxChars: 200,
+    descriptionMaxChars: 600,
+  },
+  backup: {
+    // A small open meaning model that runs on this machine. Every passage also gets its
+    // fingerprint, and search uses it when the main embedding model can't be reached.
+    // bge-small-en-v1.5 by BAAI: 384 numbers per passage, about 34 MB compressed (q8).
+    model: 'Xenova/bge-small-en-v1.5',
+    dtype: 'q8' as const,
+    // The model's own instruction for a search question, as its makers recommend.
+    queryPrefix: 'Represent this sentence for searching relevant passages: ',
+    batch: 32,
+  },
   retrieval: {
     // With a goal set, a passage on one of the student's interests ranks this much
     // higher. Proposed: not yet calibrated.
@@ -71,10 +86,24 @@ export const config = {
   ask: {
     // Passages from the three lakes handed to the model for one answer.
     passages: 6,
+    // A question about several things is split into at most this many searches; each
+    // returns passages * candidatesPerSlot candidates, and no document gives more than
+    // maxPerSource of the passages sent. Splitting gives up after splitTimeoutMs.
+    maxSearches: 3,
+    candidatesPerSlot: 3,
+    maxPerSource: 3,
+    splitTimeoutMs: 8_000,
+    // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
+    writerAttempts: 2,
     // With the live embedder, a passage scoring below this against the question is
     // not handed to the model. Set from nvidia/nemotron-3.5-embed-1b on the demo lake:
     // passages on the topic scored 0.27 and up, unrelated ones under 0.07.
     minScore: 0.2,
+    // The same floor for the backup model on this machine (backup.model), whose scores run
+    // higher. Set from the eval questions: the right passages scored 0.61 to 0.84; the best
+    // match for an off-topic question scored 0.43 to 0.60 (0.67 for Black-Scholes, which
+    // shares "pricing" and is left for the writer to decline).
+    backupMinScore: 0.6,
     // Without the LLM, passages are re-ranked by the words they share with the
     // question: how many are looked at, and how many words a cited sentence must share.
     offlineCandidates: 60,

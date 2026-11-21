@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 type Lake = 'generic' | 'professor' | 'personal';
-interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null }
+interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null; about?: string | null }
 interface Answer {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
@@ -35,11 +35,17 @@ function AnswerText({ item }: { item: Answer }) {
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
 const MAX_CHARS = 500;
 
-function AnswerCard({ item, fresh }: { item: Answer; fresh: boolean }) {
+function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; onRemove: () => void }) {
   const moved = item.cards.filter(c => c.moved);
   return (
     <article className={`space-y-md rounded-sm border border-subtle bg-surface p-lg ${fresh ? 'reveal' : ''}`}>
-      <h3 className="font-serif text-xl">{item.question}</h3>
+      <div className="flex items-start justify-between gap-md">
+        <h3 className="font-serif text-xl">{item.question}</h3>
+        <button type="button" onClick={onRemove} aria-label={`Remove the answer to: ${item.question}`}
+          className="press shrink-0 rounded-md border border-subtle px-md py-xs text-sm text-ink-tertiary hover:border-rose hover:text-rose">
+          Remove
+        </button>
+      </div>
       <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}><AnswerText item={item} /></p>
       {item.citations.length > 0 && (
         <ol className="space-y-sm border-t border-subtle pt-md">
@@ -52,6 +58,7 @@ function AnswerCard({ item, fresh }: { item: Answer; fresh: boolean }) {
                   <span className="text-ink-primary">{c.title}</span>
                   {c.url && <a href={c.url} target="_blank" rel="noreferrer" className="text-teal underline">Open the source ↗</a>}
                 </p>
+                {c.about && <p className="text-xs text-ink-tertiary">{c.about}</p>}
                 <p className="italic text-ink-secondary">“{c.quote}”</p>
                 {c.passage && c.passage.length > c.quote.length && (
                   <details className="text-ink-secondary">
@@ -95,6 +102,20 @@ export default function AskPage() {
   useEffect(() => {
     fetch('/api/ask').then(r => r.json()).then(res => setHistory(res.asks)).catch(() => setError('The API is not reachable.'));
   }, []);
+
+  // Takes a past answer out of the history. Sources it cited still count as read, and a
+  // card it moved stays where it is.
+  const remove = async (item: Answer) => {
+    if (!window.confirm(`Remove your answer to "${item.question}"? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/ask/${item.id}`, { method: 'DELETE' });
+      const body = await res.json();
+      if (!res.ok) return toast.error(body.error ?? 'That answer was not removed.');
+      setHistory(body.asks);
+    } catch {
+      toast.error('The API is not reachable.');
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +172,7 @@ export default function AskPage() {
       <div className="space-y-md">
         {history === null && !error && <p className="text-ink-tertiary">Loading your questions…</p>}
         {history?.length === 0 && <p className="text-ink-tertiary">No questions asked yet.</p>}
-        {history?.map(item => <AnswerCard key={item.id} item={item} fresh={item.id === freshId} />)}
+        {history?.map(item => <AnswerCard key={item.id} item={item} fresh={item.id === freshId} onRemove={() => remove(item)} />)}
       </div>
     </section>
   );

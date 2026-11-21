@@ -16,6 +16,7 @@ if (!row) {
 const title = db.prepare('SELECT title FROM sources WHERE id = ?');
 console.log(`Ask ${row.id} · ${row.askedAt}\nQ: ${row.question}\nA (${row.answeredBy}): ${row.answer}\n`);
 console.log(`prompt ${row.prompt_version} · ${row.chat_model ?? 'no chat model'} · ${row.embed_model} · ${row.prompt_chars.toLocaleString('en-US')} prompt characters`);
+if (row.searches && row.searches !== '[]') console.log(`searches: ${(JSON.parse(row.searches) as string[]).map(q => `"${q}"`).join(' · ')}`);
 console.log(`retrieval ${row.retrieve_ms} ms · answer ${row.answer_ms} ms${row.error ? `\nmodel error: ${row.error}` : ''}\n`);
 console.log('  #  score  lake       sent  cited  source');
 (JSON.parse(row.passages) as { sourceId: number; lake: string; score: number; sent: boolean; cited: boolean }[]).forEach((p, i) => {

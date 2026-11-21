@@ -104,6 +104,21 @@ describe('capture', () => {
     expect(last.result.source.aligned).toBe(true);
   });
 
+  it('removes a capture and its passages from the library, keeping card progress', async () => {
+    const saved = await capture({ url: 'https://www.youtube.com/watch?v=remove-me', title: 'To be removed' });
+    const id = saved.body.source.id;
+    const cards = db.prepare('SELECT id, status FROM sprint_cards WHERE user_id = ? ORDER BY id').all(DEMO);
+    const removed = await request('DELETE', `/api/library/${id}`);
+    expect(removed.status).toBe(200);
+    expect(removed.body.captured.map((c: any) => c.id)).not.toContain(id);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE source_id = ?').get(id) as { n: number }).n).toBe(0);
+    expect(db.prepare('SELECT id, status FROM sprint_cards WHERE user_id = ? ORDER BY id').all(DEMO)).toEqual(cards);
+    expect((await request('DELETE', `/api/library/${id}`)).status).toBe(404);
+    // The seeded generic primers are not the student's to remove.
+    const primer = db.prepare(`SELECT id FROM sources WHERE type = 'primer' LIMIT 1`).get() as { id: number };
+    expect((await request('DELETE', `/api/library/${primer.id}`)).status).toBe(404);
+  });
+
   it('does not store the same URL twice', async () => {
     const count = () => (db.prepare('SELECT COUNT(*) n FROM sources').get() as any).n;
     const before = count();

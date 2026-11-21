@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app';
-import { ask } from '../src/ask';
+import { config } from '@comeunity/shared';
+import { ask, pickPassages, PROMPT_VERSION, searchesFor } from '../src/ask';
+import { fillBackup, reembed } from '../src/lake/reembed';
 import { ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
 import { localEmbedder } from '../src/llm';
@@ -105,6 +107,37 @@ describe('the professor lake', () => {
     const reached = (await professor('GET', '/api/professor/material')).body.material.find((m: any) => m.title === 'Lecture 7: Ferry tariffs');
     expect(reached.studentsReached).toBe(1);
   });
+
+  it('renames and describes material, and shows the new name and description under an answer that cites it', async () => {
+    const ferry = (await professor('GET', '/api/professor/material')).body.material.find((m: any) => m.title === 'Lecture 7: Ferry tariffs');
+    expect((await professor('PATCH', `/api/professor/material/${ferry.id}`, { title: '  ' })).status).toBe(400);
+    const changed = await professor('PATCH', `/api/professor/material/${ferry.id}`, { title: 'Ferry pricing', description: 'How a ferry sets surge tariffs.' });
+    expect(changed.body.material.find((m: any) => m.id === ferry.id)).toMatchObject({ title: 'Ferry pricing', description: 'How a ferry sets surge tariffs.', url: ferry.url });
+    const asks = (await student('GET', '/api/ask')).body.asks;
+    const cited = asks.flatMap((a: any) => a.citations).find((c: any) => c.sourceId === ferry.id);
+    expect(cited).toMatchObject({ title: 'Ferry pricing', about: 'How a ferry sets surge tariffs.' });
+    expect((await student('PATCH', `/api/professor/material/${ferry.id}`, { title: 'Mine now' })).status).toBe(403);
+    // Renamed material is embedded again with its new title; until then search uses the backup.
+    await new Promise(done => setTimeout(done, 50));
+    const models = db.prepare('SELECT DISTINCT embed_model AS m FROM chunks WHERE source_id = ?').all(ferry.id) as { m: string }[];
+    expect(models.map(r => r.m)).toEqual([localEmbedder.model]);
+  });
+
+  it('removes material and its passages, keeping test questions written from it', async () => {
+    const text = 'Lighthouse keepers log the beam rotation period every night and report any drift to the harbour master. '.repeat(3);
+    const added = await professor('POST', '/api/professor/material', { title: 'Lighthouse logs', type: 'slides', text });
+    const id = added.body.material.find((m: any) => m.title === 'Lighthouse logs').id;
+    const chunk = db.prepare('SELECT id FROM chunks WHERE source_id = ?').get(id) as { id: number };
+    const question = db.prepare(`INSERT INTO questions (user_id, slug, skill_id, case_type, layer, difficulty, story_points, format, prompt, answer_key, review_status, created_by, source_chunk_id)
+      SELECT 1, 'lighthouse-test', id, 'concept', 'professor', 2, 1, 'open', 'What is logged?', '{}', 'approved', 'ai', ? FROM skills LIMIT 1`).run(chunk.id).lastInsertRowid;
+
+    const removed = await professor('DELETE', `/api/professor/material/${id}`);
+    expect(removed.status).toBe(200);
+    expect(removed.body.material.map((m: any) => m.title)).not.toContain('Lighthouse logs');
+    expect((db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE source_id = ?').get(id) as { n: number }).n).toBe(0);
+    expect(db.prepare('SELECT source_chunk_id FROM questions WHERE id = ?').get(question)).toEqual({ source_chunk_id: null });
+    expect((await professor('DELETE', `/api/professor/material/${id}`)).status).toBe(404);
+  });
 });
 
 describe('ask', () => {
@@ -156,6 +189,20 @@ describe('ask', () => {
     expect(body.asks.map((a: any) => a.question)).toContain(PRICING);
     const ids = body.asks.map((a: any) => a.id);
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
+  });
+
+  it('removes a past answer from the student\'s own history only, keeping what it did', async () => {
+    const before = (await student('GET', '/api/ask')).body.asks;
+    const target = before[0];
+    const reads = (db.prepare('SELECT COUNT(*) AS n FROM source_reads WHERE user_id = 1').get() as { n: number }).n;
+    expect((await professor('DELETE', `/api/ask/${target.id}`)).status).toBe(403);
+    const removed = await student('DELETE', `/api/ask/${target.id}`);
+    expect(removed.status).toBe(200);
+    expect(removed.body.asks.map((a: any) => a.id)).not.toContain(target.id);
+    expect(removed.body.asks.length).toBe(before.length - 1);
+    expect(db.prepare('SELECT 1 FROM ask_contexts WHERE ask_id = ?').get(target.id)).toBeUndefined();
+    expect((db.prepare('SELECT COUNT(*) AS n FROM source_reads WHERE user_id = 1').get() as { n: number }).n).toBe(reads);
+    expect((await student('DELETE', `/api/ask/${target.id}`)).status).toBe(404);
   });
 
   it('never cites another student\'s notes', async () => {
@@ -219,25 +266,70 @@ describe('ask', () => {
     expect(stored.citations).toEqual(result.citations);
   });
 
+  it('asks the writer again when its reply is not valid JSON', async () => {
+    let calls = 0;
+    const chat = (async () => {
+      if (++calls === 1) throw new Error('The LLM did not return JSON');
+      return { answer: 'Start from the floor [1].', citations: [] };
+    }) as any;
+    const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
+    expect(calls).toBe(2);
+    expect(result.answeredBy).toBe('gemini');
+  });
+
   it('falls back to quoting the sources when the model fails', async () => {
     const chat = (async () => { throw new Error('model down'); }) as any;
     const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
     expect(result.answeredBy).toBe('offline');
     expect(result.citations.length).toBeGreaterThan(0);
     const log = db.prepare('SELECT error FROM ask_contexts WHERE ask_id = ?').get(result.id) as { error: string };
-    expect(log.error).toBe('model down');
+    expect(log.error).toBe('model down · model down');
   });
 
-  it('still answers when the embedding model cannot be reached, matching passages by shared words', async () => {
-    const down = { ...localEmbedder, live: true, embed: async () => { throw new Error('NVIDIA /embeddings timed out'); } };
+  it('searches with the backup model when the embedding model cannot be reached, and by shared words without one', async () => {
+    const lake = openDb(':memory:');
+    await seedAll(lake, { embedder: localEmbedder, cachePath: null, admin: false });
+    await reembed(lake, { model: 'live-model', live: true, embed: async texts => texts.map(() => [1, 0]) });
+    // A stand-in for the model on this machine: it scores passages that share the question's first word.
+    const backup = { model: 'backup-model', live: true, embed: async (texts: string[]) => texts.map(t => (/floor|price/i.test(t) ? [1, 0] : [0, 1])) };
+    await fillBackup(lake, backup);
+    const down = { model: 'live-model', live: true, embed: async () => { throw new Error('NVIDIA /embeddings timed out'); } };
     const chat = (async () => ({ answer: 'Start from the floor [1].', citations: [{ passage: 1, quote: '' }] })) as any;
-    const result = await ask(db, 1, PRICING, { embedder: down, chat });
-    expect(result.answeredBy).toBe('gemini');
-    expect(result.citations.length).toBe(1);
-    const log = db.prepare('SELECT embed_model, error, passages FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
+
+    const viaBackup = await ask(lake, 1, PRICING, { embedder: down, chat, backup });
+    expect(viaBackup.answeredBy).toBe('gemini');
+    let log = lake.prepare('SELECT embed_model, error, passages FROM ask_contexts WHERE ask_id = ?').get(viaBackup.id) as any;
+    expect(log.embed_model).toBe('backup-model');
+    expect(log.error).toBe('Searched with backup-model: live-model could not be reached: NVIDIA /embeddings timed out.');
+    // The backup's own floor applies: only passages it scores as a match are sent.
+    expect(JSON.parse(log.passages).filter((p: any) => p.sent).every((p: any) => p.score >= config.ask.backupMinScore)).toBe(true);
+
+    const viaWords = await ask(lake, 1, PRICING, { embedder: down, chat, backup: null });
+    log = lake.prepare('SELECT embed_model, error, passages FROM ask_contexts WHERE ask_id = ?').get(viaWords.id) as any;
     expect(log.embed_model).toBe(localEmbedder.model);
-    expect(log.error).toBe('Searched by shared words: NVIDIA /embeddings timed out');
-    expect(JSON.parse(log.passages).every((p: any) => p.sent)).toBe(true);
+    expect(log.error).toMatch(/could not be reached/);
+    // Shared words have no floor: the best passages fill every slot.
+    expect(JSON.parse(log.passages).filter((p: any) => p.sent).length).toBe(config.ask.passages);
+    lake.close();
+  });
+
+  it('uses no score floor when part of the lake is not embedded by the live model yet', async () => {
+    const mixed = openDb(':memory:');
+    await seedAll(mixed, { embedder: localEmbedder, cachePath: null, admin: false });
+    // Every passage on the live model except one, as after material is added during an outage.
+    const live = { model: 'live-model', live: true, embed: async (texts: string[]) => texts.map(() => [1, 0]) };
+    await reembed(mixed, live);
+    mixed.prepare('UPDATE chunks SET embed_model = ? WHERE id = (SELECT MAX(id) FROM chunks)').run(localEmbedder.model);
+    const seen: string[] = [];
+    const chat = (async (input: any) => { seen.push(input.user); return { answer: 'Start from the floor [1].', citations: [] }; }) as any;
+    const result = await ask(mixed, 1, PRICING, { embedder: live, chat });
+    const log = mixed.prepare('SELECT embed_model, error, passages FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
+    const passages = JSON.parse(log.passages);
+    expect(log.embed_model).toBe(localEmbedder.model);
+    expect(log.error).toMatch(/not embedded by live-model yet/);
+    expect(log.error).toMatch(/^Searched with local-hash/);
+    expect(passages.filter((p: any) => p.sent).length).toBe(config.ask.passages);
+    mixed.close();
   });
 
   it('logs what each answer was prepared from: every passage retrieved, which were sent and which were cited', async () => {
@@ -245,11 +337,47 @@ describe('ask', () => {
     const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat });
     const log = db.prepare('SELECT * FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
     const passages = JSON.parse(log.passages) as { chunkId: number; sourceId: number; sent: boolean; cited: boolean }[];
-    expect(log).toMatchObject({ user_id: 1, prompt_version: 'ask-v1', embed_model: localEmbedder.model, error: null });
+    expect(log).toMatchObject({ user_id: 1, prompt_version: PROMPT_VERSION, embed_model: localEmbedder.model, error: null, searches: JSON.stringify([PRICING]) });
     expect(log.prompt_chars).toBeGreaterThan(0);
-    expect(passages.length).toBeGreaterThan(1);
-    expect(passages.every(p => p.sent)).toBe(true);
+    expect(passages.length).toBeGreaterThan(config.ask.passages);
+    expect(passages.filter(p => p.sent).length).toBe(config.ask.passages);
     expect(passages.filter(p => p.cited).map(p => p.sourceId)).toEqual([result.citations[0].sourceId]);
+  });
+});
+
+describe('questions about several things', () => {
+  const hit = (chunkId: number, sourceId: number, score: number) => ({ chunkId, sourceId, score } as any);
+
+  it('splits a question into one search per thing, and falls back to the question itself', async () => {
+    const split = (async () => ({ searches: ["Anthropic's corporate strategy", 'Outthink strategy', 'Outthink strategy', ''] })) as any;
+    expect(await searchesFor('Compare Anthropic with Outthink', split)).toEqual(["Anthropic's corporate strategy", 'Outthink strategy']);
+    expect(await searchesFor('Q', (async () => ({ searches: [] })) as any)).toEqual(['Q']);
+    expect(await searchesFor('Q', (async () => { throw new Error('timed out'); }) as any)).toEqual(['Q']);
+    expect(await searchesFor('Q', null)).toEqual(['Q']);
+    const many = (async () => ({ searches: ['a', 'b', 'c', 'd', 'e'] })) as any;
+    expect((await searchesFor('Q', many)).length).toBe(config.ask.maxSearches);
+  });
+
+  it('shares the passage slots between searches and caps any one document', () => {
+    // The first search's best passages all come from one long video (source 1).
+    const video = [hit(1, 1, 0.9), hit(2, 1, 0.89), hit(3, 1, 0.88), hit(4, 1, 0.87), hit(5, 1, 0.86)];
+    const pdf = [hit(10, 2, 0.7), hit(11, 2, 0.69), hit(2, 1, 0.5)];
+    const picked = pickPassages([video, pdf], 6, 3);
+    expect(picked.map(h => h.chunkId)).toEqual([1, 10, 2, 11, 3]);
+    expect(pickPassages([video], 6, 3).map(h => h.chunkId)).toEqual([1, 2, 3]);
+  });
+
+  it('asks the writer with passages from each search, each labelled with its document', async () => {
+    const split = (async () => ({ searches: ['price floor and ceiling', 'barriers to entry'] })) as any;
+    const seen: string[] = [];
+    const chat = (async (input: any) => { seen.push(input.user); return { answer: 'Floor [1]. Barriers [2].', citations: [] }; }) as any;
+    const result = await ask(db, 1, 'How do pricing and entry barriers relate?', { embedder: localEmbedder, chat, split });
+    const log = db.prepare('SELECT searches, passages FROM ask_contexts WHERE ask_id = ?').get(result.id) as any;
+    expect(JSON.parse(log.searches)).toEqual(['price floor and ceiling', 'barriers to entry']);
+    const titles = [...seen[0].matchAll(/from "([^"]+)"\)/g)].map(m => m[1]);
+    expect(titles.length).toBe(config.ask.passages);
+    expect(titles.some(t => /price|pricing/i.test(t))).toBe(true);
+    expect(titles.some(t => /entry|barrier/i.test(t))).toBe(true);
   });
 });
 

@@ -12,7 +12,7 @@ const words = (n: number, word = 'pricing') => Array.from({ length: n }, () => w
 
 async function setup(bodyWords: number) {
   const db = openDb(':memory:');
-  await seedAll(db, { embedder: localEmbedder });
+  await seedAll(db, { embedder: localEmbedder, cachePath: null });
   const sourceId = await ingestSource(db, {
     userId: DEMO, lake: 'personal', type: 'youtube', url: null, title: 'A long talk on pricing', text: words(bodyWords),
     reviewStatus: 'approved', createdBy: 'student', capturedAt: new Date().toISOString(),

@@ -11,7 +11,7 @@ const photo: LeadImage = { url: 'https://images.example/p.jpg', alt: 'A bank', p
 
 async function setup() {
   const db = openDb(':memory:');
-  await seedAll(db, { embedder: localEmbedder });
+  await seedAll(db, { embedder: localEmbedder, cachePath: null });
   const sourceId = await ingestSource(db, {
     userId: DEMO, lake: 'personal', type: 'article', url: null, title: 'How central banks set rates: a primer!', text: 'Rates and pricing. '.repeat(50),
     reviewStatus: 'approved', createdBy: 'student', capturedAt: new Date().toISOString(),

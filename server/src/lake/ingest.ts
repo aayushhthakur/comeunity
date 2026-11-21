@@ -1,6 +1,7 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
-import { localEmbedder, type Embedder } from '../llm';
+import { localEmbedder, passageInput, type Embedder } from '../llm';
+import { backupEmbedder } from './backup';
 import { chunkText } from './chunk';
 import { contentHash, type LakeCache } from './cache';
 import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
@@ -35,9 +36,10 @@ export function loadSkills(db: DB): SkillRef[] {
 export async function ingestSource(
   db: DB,
   input: IngestInput,
-  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache; onProgress?: (progress: IngestProgress) => void },
+  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache; onProgress?: (progress: IngestProgress) => void; backup?: Embedder | null },
 ) {
   const { embedder, skills, cache, onProgress } = deps;
+  const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
   const chunks = chunkText(input.text);
 
   const resolved: { text: string; hash: string; vector: Buffer; model: string; tags: Tags }[] = [];
@@ -68,20 +70,31 @@ export async function ingestSource(
 
   if (toEmbed.length) {
     onProgress?.({ stage: 'embedding', done: 0, total: toEmbed.length });
-    const texts = toEmbed.map(i => resolved[i].text);
     let by = embedder;
     let vectors: number[][];
     try {
-      vectors = await embedder.embed(texts);
+      vectors = await embedder.embed(toEmbed.map(i => passageInput(embedder, input.title, resolved[i].text)));
     } catch (err) {
       // Material is never lost to an embedding outage. It is stored with offline vectors,
       // which catchUpEmbeddings replaces once the model answers again.
       if (!embedder.live) throw err;
       console.error(`Embedding failed, storing with offline vectors for now: ${(err as Error).message}`);
       by = localEmbedder;
-      vectors = await localEmbedder.embed(texts);
+      vectors = await localEmbedder.embed(toEmbed.map(i => resolved[i].text));
     }
     toEmbed.forEach((i, n) => { resolved[i].vector = toBlob(vectors[n]); resolved[i].model = by.model; });
+  }
+
+  // Every passage also gets the backup model's fingerprint, so search still works by
+  // meaning when the main model can't be reached. If the backup fails too, the catch-up
+  // in reembed.ts fills it in later.
+  let backupVectors: number[][] | null = null;
+  if (backup && resolved.length) {
+    try {
+      backupVectors = await backup.embed(resolved.map(r => passageInput(backup, input.title, r.text)));
+    } catch (err) {
+      console.error(`Backup embedding failed, it is filled in later: ${(err as Error).message}`);
+    }
   }
 
   onProgress?.({ stage: 'saving', done: 0, total: 1 });
@@ -92,12 +105,13 @@ export async function ingestSource(
     `).run({ url: null, slug: null, primarySkill: null, difficulty: null, ...input });
 
     const insertChunk = db.prepare(`
-      INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+      INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertTag = db.prepare('INSERT INTO chunk_skill_tags (user_id, chunk_id, skill_id, relevance) VALUES (?, ?, ?, ?)');
     resolved.forEach((chunk, ord) => {
       const { lastInsertRowid: chunkId } = insertChunk.run(
-        input.userId, sourceId, input.lake, ord, chunk.text, chunk.hash, chunk.vector, chunk.model);
+        input.userId, sourceId, input.lake, ord, chunk.text, chunk.hash, chunk.vector, chunk.model,
+        backupVectors ? toBlob(backupVectors[ord]) : null, backupVectors ? backup!.model : null);
       for (const [skillId, relevance] of Object.entries(chunk.tags)) {
         insertTag.run(input.userId, chunkId, skillId, relevance);
       }
@@ -126,3 +140,13 @@ export function sourceAlignment(db: DB, sourceId: number) {
   return { tags: rows, aligned: rows.some(r => r.relevance >= config.lake.alignmentThreshold) };
 }
 
+
+// Removes a source with its passages, their tags and fingerprints, its card links, reads,
+// summary and photo. Test questions already written from its passages stay, without the
+// link to the passage, so past attempts keep their history.
+export function removeSource(db: DB, sourceId: number) {
+  db.transaction(() => {
+    db.prepare('UPDATE questions SET source_chunk_id = NULL WHERE source_chunk_id IN (SELECT id FROM chunks WHERE source_id = ?)').run(sourceId);
+    db.prepare('DELETE FROM sources WHERE id = ?').run(sourceId);
+  })();
+}
