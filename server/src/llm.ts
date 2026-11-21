@@ -111,12 +111,24 @@ function nvidiaEmbedder(): Embedder {
     model,
     live: true,
     async embed(texts, kind = 'passage') {
+      const call = async (input: string[]) => {
+        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', { model, input, input_type: kind, truncate: 'END' });
+        return [...res.data].sort((a, b) => a.index - b.index).map(e => e.embedding);
+      };
       const vectors: number[][] = [];
-      for (let i = 0; i < texts.length; i += config.llm.nvidiaEmbedBatch) {
-        const res = await nvidia<{ data: { index: number; embedding: number[] }[] }>('/embeddings', {
-          model, input: texts.slice(i, i + config.llm.nvidiaEmbedBatch), input_type: kind, truncate: 'END',
-        });
-        for (const e of [...res.data].sort((a, b) => a.index - b.index)) vectors.push(e.embedding);
+      // The endpoint sometimes rejects every request with more than one text while single
+      // texts still work. When a batch fails, the rest of this call goes one text per request.
+      let together = texts.length > 1;
+      for (let i = 0; i < texts.length;) {
+        const batch = texts.slice(i, i + (together ? config.llm.nvidiaEmbedBatch : config.llm.nvidiaEmbedParallel));
+        try {
+          vectors.push(...(together ? await call(batch) : (await Promise.all(batch.map(text => call([text])))).flat()));
+          i += batch.length;
+        } catch (err) {
+          if (!together) throw err;
+          console.error(`Embedding ${batch.length} texts in one request failed, sending them one at a time: ${(err as Error).message}`);
+          together = false;
+        }
       }
       if (vectors.length !== texts.length) throw new Error(`Embedding returned ${vectors.length} of ${texts.length} vectors`);
       return vectors;

@@ -130,6 +130,8 @@ export const config = {
     // NVIDIA NIM. Its free endpoints are slower and stricter than Gemini's.
     requestTimeoutMs: 60_000,
     nvidiaEmbedBatch: 32,
+    // When a batch is refused, texts are embedded one per request, this many at once.
+    nvidiaEmbedParallel: 4,
     nvidiaMaxTokens: 4096,
     nvidiaTemperature: 0.2,
   },

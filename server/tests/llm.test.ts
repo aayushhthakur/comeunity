@@ -62,6 +62,26 @@ describe('NVIDIA NIM', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).input_type).toBe('query');
   });
 
+  it('embeds one text per request when the service refuses a batch', async () => {
+    noKeys();
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const { input } = JSON.parse(init.body as string) as { input: string[] };
+      return input.length > 1
+        ? reply({ object: 'error', message: 'service inference failed' }, false, 500)
+        : reply({ data: [{ index: 0, embedding: [input[0].length] }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const texts = ['a', 'bb', 'ccc', 'dddd', 'eeeee', 'ffffff'];
+    expect(await getEmbedder().embed(texts)).toEqual([[1], [2], [3], [4], [5], [6]]);
+    expect(fetchMock).toHaveBeenCalledTimes(1 + texts.length);
+
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ message: 'service inference failed' }, false, 500)));
+    await expect(getEmbedder().embed(texts)).rejects.toThrow(/NVIDIA \/embeddings failed: 500/);
+  });
+
   it('reads JSON out of a chat reply and reports a failed call', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
