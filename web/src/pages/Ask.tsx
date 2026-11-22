@@ -7,6 +7,7 @@ interface Citation { n: number; sourceId: number; title: string; lake: Lake; quo
 interface Answer {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
+  follows?: string | null;
 }
 
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
@@ -40,7 +41,10 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
   return (
     <article className={`space-y-md rounded-sm border border-subtle bg-surface p-lg ${fresh ? 'reveal' : ''}`}>
       <div className="flex items-start justify-between gap-md">
-        <h3 className="font-serif text-xl">{item.question}</h3>
+        <div className="space-y-xs">
+          {item.follows && <p className="text-xs text-ink-tertiary">Follow-up to “{item.follows}”</p>}
+          <h3 className="font-serif text-xl">{item.question}</h3>
+        </div>
         <button type="button" onClick={onRemove} aria-label={`Remove the answer to: ${item.question}`}
           className="press shrink-0 rounded-md border border-subtle px-md py-xs text-sm text-ink-tertiary hover:border-rose hover:text-rose">
           Remove
@@ -97,6 +101,8 @@ export default function AskPage() {
   const [error, setError] = useState('');
   // The answer that just arrived. Only that one animates in, not the history under it.
   const [freshId, setFreshId] = useState<number | null>(null);
+  // Ask the next question without the earlier ones, so it is never read as a follow-up.
+  const [newTopic, setNewTopic] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -123,12 +129,13 @@ export default function AskPage() {
     setAsking(true);
     setError('');
     try {
-      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, newTopic }) });
       const body = await res.json();
       if (!res.ok) return setError(body.error ?? 'That question could not be answered.');
       setHistory(h => [body, ...(h ?? [])]);
       setFreshId(body.id);
       setQuestion('');
+      setNewTopic(false);
       const moved = (body as Answer).cards.filter(c => c.moved);
       if (moved.length) {
         toast.success('Moved to Ready to verify', {
@@ -165,8 +172,15 @@ export default function AskPage() {
           <button type="submit" disabled={asking || !question.trim()} className="press rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
             {asking ? 'Preparing the answer…' : 'Ask'}
           </button>
+          <label className="flex items-center gap-xs text-sm text-ink-secondary">
+            <input type="checkbox" checked={newTopic} onChange={e => setNewTopic(e.target.checked)} className="accent-teal" />
+            Start a new topic
+          </label>
           {error && <span role="alert" className="text-base text-rose">{error}</span>}
         </div>
+        <p className="text-xs text-ink-tertiary">
+          Ask remembers your last few questions from the past half hour, so you can follow up with “and what about…”. Tick “Start a new topic” to ask without them.
+        </p>
       </form>
 
       <div className="space-y-md">

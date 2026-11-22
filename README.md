@@ -346,6 +346,27 @@ their sources found. The searches each answer ran are in its log (`npm run eval:
 A PDF opened from your own disk (`file://`) needs **Allow access to file URLs** switched
 on for the extension. Uploading it in the Library is simpler.
 
+## Follow-up questions
+
+Ask remembers the student's last `ask.memoryTurns` (3) answered questions from the past
+`ask.memoryMinutes` (30), each answer cut to `ask.memoryAnswerChars`. Before searching,
+the quick chat model reads the new question with them and decides whether it is a
+follow-up, one that only makes sense with the earlier conversation ("Which of those four
+is the riskiest?"). A follow-up is rewritten to stand on its own ("Which of the four
+Ansoff growth options is the riskiest?"); its searches name what it refers to, and the
+writer answers the rewritten question with the earlier conversation in view. A question
+that makes sense on its own is searched and answered as if nothing came before.
+
+The Ask screen labels an answer read as a follow-up ("Follow-up to …"). Ticking
+**Start a new topic** asks the next question without the earlier ones (`newTopic: true`
+on `POST /api/ask`). Removing an answer also takes it out of what Ask remembers. The log
+keeps the earlier asks used and the rewritten question; `npm run eval:trace` prints both.
+
+On the live eval, the six follow-up cases passed 5 of 6 on two runs, against 2 of 6 with
+memory off (`npm run eval:ask -- --no-memory`). Without memory, "Give me an example" after
+a question on price elasticity got no answer, and "Which of those four is the riskiest?"
+after the Ansoff matrix was answered about market entry modes.
+
 ## Uploading files
 
 The Library (`/library`) takes files straight into the student's personal lake: drop
@@ -372,11 +393,12 @@ card to Ready to verify. The same text is stored once, whatever the file is call
 
 ## Evaluating Ask
 
-`server/eval/ask-cases.json` holds 36 questions in six groups. *Single* questions are
+`server/eval/ask-cases.json` holds 38 questions in six groups. *Single* questions are
 each answered by one primer. *Professor* questions should cite the seeded lecture.
 *Cross-lake* questions need two lakes or two primers together. *Comparison* questions ask
 about two things at once, so both must be found. *Follow-ups* only make
-sense after the question before them. *Not covered* questions should get no answer.
+sense after the question before them; each case starts a new topic, so it is never read
+as a follow-up to the case before it. *Not covered* questions should get no answer.
 Each case lists the sources the answer must cite, sources it may also cite, and phrases
 it must contain. The writer's wording varies a little from run to run, so a case can pass
 or fail on the phrases alone; the *retrieved* and *cited* columns are the steadier measure.
@@ -393,6 +415,7 @@ mode, so a change to Ask shows as a gain or a loss.
   and repeatable, and measures retrieval only roughly.
 - `--backup` switches the main embedding model off, so search uses the backup model on
   this machine; the chat model still writes the answers.
+- `--no-memory` asks every question as a new topic, to show what follow-up memory adds.
 - `--only id1,id2` runs some cases. `--label "what changed"` is saved with the run.
 - A live run calls the model once per question and once per earlier turn, about 40
   calls. It uses `NVIDIA_API_KEY` or `GEMINI_API_KEY` like the app.

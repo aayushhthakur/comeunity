@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app';
 import { config } from '@comeunity/shared';
-import { ask, pickPassages, PROMPT_VERSION, searchesFor } from '../src/ask';
+import { ask, askHistory, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
 import { fillBackup, reembed } from '../src/lake/reembed';
 import { ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
@@ -350,12 +350,13 @@ describe('questions about several things', () => {
 
   it('splits a question into one search per thing, and falls back to the question itself', async () => {
     const split = (async () => ({ searches: ["Anthropic's corporate strategy", 'Outthink strategy', 'Outthink strategy', ''] })) as any;
-    expect(await searchesFor('Compare Anthropic with Outthink', split)).toEqual(["Anthropic's corporate strategy", 'Outthink strategy']);
-    expect(await searchesFor('Q', (async () => ({ searches: [] })) as any)).toEqual(['Q']);
-    expect(await searchesFor('Q', (async () => { throw new Error('timed out'); }) as any)).toEqual(['Q']);
-    expect(await searchesFor('Q', null)).toEqual(['Q']);
+    const only = async (...args: Parameters<typeof searchesFor>) => (await searchesFor(...args)).searches;
+    expect(await only('Compare Anthropic with Outthink', split)).toEqual(["Anthropic's corporate strategy", 'Outthink strategy']);
+    expect(await only('Q', (async () => ({ searches: [] })) as any)).toEqual(['Q']);
+    expect(await only('Q', (async () => { throw new Error('timed out'); }) as any)).toEqual(['Q']);
+    expect(await only('Q', null)).toEqual(['Q']);
     const many = (async () => ({ searches: ['a', 'b', 'c', 'd', 'e'] })) as any;
-    expect((await searchesFor('Q', many)).length).toBe(config.ask.maxSearches);
+    expect((await only('Q', many)).length).toBe(config.ask.maxSearches);
   });
 
   it('shares the passage slots between searches and caps any one document', () => {
@@ -378,6 +379,68 @@ describe('questions about several things', () => {
     expect(titles.length).toBe(config.ask.passages);
     expect(titles.some(t => /price|pricing/i.test(t))).toBe(true);
     expect(titles.some(t => /entry|barrier/i.test(t))).toBe(true);
+  });
+});
+
+describe('follow-up questions', () => {
+  const ANSOFF = 'What is the Ansoff matrix?';
+  const RISKIEST = 'Which of those four is the riskiest?';
+  const writer = (seen: string[]) => (async (input: any) => { seen.push(input.user); return { answer: 'Diversification is riskiest [1].', citations: [] }; }) as any;
+
+  it('reads a follow-up with the earlier questions, and searches for what it refers to', async () => {
+    const splits: any[] = [];
+    const split = (async (input: any) => {
+      splits.push(input);
+      return /Earlier/.test(input.user) ? { followUp: true, question: 'Which of the four Ansoff growth options is the riskiest?', searches: ['riskiest Ansoff matrix growth strategy'] } : { searches: [input.user] };
+    }) as any;
+    const seen: string[] = [];
+    const first = await ask(db, 1, ANSOFF, { embedder: localEmbedder, chat: writer(seen), split, newTopic: true });
+    expect(splits[0].user).toBe(ANSOFF);
+    const second = await ask(db, 1, RISKIEST, { embedder: localEmbedder, chat: writer(seen), split });
+    expect(splits[1].user).toContain(`Q: ${ANSOFF}`);
+    // The earlier answer reaches the models without its citation markers.
+    expect(splits[1].user).toContain('A: Diversification is riskiest.');
+    expect(seen[1]).toContain('Earlier in this conversation:');
+    expect(seen[1]).toContain(`Q: ${ANSOFF}`);
+    // The writer answers the follow-up as rewritten to stand on its own.
+    expect(seen[1]).toContain('Question: Which of the four Ansoff growth options is the riskiest?');
+    expect(second.follows).toBe(ANSOFF);
+    const log = db.prepare('SELECT searches, earlier, rewritten FROM ask_contexts WHERE ask_id = ?').get(second.id) as any;
+    expect(JSON.parse(log.searches)).toEqual(['riskiest Ansoff matrix growth strategy']);
+    expect(JSON.parse(log.earlier)).toContain(first.id);
+    expect(log.rewritten).toBe('Which of the four Ansoff growth options is the riskiest?');
+    expect(askHistory(db, 1).find(a => a.id === second.id)?.follows).toBe(ANSOFF);
+  });
+
+  it('leaves the earlier questions out of a question that is not a follow-up', async () => {
+    const split = (async () => ({ followUp: false, question: 'Something else entirely', searches: ['barriers to entry'] })) as any;
+    const seen: string[] = [];
+    const result = await ask(db, 1, 'What are the main barriers to entry?', { embedder: localEmbedder, chat: writer(seen), split });
+    expect(seen[0]).not.toContain('Earlier in this conversation');
+    expect(seen[0]).toContain('Question: What are the main barriers to entry?');
+    expect(result.follows).toBeNull();
+  });
+
+  it('asks a new topic without the earlier questions', async () => {
+    const users: string[] = [];
+    const split = (async (input: any) => { users.push(input.user); return { followUp: true, searches: [input.user] }; }) as any;
+    const result = await ask(db, 1, RISKIEST, { embedder: localEmbedder, chat: writer([]), split, newTopic: true });
+    expect(users).toEqual([RISKIEST]);
+    expect(result.follows).toBeNull();
+  });
+
+  it('remembers only recent questions that got an answer', () => {
+    const fresh = openDb(':memory:');
+    fresh.prepare("INSERT INTO users (id, user_id, name, owner_type) VALUES (7, 7, 'S', 'student')").run();
+    const add = fresh.prepare("INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at) VALUES (7, ?, ?, '[]', '[]', ?, ?)");
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    add.run('old', 'Old answer [1].', 'gemini', at(config.ask.memoryMinutes + 5));
+    add.run('unanswered', '', 'none', at(3));
+    for (let i = 1; i <= config.ask.memoryTurns + 1; i++) add.run(`q${i}`, `Answer ${i} [1].`, 'gemini', at(20 - i));
+    const turns = recentTurns(fresh, 7);
+    expect(turns.map(t => t.question)).toEqual(Array.from({ length: config.ask.memoryTurns }, (_, i) => `q${i + 2}`));
+    expect(turns[0].answer).toBe('Answer 2.');
+    fresh.close();
   });
 });
 

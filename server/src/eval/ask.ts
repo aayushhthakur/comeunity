@@ -72,9 +72,11 @@ function sourceKeys(db: DB) {
   return (ids: number[]) => [...new Set(ids.map(id => byId.get(id) ?? `source ${id}`))];
 }
 
-export async function runCase(db: DB, userId: number, c: EvalCase, deps: { embedder?: Embedder; chat?: Chat | null } = {}): Promise<CaseResult> {
+export async function runCase(db: DB, userId: number, c: EvalCase, deps: { embedder?: Embedder; chat?: Chat | null } = {}, memory = true): Promise<CaseResult> {
   let last = null as Awaited<ReturnType<typeof ask>> | null;
-  for (const turn of c.turns) last = await ask(db, userId, turn, deps);
+  // Each case starts a new topic, so it is not read as a follow-up to the case before it.
+  // Without memory, every turn is a new topic.
+  for (const [i, turn] of c.turns.entries()) last = await ask(db, userId, turn, { ...deps, newTopic: i === 0 || !memory });
   const result = last!;
   const log = db.prepare('SELECT passages, prompt_chars AS promptChars, retrieve_ms + answer_ms AS ms, error, embed_model AS searchedWith FROM ask_contexts WHERE ask_id = ?')
     .get(result.id) as { passages: string; promptChars: number; ms: number; error: string | null; searchedWith: string };

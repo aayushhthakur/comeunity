@@ -793,6 +793,59 @@
       }
     },
     {
+      "id": "elasticity-followup",
+      "category": "follow-up",
+      "turns": [
+        "What is price elasticity?",
+        "Give me an example."
+      ],
+      "expect": {
+        "sources": [
+          "pricing-elasticity"
+        ],
+        "also": [
+          "pricing-three-references",
+          "pricing-tactics",
+          "Lecture 6: Setting a price (synthetic)"
+        ],
+        "mentions": [
+          [
+            "percent",
+            "%"
+          ],
+          [
+            "elastic",
+            "volume"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pocket-price-followup",
+      "category": "follow-up",
+      "turns": [
+        "What is the pocket price?",
+        "Why is it usually lower?"
+      ],
+      "expect": {
+        "sources": [
+          "pricing-tactics"
+        ],
+        "also": [
+          "pricing-three-references"
+        ],
+        "mentions": [
+          [
+            "discount",
+            "rebate"
+          ],
+          [
+            "list price"
+          ]
+        ]
+      }
+    },
+    {
       "id": "capital-city",
       "category": "not-covered",
       "turns": [

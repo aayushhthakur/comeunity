@@ -17,6 +17,7 @@ import { METRICS, runCase, summarise, type CaseResult, type EvalCase, type Summa
 //   --offline       no model: local embeddings and the quoted answer
 //   --backup        the main embedding model switched off, so search uses the backup
 //                   model on this machine (backup.model); the chat model still writes
+//   --no-memory     every question asked as a new topic, to see what follow-up memory adds
 //   --only a,b      just these case ids
 //   --label "text"  a note saved with the run, such as what changed
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,7 @@ const args = process.argv.slice(2);
 const option = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const offline = args.includes('--offline');
 const backupOnly = args.includes('--backup');
+const memory = !args.includes('--no-memory');
 const only = option('--only')?.split(',');
 const label = option('--label') ?? '';
 
@@ -45,10 +47,10 @@ delete process.env.GEMINI_API_KEY;
 const db = openDb(':memory:');
 await seedAll(db, { cachePath: null, admin: false });
 if (!offline) Object.assign(process.env, Object.fromEntries(Object.entries(keys).filter(([, v]) => v)));
-const mode = !llmConfigured() ? 'offline' : backupOnly ? 'backup' : 'live';
+const mode = `${!llmConfigured() ? 'offline' : backupOnly ? 'backup' : 'live'}${memory ? '' : '-no-memory'}`;
 // The backup run never needs the main embedding model, so it is not asked to embed the lake.
 const switchedOff: Embedder = { model: 'main model switched off', live: true, embed: async () => { throw new Error('switched off by --backup'); } };
-if (mode === 'live') {
+if (mode.startsWith('live')) {
   const embedder = getEmbedder();
   // { content hash: { model, vector as base64 } }
   const kept: Record<string, { model: string; vector: string }> = existsSync(VECTORS) ? JSON.parse(readFileSync(VECTORS, 'utf8')) : {};
@@ -67,15 +69,15 @@ if (mode === 'live') {
   }
 }
 
-const embedModel = mode === 'backup' ? backupEmbedder()?.model ?? 'no backup model' : getEmbedder().model;
-const model = mode === 'offline' ? null : chatModel(true);
+const embedModel = mode.startsWith('backup') ? backupEmbedder()?.model ?? 'no backup model' : getEmbedder().model;
+const model = mode.startsWith('offline') ? null : chatModel(true);
 console.log(`Ask eval · ${cases.length} cases · ${mode} · prompt ${PROMPT_VERSION} · ${model ?? 'no chat model'} · ${embedModel}\n`);
 
 const results: CaseResult[] = [];
 for (const c of cases) {
   // A question that fails outright, such as an embedding timeout, is scored as a failure
   // with nothing retrieved or cited, so one bad call does not end the run.
-  const result: CaseResult = await runCase(db, config.users.demoUserId, c, mode === 'backup' ? { embedder: switchedOff } : {}).catch((err: Error) => ({
+  const result: CaseResult = await runCase(db, config.users.demoUserId, c, mode.startsWith('backup') ? { embedder: switchedOff } : {}, memory).catch((err: Error) => ({
     id: c.id, category: c.category, question: c.turns.at(-1)!, answer: '', answeredBy: 'error', sent: [], cited: [],
     retrievalRecall: c.expect.notCovered ? null : 0, citationRecall: c.expect.notCovered ? null : 0, citationPrecision: null,
     mentions: c.expect.notCovered ? null : 0, missedMentions: [], passed: false, error: `Ask failed: ${err.message}`, promptChars: 0, ms: 0, searchedWith: '',
@@ -109,7 +111,7 @@ if (failed.length) {
 
 const summary = summarise(results);
 mkdirSync(RUNS, { recursive: true });
-const previous = readdirSync(RUNS).filter(f => /-(live|offline|backup)\.json$/.test(f)).sort().reverse()
+const previous = readdirSync(RUNS).filter(f => /-(live|offline|backup)(-no-memory)?\.json$/.test(f)).sort().reverse()
   .map(f => JSON.parse(readFileSync(join(RUNS, f), 'utf8')) as { mode: string; label: string; at: string; promptVersion: string; summary: Summary[]; cases: string[]; errors?: number })
   // A run where questions could not be asked is no baseline.
   .find(run => run.mode === mode && !run.errors && run.cases.join() === cases.map(c => c.id).join());

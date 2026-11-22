@@ -20,7 +20,12 @@ export interface Citation {
 export interface AskResult {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
+  // The earlier question this one was read as a follow-up to, if it was.
+  follows: string | null;
 }
+
+// An earlier question and its answer, which a follow-up is read with.
+export interface Turn { id: number; question: string; answer: string }
 
 const clip = (text: string) => (text.length > config.ask.quoteChars ? `${text.slice(0, config.ask.quoteChars).trimEnd()}…` : text);
 const NOTHING = 'Nothing in the core curriculum, your professor\'s material or your own notes covers that yet. Try other words, or capture something on it.';
@@ -65,19 +70,36 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v2';
+export const PROMPT_VERSION = 'ask-v3';
 
-export function askPrompt(question: string, hits: RetrievalHit[]) {
+// The earlier questions and answers, oldest first, as the models see them.
+const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n');
+
+export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = []) {
   return {
     system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
-After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.
+After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.${earlier.length ? `
+The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
-    user: `Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}") ${h.text}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}") ${h.text}`).join('\n\n')}`,
   };
 }
 
-async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat) {
-  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits), fast: true });
+// The student's latest questions from the past `ask.memoryMinutes`, oldest first, each answer
+// without its citation markers and cut short. A question nothing answered is left out.
+export function recentTurns(db: DB, userId: number): Turn[] {
+  const since = new Date(now(db, userId).getTime() - config.ask.memoryMinutes * 60_000).toISOString();
+  const rows = db.prepare(`
+    SELECT id, question, answer FROM asks WHERE user_id = ? AND asked_at >= ? AND answered_by != 'none'
+    ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, since, config.ask.memoryTurns) as Turn[];
+  return rows.reverse().map(t => {
+    const answer = t.answer.replace(MARKER, '').replace(/\s+([.,;])/g, '$1').trim();
+    return { ...t, answer: answer.length > config.ask.memoryAnswerChars ? `${answer.slice(0, config.ask.memoryAnswerChars).trimEnd()}…` : answer };
+  });
+}
+
+async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[]) {
+  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier), fast: true });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
   const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
   // Every passage the answer points at is listed, whether or not the model also listed it:
@@ -112,19 +134,36 @@ If it asks about one thing, return one search: the question as asked.
 If it asks about several things, such as a comparison or two topics, return one short standalone search per thing, keeping the names and terms the student used (companies, frameworks, documents). At most ${config.ask.maxSearches}.
 Return JSON: { "searches": [string] }`;
 
+const SPLIT_FOLLOW_UP = `A student asked a question about MBA study material. Their earlier questions in this conversation are given, with the answers. Write the searches needed to find the passages that answer the new question.
+First decide whether it is a follow-up. It is when it only makes sense with the earlier conversation: it refers back to something ("those four", "it", "that exercise", "and if the cost doubles?"). A question that makes sense on its own is not a follow-up, even on a similar subject.
+For a follow-up, also rewrite the question so it stands on its own, naming what it refers to ("Why is it usually lower?" after a question on the pocket price becomes "Why is the pocket price usually lower than the list price?").
+Every search must make sense on its own: for a follow-up, name what the question refers to, using the terms from the earlier conversation.
+If it asks about one thing, return one search. If it asks about several things, such as a comparison or two topics, return one short search per thing, keeping the names and terms the student used. At most ${config.ask.maxSearches}.
+Return JSON: { "followUp": boolean, "question": string, "searches": [string] }. The question is the rewritten one for a follow-up, else the question as asked.`;
+
 // A question about several things gets one search per thing, so the thing with the most
-// matching passages can't take every slot. The quick model writes the searches; if it
-// fails or is slow, the question itself is the one search.
-export async function searchesFor(question: string, split: Chat | null): Promise<string[]> {
-  if (!split) return [question];
+// matching passages can't take every slot, and a follow-up is rewritten to stand on its
+// own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
+// writes the searches; if it fails or is slow, the question itself is the one search.
+export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string }> {
+  const asked = { searches: [question], followUp: false, question };
+  if (!split) return asked;
   try {
-    const out = await split<{ searches?: unknown }>({ system: SPLIT, user: question, fast: true, timeoutMs: config.ask.splitTimeoutMs });
+    const out = await split<{ searches?: unknown; followUp?: unknown; question?: unknown }>({
+      system: earlier.length ? SPLIT_FOLLOW_UP : SPLIT,
+      user: earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\nNew question: ${question}` : question,
+      fast: true, timeoutMs: config.ask.splitTimeoutMs,
+    });
     const searches = (Array.isArray(out?.searches) ? out.searches : [])
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
       .map(s => s.trim().slice(0, config.ask.maxQuestionChars));
-    return searches.length ? [...new Set(searches)].slice(0, config.ask.maxSearches) : [question];
+    if (!searches.length) return asked;
+    const followUp = earlier.length > 0 && out.followUp === true;
+    // A follow-up rewritten to stand on its own, which the writer answers.
+    const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
+    return { searches: [...new Set(searches)].slice(0, config.ask.maxSearches), followUp, question: rewritten };
   } catch {
-    return [question];
+    return asked;
   }
 }
 
@@ -156,7 +195,7 @@ export function pickPassages(lists: RetrievalHit[][], slots = config.ask.passage
 
 export async function ask(
   db: DB, userId: number, question: string,
-  deps: { embedder?: Embedder; chat?: Chat | null; backup?: Embedder | null; split?: Chat | null } = {},
+  deps: { embedder?: Embedder; chat?: Chat | null; backup?: Embedder | null; split?: Chat | null; newTopic?: boolean } = {},
 ): Promise<AskResult> {
   const embedder = deps.embedder ?? getEmbedder();
   const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
@@ -164,7 +203,12 @@ export async function ask(
   // The live model splits questions unless a caller (a test) passes its own chat.
   const split = deps.split !== undefined ? deps.split : deps.chat === undefined && llmConfigured() ? chatJSON : null;
   const started = Date.now();
-  const searches = chat ? await searchesFor(question, split) : [question];
+  // The student's recent questions, unless they started a new topic. Only a question the
+  // quick model reads as a follow-up is searched for and answered with them.
+  const recent = chat && split && !deps.newTopic ? recentTurns(db, userId) : [];
+  const reading = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question };
+  const { searches } = reading;
+  const earlier = reading.followUp ? recent : [];
   // When the embedding model can't be reached, or has not embedded every passage yet,
   // retrieval searches with the backup model on this machine, or else by shared words,
   // so the student still gets an answer. Why is kept in the log.
@@ -193,7 +237,7 @@ export async function ask(
     // A reply that is not valid JSON is asked for again; after that the answer is quoted.
     for (let attempt = 1; attempt <= config.ask.writerAttempts; attempt++) {
       try {
-        result = await llmAnswer(question, hits, chat);
+        result = await llmAnswer(reading.question, hits, chat, earlier);
         if (result.answer && result.cited.length) answeredBy = 'gemini';
         else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
         break;
@@ -219,19 +263,21 @@ export async function ask(
     for (const id of sourceIds) read.run(userId, id, askedAt);
     const cards = matchCitedSources(db, userId, sourceIds)
       .map(m => ({ cardId: m.cardId, moved: m.moved, title: (cardTitle.get(m.cardId) as { title: string }).title }));
+    const follows = earlier.at(-1)?.question ?? null;
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt);
+      INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at, follows) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt, follows);
     const sent = new Set(hits.map(h => h.chunkId));
     const cited = new Set(result.cited.map(c => c.hit.chunkId));
-    const prompt = prompted ? askPrompt(question, hits) : null;
+    const prompt = prompted ? askPrompt(reading.question, hits, earlier) : null;
     db.prepare(`
-      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error, searches)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error, searches, earlier, rewritten)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(lastInsertRowid, userId, PROMPT_VERSION, prompt ? chatModel(true) : null, scoredBy,
         JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
-        prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches));
-    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt };
+        prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches),
+        JSON.stringify(earlier.map(t => t.id)), reading.question !== question ? reading.question : null);
+    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows };
   })();
 }
 
@@ -250,7 +296,7 @@ function withOrigin(db: DB, citations: Citation[]): Citation[] {
 
 export function askHistory(db: DB, userId: number): AskResult[] {
   return (db.prepare(`
-    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt
+    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt, follows
     FROM asks WHERE user_id = ? ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, config.ask.historyLimit) as any[])
     .map(r => ({ ...r, citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards) }));
 }

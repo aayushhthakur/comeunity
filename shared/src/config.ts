@@ -95,6 +95,12 @@ export const config = {
     splitTimeoutMs: 8_000,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
+    // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so
+    // a follow-up ("which of those four is riskiest?") is read with them. Each earlier answer
+    // is cut to memoryAnswerChars. The student can start a new topic to ask without them.
+    memoryTurns: 3,
+    memoryMinutes: 30,
+    memoryAnswerChars: 600,
     // With the live embedder, a passage scoring below this against the question is
     // not handed to the model. Set from nvidia/nemotron-3.5-embed-1b on the demo lake:
     // passages on the topic scored 0.27 and up, unrelated ones under 0.07.
