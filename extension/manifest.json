@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ComeUnity capture",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Send the page you are on to ComeUnity — only when you click.",
   "action": { "default_popup": "popup.html", "default_title": "Send to ComeUnity" },
   "permissions": ["activeTab", "scripting"],

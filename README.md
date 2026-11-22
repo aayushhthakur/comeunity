@@ -322,6 +322,11 @@ The answer's log names the model used and why.
 
 ## How Ask picks passages
 
+The [Ask Context](Ask%20Context/README.md) folder explains every part of what goes into an
+answer in plain English: the writer's instructions, how a question is read, search,
+memory, the answer's format, and the exam questions and results.
+
+
 1. **Searches.** The quick chat model splits a question about several things (a
    comparison, two topics) into up to `ask.maxSearches` searches, one per thing. A question
    about one thing, or a split that fails or takes longer than `ask.splitTimeoutMs`, is

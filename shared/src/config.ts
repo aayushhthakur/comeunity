@@ -93,6 +93,8 @@ export const config = {
     candidatesPerSlot: 3,
     maxPerSource: 3,
     splitTimeoutMs: 8_000,
+    // Longest answer the writer is asked for, in sentences.
+    maxSentences: 6,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
     // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so

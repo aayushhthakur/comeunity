@@ -19,6 +19,7 @@ console.log(`prompt ${row.prompt_version} · ${row.chat_model ?? 'no chat model'
 const earlier = JSON.parse(row.earlier ?? '[]') as number[];
 if (earlier.length) console.log(`read as a follow-up to ask${earlier.length > 1 ? 's' : ''} ${earlier.join(', ')}`);
 if (row.rewritten) console.log(`answered as: ${row.rewritten}`);
+if (row.kind) console.log(`kind of question: ${row.kind}`);
 if (row.searches && row.searches !== '[]') console.log(`searches: ${(JSON.parse(row.searches) as string[]).map(q => `"${q}"`).join(' · ')}`);
 console.log(`retrieval ${row.retrieve_ms} ms · answer ${row.answer_ms} ms${row.error ? `\nmodel error: ${row.error}` : ''}\n`);
 console.log('  #  score  lake       sent  cited  source');

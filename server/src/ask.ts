@@ -70,15 +70,33 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v3';
+export const PROMPT_VERSION = 'ask-v5';
+
+// The kinds of question the quick model sorts a question into, each with a line for the
+// writer on the shape of a good answer to it.
+export const KINDS = {
+  explain: 'It asks what something is or why. Open with a one-sentence definition or direct answer, then the rule or reasoning behind it, then what it means in practice.',
+  'how-to': 'It asks how to do something. Say in one sentence what the method achieves, then give the steps in order.',
+  compare: 'It asks about two or more things together. Say what the passages say about each, citing each, then say plainly where they agree and where they differ.',
+  example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
+  judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
+} as const;
+export type Kind = keyof typeof KINDS;
+const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
+const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example) or "judgement" (whether or when to do something).`;
 
 // The earlier questions and answers, oldest first, as the models see them.
 const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n');
 
-export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = []) {
+export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
-    system: `You answer an MBA student's question using only the numbered passages given. Write 2 to 5 plain sentences.
-After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject. When a passage from the professor's course material bears on the question, say what it adds and cite it, alongside the other passages. If the passages do not answer the question, return an empty answer.${earlier.length ? `
+    system: `You answer an MBA student's question using only the numbered passages given.
+Write to the student as "you", in 3 to ${config.ask.maxSentences} plain sentences. Open with a sentence that answers the question directly. Cover every part of the question, and give each distinct point the passages make about it, such as each type, step or warning they list.
+Draw on every passage that helps answer the question, from each document that does. Leave out passages that do not bear on it, and never add a sentence only to mention a source.
+After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject.
+The professor's course material is what the student's class teaches. When a professor passage answers part of the question, use it and cite it like any other passage; do not announce what it adds.
+If the passages do not answer the question, return an empty answer.${kind ? `
+This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
     user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}") ${h.text}`).join('\n\n')}`,
@@ -98,8 +116,8 @@ export function recentTurns(db: DB, userId: number): Turn[] {
   });
 }
 
-async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[]) {
-  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier), fast: true });
+async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[], kind: Kind | null) {
+  const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier, kind), fast: true });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
   const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
   // Every passage the answer points at is listed, whether or not the model also listed it:
@@ -132,24 +150,27 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
 const SPLIT = `A student asked a question about MBA study material. Write the searches needed to find the passages that answer it.
 If it asks about one thing, return one search: the question as asked.
 If it asks about several things, such as a comparison or two topics, return one short standalone search per thing, keeping the names and terms the student used (companies, frameworks, documents). At most ${config.ask.maxSearches}.
-Return JSON: { "searches": [string] }`;
+${KIND_CHOICE}
+Return JSON: { "kind": string, "searches": [string] }`;
 
 const SPLIT_FOLLOW_UP = `A student asked a question about MBA study material. Their earlier questions in this conversation are given, with the answers. Write the searches needed to find the passages that answer the new question.
 First decide whether it is a follow-up. It is when it only makes sense with the earlier conversation: it refers back to something ("those four", "it", "that exercise", "and if the cost doubles?"). A question that makes sense on its own is not a follow-up, even on a similar subject.
 For a follow-up, also rewrite the question so it stands on its own, naming what it refers to ("Why is it usually lower?" after a question on the pocket price becomes "Why is the pocket price usually lower than the list price?").
 Every search must make sense on its own: for a follow-up, name what the question refers to, using the terms from the earlier conversation.
 If it asks about one thing, return one search. If it asks about several things, such as a comparison or two topics, return one short search per thing, keeping the names and terms the student used. At most ${config.ask.maxSearches}.
-Return JSON: { "followUp": boolean, "question": string, "searches": [string] }. The question is the rewritten one for a follow-up, else the question as asked.`;
+${KIND_CHOICE} For a follow-up, the kind of the rewritten question.
+Return JSON: { "followUp": boolean, "question": string, "kind": string, "searches": [string] }. The question is the rewritten one for a follow-up, else the question as asked.`;
 
 // A question about several things gets one search per thing, so the thing with the most
 // matching passages can't take every slot, and a follow-up is rewritten to stand on its
 // own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
-// writes the searches; if it fails or is slow, the question itself is the one search.
-export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string }> {
-  const asked = { searches: [question], followUp: false, question };
+// writes the searches and says what kind of question it is; if it fails or is slow, the
+// question itself is the one search, of no particular kind.
+export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null }> {
+  const asked = { searches: [question], followUp: false, question, kind: null };
   if (!split) return asked;
   try {
-    const out = await split<{ searches?: unknown; followUp?: unknown; question?: unknown }>({
+    const out = await split<{ searches?: unknown; followUp?: unknown; question?: unknown; kind?: unknown }>({
       system: earlier.length ? SPLIT_FOLLOW_UP : SPLIT,
       user: earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\nNew question: ${question}` : question,
       fast: true, timeoutMs: config.ask.splitTimeoutMs,
@@ -161,7 +182,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const followUp = earlier.length > 0 && out.followUp === true;
     // A follow-up rewritten to stand on its own, which the writer answers.
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
-    return { searches: [...new Set(searches)].slice(0, config.ask.maxSearches), followUp, question: rewritten };
+    return { searches: [...new Set(searches)].slice(0, config.ask.maxSearches), followUp, question: rewritten, kind: isKind(out.kind) ? out.kind : null };
   } catch {
     return asked;
   }
@@ -206,7 +227,7 @@ export async function ask(
   // The student's recent questions, unless they started a new topic. Only a question the
   // quick model reads as a follow-up is searched for and answered with them.
   const recent = chat && split && !deps.newTopic ? recentTurns(db, userId) : [];
-  const reading = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question };
+  const reading = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question, kind: null };
   const { searches } = reading;
   const earlier = reading.followUp ? recent : [];
   // When the embedding model can't be reached, or has not embedded every passage yet,
@@ -237,7 +258,7 @@ export async function ask(
     // A reply that is not valid JSON is asked for again; after that the answer is quoted.
     for (let attempt = 1; attempt <= config.ask.writerAttempts; attempt++) {
       try {
-        result = await llmAnswer(reading.question, hits, chat, earlier);
+        result = await llmAnswer(reading.question, hits, chat, earlier, reading.kind);
         if (result.answer && result.cited.length) answeredBy = 'gemini';
         else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
         break;
@@ -269,14 +290,14 @@ export async function ask(
       .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt, follows);
     const sent = new Set(hits.map(h => h.chunkId));
     const cited = new Set(result.cited.map(c => c.hit.chunkId));
-    const prompt = prompted ? askPrompt(reading.question, hits, earlier) : null;
+    const prompt = prompted ? askPrompt(reading.question, hits, earlier, reading.kind) : null;
     db.prepare(`
-      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error, searches, earlier, rewritten)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      INSERT INTO ask_contexts (ask_id, user_id, prompt_version, chat_model, embed_model, passages, prompt_chars, retrieve_ms, answer_ms, error, searches, earlier, rewritten, kind)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(lastInsertRowid, userId, PROMPT_VERSION, prompt ? chatModel(true) : null, scoredBy,
         JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
         prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches),
-        JSON.stringify(earlier.map(t => t.id)), reading.question !== question ? reading.question : null);
+        JSON.stringify(earlier.map(t => t.id)), reading.question !== question ? reading.question : null, reading.kind);
     return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows };
   })();
 }

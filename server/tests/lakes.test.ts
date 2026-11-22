@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app';
 import { config } from '@comeunity/shared';
-import { ask, askHistory, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
+import { ask, askHistory, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
 import { fillBackup, reembed } from '../src/lake/reembed';
 import { ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
@@ -379,6 +379,31 @@ describe('questions about several things', () => {
     expect(titles.length).toBe(config.ask.passages);
     expect(titles.some(t => /price|pricing/i.test(t))).toBe(true);
     expect(titles.some(t => /entry|barrier/i.test(t))).toBe(true);
+  });
+});
+
+describe('kinds of question', () => {
+  it('reads the kind of question, and ignores a kind it does not know', async () => {
+    expect((await searchesFor('Q', (async () => ({ kind: 'compare', searches: ['a', 'b'] })) as any)).kind).toBe('compare');
+    expect((await searchesFor('Q', (async () => ({ kind: 'poem', searches: ['a'] })) as any)).kind).toBeNull();
+    expect((await searchesFor('Q', null)).kind).toBeNull();
+  });
+
+  it("gives the writer that kind's guidance, and logs the kind", async () => {
+    const split = (async () => ({ kind: 'example', searches: ['price elasticity example'] })) as any;
+    const seen: string[] = [];
+    const chat = (async (input: any) => { seen.push(input.system); return { answer: 'A 10 percent rise cut volume 20 percent [1].', citations: [] }; }) as any;
+    const result = await ask(db, 1, 'Give me an example of price elasticity.', { embedder: localEmbedder, chat, split, newTopic: true });
+    expect(seen[0]).toContain(`This question: ${KINDS.example}`);
+    expect(seen[0]).not.toContain('say what it adds');
+    expect((db.prepare('SELECT kind FROM ask_contexts WHERE ask_id = ?').get(result.id) as any).kind).toBe('example');
+  });
+
+  it('gives no kind guidance when the question was not read', async () => {
+    const seen: string[] = [];
+    const chat = (async (input: any) => { seen.push(input.system); return { answer: 'Floor [1].', citations: [] }; }) as any;
+    await ask(db, 1, PRICING, { embedder: localEmbedder, chat, split: null, newTopic: true });
+    expect(seen[0]).not.toContain('This question:');
   });
 });
 
