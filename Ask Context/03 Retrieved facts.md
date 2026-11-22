@@ -6,7 +6,7 @@ The writing AI only knows what it is handed. This part decides which passages it
 
 | Place | On screen | What it holds |
 |---|---|---|
-| Core curriculum | grey label | The study notes for consulting (25 notes, AI-drafted for the demo and marked for review) |
+| Core curriculum | grey label | The 25 consulting study notes (AI-drafted for the demo), plus, in your app's own data only, the case-interviewer skill: 178 casebook cases, 6 original practice cases and 10 guidance documents, all marked for admin review |
 | Your professor | teal label | The professor's course material: lectures, PDFs, slides they upload |
 | Your notes | amber label | What the student saved themselves: articles and videos from the browser extension, and uploaded files |
 
@@ -22,6 +22,8 @@ Each passage has a **fingerprint of its meaning**: a list of numbers that places
 - **The last resort** is matching shared words, used only if neither fingerprint is available.
 
 One model scores the whole search; scores from two models are never mixed.
+
+**Passages NVIDIA refuses.** NVIDIA's content screening wrongly refuses a few harmless passages (4 of the 2,538 in your data: case figures on tariffs, fees and travel speeds). Such a passage is marked as refused and left out of NVIDIA searches. Without that mark, one refused passage would switch every question to the backup model. It keeps its backup fingerprint, so it is still found when the backup search is in use.
 
 ## Keeping out weak matches
 

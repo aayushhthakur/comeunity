@@ -9,3 +9,4 @@ extension/vendor/
 brag-output/
 server/eval/runs/
 server/data/models/
+server/data/imports/

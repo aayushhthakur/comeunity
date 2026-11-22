@@ -55,15 +55,40 @@ Run it with `npm run eval:ask`. It takes about three minutes with the real AI. E
 | 2026-11-22 14:17 | live | ask-v4 | ask-v4 instructions + kinds, run 2 | 31/38 | 99% | 96% | 100% |  |
 | 2026-11-22 14:20 | live | ask-v5 | ask-v5 fuller answers, run 1 | 31/38 | 99% | 99% | 98% |  |
 | 2026-11-22 14:29 | live | ask-v5 | ask-v5 fuller answers, run 2 | 30/38 | 94% | 94% | 97% |  |
+| 2026-11-22 15:21 | live | ask-v5 | consulting set v1, run 1 | 39/62 | 99% | 96% | 93% |  |
+| 2026-11-22 15:26 | live | ask-v5 | consulting set v1, run 2 | 40/62 | 99% | 97% | 92% |  |
 
 **Notes on the history:**
 
 - **21 Nov, live runs:** NVIDIA's search was down for most questions, so these counted as problem runs, not a fair baseline.
 - **21 Nov, backup runs:** these measured the laptop backup search and the comparison-question fixes (titles in fingerprints, split searches, three per document). Comparison questions went from 63% to 100% of sources found.
 - **22 Nov 13:57:** the first clean live run with all 38 questions: **30 of 38**. This is the baseline for the instruction work.
+- **22 Nov 15:21 onwards:** the **consulting exam set** (62 questions, approved 22 Nov), so scores don't compare with the 38-question runs above.
 - **22 Nov 14:14–14:29:** instruction versions `ask-v4` and `ask-v5` (see [Instructions](01%20Instructions.md)). The last `ask-v5` run was hit by NVIDIA's "Too Many Requests" limit after several runs in a row, so its failures say little.
 
-## Where things stand (instructions `ask-v5`)
+## The consulting exam set: starting score
+
+Two runs on 22 Nov, both with NVIDIA steady. Run 2 accepted the spelling "utilization" as well as "utilisation", which run 1 wrongly marked as missing.
+
+| Group | Run 1 | Run 2 |
+|---|---|---|
+| Core knowledge | 14 of 18 | 13 of 18 |
+| Applying it to a case | 6 of 11 | 7 of 11 |
+| Class material | 5 of 6 | 5 of 6 |
+| Student's library | 3 of 10 | 4 of 10 |
+| Comparison | 3 of 4 | 2 of 4 |
+| Follow-up | 3 of 6 | 4 of 6 |
+| Should decline | 5 of 7 | 5 of 7 |
+| **All** | **39 of 62** | **40 of 62** |
+
+Search found the right material 99% of the time in both runs. What holds the score down:
+
+1. **The student's library (3–4 of 10).** Library material is found but used poorly. Answers miss the library's key point (for example "turnaround" for budget airlines), attach unrelated class material (the pricing lecture to interview feedback), and leave out the opposing view when the library disagrees with the study notes (cost-plus).
+2. **Case answers are shallow (6–7 of 11).** They miss the point a case turns on: "price war", "segment first", "compare with the next-best option".
+3. **Two near misses are answered instead of declined, in both runs.** Valuation at a required return and doubling time get made-up answers from loosely related notes. These are the most serious failures, because a student can't tell the answer isn't grounded.
+4. **The how-to instruction is echoed.** Several answers open with "The method achieves…", lifted from the writer's instructions.
+
+## Before the consulting set: where things stood (instructions `ask-v5`)
 
 From the clean `ask-v5` run compared with the `ask-v3` baseline:
 

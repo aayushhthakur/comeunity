@@ -12,10 +12,11 @@ This folder explains, in plain English, everything that goes into an answer from
 | 6 | [Long-term memory](06%20Long-term%20memory.md) | What Ask knows about the student over time | Not started |
 | 7 | [Output format](07%20Output%20format.md) | The shape of the answer and how it is shown | Built |
 
-Two more documents cover how Ask is tested:
+Three more documents cover how Ask is tested:
 
-- [Exam questions](Exam%20questions.md): all 38 questions Ask is tested on, with what a good answer must contain.
+- [Exam questions](Exam%20questions.md): all 62 questions of the consulting exam set, with what a good answer must contain.
 - [Exam results](Exam%20results.md): how the exam works, and every run so far.
+- [Consulting exam set](Proposed%20consulting%20exam%20set.md): why the exam is built the way it is, its course pack, and how it was checked against your casebooks.
 
 ## The journey of one question
 
@@ -51,4 +52,4 @@ Two more documents cover how Ask is tested:
 | The exam questions | `server/eval/ask-cases.json` |
 | Running the exam | `npm run eval:ask` (code in `server/src/eval/`) |
 
-This folder describes the code as of version 0.0.5 (instructions version `ask-v5`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.
+This folder describes the code as of version 0.0.6 (instructions version `ask-v5`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.

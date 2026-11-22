@@ -372,6 +372,21 @@ memory off (`npm run eval:ask -- --no-memory`). Without memory, "Give me an exam
 a question on price elasticity got no answer, and "Which of those four is the riskiest?"
 after the Ansoff matrix was answered about market entry modes.
 
+## Adding material to the core curriculum
+
+`npm run lake:import -- <folder>` adds every markdown file in a folder to the core
+curriculum (the generic lake), through the same store-and-tag pipeline as a capture. Each
+file starts with front-matter giving a `title:` and, optionally, a `skill:` id. It works on
+`lake.importParallel` documents at a time, skips a title that is already there (so a run
+that stops can be run again), and marks everything for admin review. The case-interviewer
+skill was imported this way into the live database from `server/data/imports/` (not
+committed); a copy of the database from before the import is kept as
+`server/data/comeunity-before-casebooks.db`.
+
+A passage NVIDIA's content screening refuses to embed is marked
+`refused:<model>` and left out of that model's searches, instead of holding the whole lake
+on the backup model.
+
 ## Uploading files
 
 The Library (`/library`) takes files straight into the student's personal lake: drop
@@ -398,12 +413,21 @@ card to Ready to verify. The same text is stored once, whatever the file is call
 
 ## Evaluating Ask
 
-`server/eval/ask-cases.json` holds 38 questions in six groups. *Single* questions are
-each answered by one primer. *Professor* questions should cite the seeded lecture.
-*Cross-lake* questions need two lakes or two primers together. *Comparison* questions ask
-about two things at once, so both must be found. *Follow-ups* only make
-sense after the question before them; each case starts a new topic, so it is never read
-as a follow-up to the case before it. *Not covered* questions should get no answer.
+`server/eval/ask-cases.json` holds the consulting exam set: 62 original questions in seven
+groups. *Core* has two per consulting skill. *Case* applies a framework to a short case, as
+in an interview. *Class* tests the professor's material and *library* the student's own
+saves, mostly without the student saying "my notes". *Comparison* asks about two things at
+once. *Follow-ups* only make sense after the question before them; each case starts a new
+topic, so it is never read as a follow-up to the case before it. *Not covered* should get
+no answer; some are near misses close to the material.
+
+The exam answers from the seed plus its own course pack in `server/eval/pack/`: two more
+made-up lectures and a student library of eight saves (including a long video transcript,
+an article that disagrees with the study notes, and two unrelated saves that should never
+be cited). The pack is loaded by `server/src/eval/pack.ts` for the exam only; the demo
+content is unchanged. `python3 server/eval/questions-doc.py` rewrites the question list in
+`Ask Context/Exam questions.md` after the cases change. A run in which the model was busy
+or rate-limited says so and is not used as the baseline for the next run.
 Each case lists the sources the answer must cite, sources it may also cite, and phrases
 it must contain. The writer's wording varies a little from run to run, so a case can pass
 or fail on the phrases alone; the *retrieved* and *cited* columns are the steadier measure.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/db';
-import { localEmbedder, passageInput, type Embedder } from '../src/llm';
+import { localEmbedder, passageInput, refusedBy, type Embedder } from '../src/llm';
 import { reembed } from '../src/lake/reembed';
+import { retrieve } from '../src/lake/retrieve';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
 import { fromBlob } from '../src/lake/vector';
 import { seedAll } from '../src/seed/seed';
@@ -13,7 +14,7 @@ describe('reembed', () => {
     const before = db.prepare('SELECT id, text, source_id FROM chunks ORDER BY id').all();
     const other: Embedder = { model: 'other-model', live: true, embed: async texts => texts.map(t => [t.length, 1]) };
 
-    expect(await reembed(db, other)).toEqual({ model: 'other-model', updated: before.length, total: before.length });
+    expect(await reembed(db, other)).toEqual({ model: 'other-model', updated: before.length, total: before.length, refused: 0 });
     expect(db.prepare('SELECT id, text, source_id FROM chunks ORDER BY id').all()).toEqual(before);
     const rows = db.prepare('SELECT text, embedding, embed_model FROM chunks').all() as { text: string; embedding: Buffer; embed_model: string }[];
     expect(rows.every(r => r.embed_model === 'other-model' && fromBlob(r.embedding)[0] === r.text.length)).toBe(true);
@@ -55,5 +56,39 @@ describe('reembed', () => {
     const { updated } = await reembed(db, back);
     expect(updated).toBe((db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE source_id = ?').get(sourceId) as { n: number }).n);
     expect(models()).toEqual(['live-model']);
+  });
+
+  it('marks a passage the provider refuses, and keeps searching with the main model without it', async () => {
+    const db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    const refusedText = (db.prepare("SELECT c.text FROM chunks c JOIN sources s ON s.id = c.source_id WHERE s.slug = 'pricing-elasticity' ORDER BY c.id LIMIT 1").get() as { text: string }).text;
+    // Like NVIDIA's content screening: a request holding that one passage is rejected.
+    const screening: Embedder = {
+      model: 'screened-model', live: true,
+      embed: async texts => {
+        if (texts.some(t => t === refusedText)) throw new Error('NVIDIA /embeddings failed: 422 {"error": {"message": "input rejected by content safety screening"}}');
+        return texts.map(t => [t.length % 7, 1]);
+      },
+    };
+    const result = await reembed(db, screening);
+    expect(result.refused).toBe(1);
+    expect(result.updated).toBe(result.total - 1);
+    const marked = db.prepare('SELECT text FROM chunks WHERE embed_model = ?').all(refusedBy('screened-model')) as { text: string }[];
+    expect(marked.map(r => r.text)).toEqual([refusedText]);
+    // A refused passage is not retried.
+    expect(await reembed(db, screening)).toMatchObject({ updated: 0, refused: 0 });
+
+    const hits = await retrieve(db, { userId: 1, owners: ['system'], query: 'price elasticity', embedder: screening, backup: null, limit: 500 });
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every(h => h.scoredBy === 'screened-model')).toBe(true);
+    expect(hits.some(h => h.text === refusedText)).toBe(false);
+  });
+
+  it('does not mark passages when the provider is only busy', async () => {
+    const db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    const busy: Embedder = { model: 'busy-model', live: true, embed: async () => { throw new Error('NVIDIA /embeddings failed: 503 Service is overloaded'); } };
+    await expect(reembed(db, busy)).rejects.toThrow('503');
+    expect((db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE embed_model LIKE ?').get('refused:%') as { n: number }).n).toBe(0);
   });
 });

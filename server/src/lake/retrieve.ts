@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
-import { getEmbedder, localEmbed, localEmbedder, type Embedder } from '../llm';
+import { getEmbedder, localEmbed, localEmbedder, refusedBy, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { cosine, fromBlob } from './vector';
 
@@ -86,7 +86,10 @@ export async function retrieve(
   // Vectors from different models are not comparable, so one model scores every passage:
   // the main embedding model; the backup model on this machine when the main one can't be
   // reached or has not embedded every passage yet (or there is no key); else shared words.
+  // A passage the main model refused to embed doesn't count as not embedded yet: its
+  // search goes ahead without it.
   type Row = (typeof candidates)[number];
+  let scored = candidates;
   const main = { by: embedder, model: (r: Row) => r.embedModel, blob: (r: Row) => r.embedding };
   const local = backup ? [{ by: backup, model: (r: Row) => r.backupModel, blob: (r: Row) => r.backupEmbedding }] : [];
   let scoredBy = localEmbedder.model;
@@ -94,7 +97,7 @@ export async function retrieve(
   let vectorOf = (r: Row): ArrayLike<number> => localEmbed(r.text);
   if (query) {
     for (const way of embedder.live ? [main, ...local] : [...local, main]) {
-      if (!candidates.every(r => way.model(r) === way.by.model)) {
+      if (!candidates.every(r => way.model(r) === way.by.model || way.model(r) === refusedBy(way.by.model))) {
         if (way.by.live) onFallback?.(`some passages are not embedded by ${way.by.model} yet`);
         continue;
       }
@@ -102,6 +105,7 @@ export async function retrieve(
         queryVector = (await way.by.embed([query], 'query'))[0];
         vectorOf = r => fromBlob(way.blob(r));
         scoredBy = way.by.model;
+        scored = candidates.filter(r => way.model(r) === way.by.model);
         break;
       } catch (err) {
         if (!way.by.live) throw err;
@@ -118,7 +122,7 @@ export async function retrieve(
     return r.tags.find((t: TagRow) => !focus.size || focus.has(t.skillId))?.relevance ?? 0;
   };
 
-  return candidates
+  return scored
     .map(r => ({
       ...r,
       score: baseScore(r) + (goal && covers(r.tags, interestSet) ? config.retrieval.interestBoost : 0),

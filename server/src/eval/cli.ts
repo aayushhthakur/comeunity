@@ -9,6 +9,7 @@ import { reembed } from '../lake/reembed';
 import { chatModel, getEmbedder, llmConfigured, type Embedder } from '../llm';
 import { backupEmbedder } from '../lake/backup';
 import { seedAll } from '../seed/seed';
+import { loadCoursePack } from './pack';
 import { METRICS, runCase, summarise, type CaseResult, type EvalCase, type Summary } from './ask';
 
 // `npm run eval:ask` answers every case in eval/ask-cases.json against a fresh
@@ -46,6 +47,7 @@ delete process.env.NVIDIA_API_KEY;
 delete process.env.GEMINI_API_KEY;
 const db = openDb(':memory:');
 await seedAll(db, { cachePath: null, admin: false });
+await loadCoursePack(db);
 if (!offline) Object.assign(process.env, Object.fromEntries(Object.entries(keys).filter(([, v]) => v)));
 const mode = `${!llmConfigured() ? 'offline' : backupOnly ? 'backup' : 'live'}${memory ? '' : '-no-memory'}`;
 // The backup run never needs the main embedding model, so it is not asked to embed the lake.
@@ -128,13 +130,17 @@ const asked = results.filter(r => r.answeredBy !== 'error');
 const avg = (key: 'ms' | 'promptChars') => Math.round(asked.reduce((a, r) => a + r[key], 0) / Math.max(asked.length, 1));
 const errors = results.length - asked.length;
 const fellBack = asked.filter(r => r.searchedWith !== embedModel).length;
+// Questions where a chat call was refused or timed out (busy, rate-limited), so the answer
+// may be worse than Ask's best.
+const strained = asked.filter(r => r.error && /failed: (429|5\d\d)|timed out|aborted/i.test(r.error)).length;
 if (fellBack) console.log(`\n${fellBack} of ${results.length} questions were searched by shared words because ${embedModel} could not be reached, so this run understates Ask.`);
+if (strained) console.log(`\n${strained} of ${results.length} questions hit a busy or rate-limited model, so this run understates Ask. Wait a few minutes before running again.`);
 if (errors) console.log(`\n${errors} of ${results.length} questions could not be asked, so this run understates Ask. Run it again when the provider is steady.`);
 console.log(`\nAverage ${(avg('ms') / 1000).toFixed(1)}s and ${avg('promptChars').toLocaleString('en-US')} prompt characters per question.`);
 console.log(previous ? `Compared with ${previous.at}${previous.label ? ` (${previous.label})` : ''}, prompt ${previous.promptVersion}.` : 'No earlier run of this mode and case list to compare with.');
 
 const at = new Date().toISOString();
 writeFileSync(join(RUNS, `${at.replace(/[:.]/g, '-')}-${mode}.json`), `${JSON.stringify({
-  at, label, mode, errors: errors + fellBack, promptVersion: PROMPT_VERSION, chatModel: model, embedModel, cases: cases.map(c => c.id), summary, results,
+  at, label, mode, errors: errors + fellBack + strained, promptVersion: PROMPT_VERSION, chatModel: model, embedModel, cases: cases.map(c => c.id), summary, results,
 }, null, 1)}\n`);
 db.close();

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { openDb, type DB } from '../src/db';
 import { localEmbedder } from '../src/llm';
 import { seedAll } from '../src/seed/seed';
+import { loadCoursePack } from '../src/eval/pack';
 import { runCase, scoreCase, summarise, type EvalCase } from '../src/eval/ask';
 
 const CASE: EvalCase = {
@@ -33,6 +34,7 @@ describe('running the eval', () => {
   beforeAll(async () => {
     db = openDb(':memory:');
     await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    await loadCoursePack(db, { embedder: localEmbedder, backup: null });
   });
   afterAll(() => db.close());
 

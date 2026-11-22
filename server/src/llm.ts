@@ -136,6 +136,12 @@ async function nvidia<T>(path: string, body: unknown, { waiting = false, timeout
   }
 }
 
+// A provider can refuse a passage outright: NVIDIA's content screening rejects a few
+// harmless case passages (figures, tariffs, fees). Retrying never helps, so such a passage
+// is marked with this in place of a model name and left out of that model's searches.
+export const refusedBy = (model: string) => `refused:${model}`;
+export const isRefusal = (err: unknown) => /\b422\b/.test(String((err as Error)?.message)) && /safety|rejected/i.test(String((err as Error)?.message));
+
 function nvidiaEmbedder(): Embedder {
   const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
   return {
