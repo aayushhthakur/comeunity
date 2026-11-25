@@ -14,8 +14,8 @@ function MultiplierBadge({ streak }) {
     <div style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       padding: '4px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700,
-      background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)',
-      color: '#F59E0B',
+      background: 'rgba(229,162,46,0.15)', border: '1px solid rgba(229,162,46,0.3)',
+      color: '#E5A22E',
     }}>
       🔥 {streak} streak · {mult.toFixed(2)}× XP
     </div>
@@ -36,7 +36,7 @@ function WorkedSolutionBlock({ puzzle }) {
             background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
           }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: '#E2E8F0', marginBottom: s.detail ? 4 : 0 }}>
-              <span style={{ color: '#00D4AA' }}>{i + 1}. </span>{s.step || `Step ${i + 1}`}
+              <span style={{ color: '#1FC1A1' }}>{i + 1}. </span>{s.step || `Step ${i + 1}`}
             </div>
             {s.detail && (
               <div style={{ fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>{s.detail}</div>
@@ -44,7 +44,7 @@ function WorkedSolutionBlock({ puzzle }) {
             {s.math && (
               <div style={{
                 marginTop: 6, fontFamily: '"JetBrains Mono", monospace', fontSize: 12.5,
-                color: '#00D4AA', background: 'rgba(0,212,170,0.06)', borderRadius: 6, padding: '6px 10px',
+                color: '#1FC1A1', background: 'rgba(31,193,161,0.06)', borderRadius: 6, padding: '6px 10px',
               }}>
                 {s.math}
               </div>
@@ -70,10 +70,10 @@ function WhyWrongBlock({ puzzle, selectedAnswer }) {
           return (
             <div key={i} style={{
               padding: '9px 12px', borderRadius: 8,
-              background: isYourPick ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${isYourPick ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.08)'}`,
+              background: isYourPick ? 'rgba(222,94,94,0.08)' : 'rgba(255,255,255,0.03)',
+              border: `1px solid ${isYourPick ? 'rgba(222,94,94,0.3)' : 'rgba(255,255,255,0.08)'}`,
             }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: isYourPick ? '#EF4444' : 'rgba(226,232,240,0.6)', marginBottom: 2 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: isYourPick ? '#DE5E5E' : 'rgba(226,232,240,0.6)', marginBottom: 2 }}>
                 Option {w.option}{optText ? `: ${optText}` : ''}{isYourPick ? ' (your pick)' : ''}
               </div>
               <div style={{ fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>{w.why}</div>
@@ -90,10 +90,10 @@ function KeyPrincipleCallout({ puzzle }) {
   return (
     <div style={{
       padding: 12, borderRadius: 8, marginBottom: 16,
-      background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.25)',
+      background: 'rgba(153,123,224,0.08)', border: '1px solid rgba(153,123,224,0.25)',
       fontSize: 13, color: 'rgba(226,232,240,0.8)', lineHeight: 1.5,
     }}>
-      <strong style={{ color: '#8B5CF6' }}>Key principle: </strong>{puzzle.keyPrinciple}
+      <strong style={{ color: '#997BE0' }}>Key principle: </strong>{puzzle.keyPrinciple}
     </div>
   );
 }
@@ -245,9 +245,9 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
               {['Mixed', 'A', 'B', 'C', 'D'].map(t => (
                 <button key={t} onClick={() => setSelectedType(t)} style={{
                   padding: '10px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500,
-                  background: selectedType === t ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${selectedType === t ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: selectedType === t ? '#00D4AA' : 'rgba(226,232,240,0.7)',
+                  background: selectedType === t ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${selectedType === t ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: selectedType === t ? '#1FC1A1' : 'rgba(226,232,240,0.7)',
                   transition: 'all 0.15s',
                   textAlign: 'left',
                 }}>
@@ -265,9 +265,9 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
               {['Mixed', 'Easy', 'Medium', 'Hard'].map(d => (
                 <button key={d} onClick={() => setSelectedDiff(d)} style={{
                   flex: 1, padding: 10, borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 500,
-                  background: selectedDiff === d ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${selectedDiff === d ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: selectedDiff === d ? '#00D4AA' : 'rgba(226,232,240,0.6)',
+                  background: selectedDiff === d ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${selectedDiff === d ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: selectedDiff === d ? '#1FC1A1' : 'rgba(226,232,240,0.6)',
                   transition: 'all 0.15s',
                 }}>
                   {d}
@@ -276,12 +276,12 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
             </div>
           </div>
 
-          <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 10, padding: 14, marginBottom: 20, border: '1px solid rgba(245,158,11,0.2)', fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>
-            <span style={{ color: '#F59E0B', fontWeight: 700 }}>🔥 Streak bonus:</span> Build a streak of correct answers to boost your XP up to 1.3×. A wrong answer resets the streak.
+          <div style={{ background: 'rgba(229,162,46,0.08)', borderRadius: 10, padding: 14, marginBottom: 20, border: '1px solid rgba(229,162,46,0.2)', fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>
+            <span style={{ color: '#E5A22E', fontWeight: 700 }}>🔥 Streak bonus:</span> Build a streak of correct answers to boost your XP up to 1.3×. A wrong answer resets the streak.
           </div>
 
           {sessionMsg && (
-            <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#F59E0B', lineHeight: 1.5 }}>
+            <div style={{ background: 'rgba(229,162,46,0.08)', border: '1px solid rgba(229,162,46,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#E5A22E', lineHeight: 1.5 }}>
               ✓ {sessionMsg}
             </div>
           )}
@@ -300,19 +300,19 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
       <div style={{ maxWidth: 600, margin: '0 auto' }}>
         <div className="glass-card" style={{ padding: 32 }}>
           <div style={{ textAlign: 'center', marginBottom: 28 }}>
-            <Trophy size={40} color="#F59E0B" style={{ marginBottom: 12 }} />
+            <Trophy size={40} color="#E5A22E" style={{ marginBottom: 12 }} />
             <h2 style={{ fontFamily: '"Instrument Serif", serif', fontSize: 28, color: '#E2E8F0', marginBottom: 16 }}>
               Puzzle Session Complete
             </h2>
-            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 48, fontWeight: 700, color: correct >= queue.length * 0.8 ? '#10B981' : correct >= queue.length * 0.6 ? '#F59E0B' : '#EF4444' }}>
+            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 48, fontWeight: 700, color: correct >= queue.length * 0.8 ? '#2FB186' : correct >= queue.length * 0.6 ? '#E5A22E' : '#DE5E5E' }}>
               {correct}/{queue.length}
             </div>
             <div style={{ fontSize: 14, color: 'rgba(226,232,240,0.5)', marginTop: 4 }}>puzzles solved correctly</div>
             <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 13, color: '#F59E0B', fontWeight: 600 }}>
+              <div style={{ fontSize: 13, color: '#E5A22E', fontWeight: 600 }}>
                 🔥 Best streak: {bestStreak}
               </div>
-              <div style={{ fontSize: 13, color: '#00D4AA', fontWeight: 600 }}>
+              <div style={{ fontSize: 13, color: '#1FC1A1', fontWeight: 600 }}>
                 +{totalXPEarned} XP earned
               </div>
             </div>
@@ -323,9 +323,9 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
               <div key={i} style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
                 background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 8,
-                border: `1px solid ${r.isCorrect ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}`,
+                border: `1px solid ${r.isCorrect ? 'rgba(47,177,134,0.15)' : 'rgba(222,94,94,0.15)'}`,
               }}>
-                {r.isCorrect ? <CheckCircle size={16} color="#10B981" /> : <XCircle size={16} color="#EF4444" />}
+                {r.isCorrect ? <CheckCircle size={16} color="#2FB186" /> : <XCircle size={16} color="#DE5E5E" />}
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, color: '#E2E8F0', fontWeight: 500 }}>{r.puzzle.title}</div>
                   <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.4)' }}>
@@ -423,13 +423,13 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
             <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.5)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
               Solution
             </div>
-            <div style={{ border: '1px solid rgba(139,92,246,0.25)', borderRadius: 10, overflow: 'hidden', marginBottom: 16 }}>
+            <div style={{ border: '1px solid rgba(153,123,224,0.25)', borderRadius: 10, overflow: 'hidden', marginBottom: 16 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: 'rgba(139,92,246,0.1)' }}>
-                    <th style={{ textAlign: 'left', padding: '9px 14px', color: '#8B5CF6', fontWeight: 700 }}>Person</th>
+                  <tr style={{ background: 'rgba(153,123,224,0.1)' }}>
+                    <th style={{ textAlign: 'left', padding: '9px 14px', color: '#997BE0', fontWeight: 700 }}>Person</th>
                     {Object.keys(Object.values(current.solution)[0] || {}).map(col => (
-                      <th key={col} style={{ textAlign: 'left', padding: '9px 14px', color: '#8B5CF6', fontWeight: 700, textTransform: 'capitalize' }}>{col}</th>
+                      <th key={col} style={{ textAlign: 'left', padding: '9px 14px', color: '#997BE0', fontWeight: 700, textTransform: 'capitalize' }}>{col}</th>
                     ))}
                   </tr>
                 </thead>
@@ -455,15 +455,15 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
 
             {!assessed ? (
               <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-                <button onClick={() => handleSelfAssess(true)} style={{ flex: 1, padding: 13, borderRadius: 8, cursor: 'pointer', fontSize: 13.5, fontWeight: 700, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.4)', color: '#10B981' }}>
+                <button onClick={() => handleSelfAssess(true)} style={{ flex: 1, padding: 13, borderRadius: 8, cursor: 'pointer', fontSize: 13.5, fontWeight: 700, background: 'rgba(47,177,134,0.15)', border: '1px solid rgba(47,177,134,0.4)', color: '#2FB186' }}>
                   ✓ I got it right
                 </button>
-                <button onClick={() => handleSelfAssess(false)} style={{ flex: 1, padding: 13, borderRadius: 8, cursor: 'pointer', fontSize: 13.5, fontWeight: 700, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#EF4444' }}>
+                <button onClick={() => handleSelfAssess(false)} style={{ flex: 1, padding: 13, borderRadius: 8, cursor: 'pointer', fontSize: 13.5, fontWeight: 700, background: 'rgba(222,94,94,0.12)', border: '1px solid rgba(222,94,94,0.35)', color: '#DE5E5E' }}>
                   ✗ I missed it
                 </button>
               </div>
             ) : (
-              <div style={{ padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: 13, fontWeight: 600, background: results[results.length - 1]?.isCorrect ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: results[results.length - 1]?.isCorrect ? '#10B981' : '#EF4444' }}>
+              <div style={{ padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: 13, fontWeight: 600, background: results[results.length - 1]?.isCorrect ? 'rgba(47,177,134,0.1)' : 'rgba(222,94,94,0.08)', color: results[results.length - 1]?.isCorrect ? '#2FB186' : '#DE5E5E' }}>
                 {results[results.length - 1]?.isCorrect ? `✓ Solved · +${results[results.length - 1].xp} XP` : '✗ Marked as missed — streak reset'}
               </div>
             )}
@@ -486,7 +486,7 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
 
             {assessed && (
               <button className="btn-primary" style={{ width: '100%', padding: 14 }} onClick={handleNext}>
-                {currentIdx + 1 >= queue.length ? 'See Results' : 'Next Puzzle →'}
+                {currentIdx + 1 >= queue.length ? 'See results' : 'Next puzzle →'}
               </button>
             )}
           </div>
@@ -506,17 +506,17 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
                   style={{
                     padding: '12px 16px', borderRadius: 8, cursor: 'pointer', textAlign: 'left',
                     fontSize: 14, display: 'flex', alignItems: 'center', gap: 12,
-                    background: selectedAnswer === opt.id ? 'rgba(0,212,170,0.1)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${selectedAnswer === opt.id ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                    color: selectedAnswer === opt.id ? '#00D4AA' : 'rgba(226,232,240,0.75)',
+                    background: selectedAnswer === opt.id ? 'rgba(31,193,161,0.1)' : 'rgba(255,255,255,0.04)',
+                    border: `1px solid ${selectedAnswer === opt.id ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                    color: selectedAnswer === opt.id ? '#1FC1A1' : 'rgba(226,232,240,0.75)',
                     transition: 'all 0.15s',
                   }}
                 >
                   <span style={{
                     width: 24, height: 24, borderRadius: 6, flexShrink: 0,
-                    background: selectedAnswer === opt.id ? 'rgba(0,212,170,0.2)' : 'rgba(255,255,255,0.06)',
+                    background: selectedAnswer === opt.id ? 'rgba(31,193,161,0.2)' : 'rgba(255,255,255,0.06)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 12, fontWeight: 700, color: selectedAnswer === opt.id ? '#00D4AA' : 'rgba(226,232,240,0.5)',
+                    fontSize: 12, fontWeight: 700, color: selectedAnswer === opt.id ? '#1FC1A1' : 'rgba(226,232,240,0.5)',
                   }}>
                     {opt.id}
                   </span>
@@ -541,13 +541,13 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
             {/* Result indicator */}
             <div style={{
               padding: 16, borderRadius: 10, marginBottom: 16,
-              background: results[results.length - 1]?.isCorrect ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${results[results.length - 1]?.isCorrect ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: results[results.length - 1]?.isCorrect ? 'rgba(47,177,134,0.1)' : 'rgba(222,94,94,0.1)',
+              border: `1px solid ${results[results.length - 1]?.isCorrect ? 'rgba(47,177,134,0.3)' : 'rgba(222,94,94,0.3)'}`,
               display: 'flex', alignItems: 'center', gap: 12,
             }}>
               {results[results.length - 1]?.isCorrect
-                ? <CheckCircle size={20} color="#10B981" />
-                : <XCircle size={20} color="#EF4444" />}
+                ? <CheckCircle size={20} color="#2FB186" />
+                : <XCircle size={20} color="#DE5E5E" />}
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14, color: '#E2E8F0' }}>
                   {results[results.length - 1]?.isCorrect
@@ -593,7 +593,7 @@ export default function StrategicLogicPuzzles({ difficulty = 'Mixed', onComplete
             </div>
 
             <button className="btn-primary" style={{ width: '100%', padding: 14 }} onClick={handleNext}>
-              {currentIdx + 1 >= queue.length ? 'See Results' : 'Next Puzzle →'}
+              {currentIdx + 1 >= queue.length ? 'See results' : 'Next puzzle →'}
             </button>
           </div>
         )}

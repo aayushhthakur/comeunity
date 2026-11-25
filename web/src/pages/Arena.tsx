@@ -168,15 +168,21 @@ function Runner({ title, items, xp, onExit, onXp }: { title: string; items: Item
           </div>
         )}
         {q.format === 'numeric' && (
-          <label className="flex items-center gap-sm">
-            <input value={text} onChange={e => setText(e.target.value)} disabled={Boolean(result)} inputMode="decimal" autoFocus aria-label="Your answer"
-              className="w-48 rounded-sm border border-subtle bg-canvas px-md py-sm font-mono text-md" placeholder="Your number" />
-            {q.unit && <span className="text-sm text-ink-secondary">{q.unit}</span>}
+          <label className="block space-y-xs">
+            <span className="block text-sm text-ink-secondary">Your answer, as a number</span>
+            <span className="flex items-baseline gap-sm">
+              <input value={text} onChange={e => setText(e.target.value)} disabled={Boolean(result)} inputMode="decimal" autoFocus
+                className="w-48 rounded-sm border border-subtle bg-canvas px-md py-sm text-right font-mono text-md" />
+              {q.unit && <span className="text-sm text-ink-secondary">{q.unit}</span>}
+            </span>
           </label>
         )}
         {q.format === 'open' && (
-          <textarea value={text} onChange={e => setText(e.target.value)} disabled={Boolean(result)} rows={6} autoFocus aria-label="Your answer"
-            className="w-full rounded-sm border border-subtle bg-canvas px-md py-sm text-md" placeholder="Explain it in your own words" />
+          <label className="block space-y-xs">
+            <span className="block text-sm text-ink-secondary">Your answer, in your own words</span>
+            <textarea value={text} onChange={e => setText(e.target.value)} disabled={Boolean(result)} rows={6} autoFocus
+              className="w-full rounded-sm border border-subtle bg-canvas px-md py-sm text-md" />
+          </label>
         )}
 
         {error && <p className="text-sm text-rose">{error}</p>}
@@ -312,11 +318,16 @@ export default function ArenaPage() {
           </div>
           {today.items.length > 0 && (
             <button onClick={() => setActive({ title: "Today's set", items: today.items })} className={button}>
-              {answered === 0 ? 'Start' : allCorrect ? 'Run it again' : 'Continue'} · {answered} of {today.items.length} answered
+              {answered === 0 ? "Start today's set" : allCorrect ? 'Run it again' : 'Continue'} · {answered} of {today.items.length} answered
             </button>
           )}
         </div>
-        {today.items.length === 0 && <p className="text-ink-tertiary">Nothing to ask yet. Capture something, or approve the bank in Admin.</p>}
+        {today.items.length === 0 && (
+          <p className="text-ink-tertiary">
+            Nothing to ask yet. Capture something, or approve the bank in Admin.{' '}
+            <Link to="/library" className="text-teal underline underline-offset-4">Add something to your library</Link>
+          </p>
+        )}
         <ol className="divide-y divide-subtle rounded-sm border border-subtle">
           {today.items.map((item, i) => (
             <li key={item.question.id} className="flex items-center gap-md px-md py-sm">
@@ -336,7 +347,12 @@ export default function ArenaPage() {
           <h2 className="font-serif text-2xl">Test what you captured and what your professor set</h2>
           <p className="text-sm text-ink-secondary">Each source is split into passages. A professor's passage is not shown before its test. Every passage gets its own short test: quick checks, then one question to explain in your own words.</p>
         </div>
-        {runs.length === 0 && <p className="text-ink-tertiary">No passages to test yet. Send an article or a transcript with the extension.</p>}
+        {runs.length === 0 && (
+          <p className="text-ink-tertiary">
+            No passages to test yet. Send an article or a transcript with the extension, or{' '}
+            <Link to="/library" className="text-teal underline underline-offset-4">upload a file to your library</Link>.
+          </p>
+        )}
         {runs.map(run => (
           <article key={run.sourceId} className="space-y-sm rounded-sm border border-subtle bg-surface p-lg">
             <div className="flex flex-wrap items-baseline justify-between gap-sm">

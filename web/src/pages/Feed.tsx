@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import BohoScene, { DriftPhoto, Sprig } from '@/components/BohoScene';
 
 interface Tag { skillId: string; relevance: number }
 interface LeadImage { url: string; alt: string; photographer: string; photographerUrl: string; photoUrl: string }
@@ -18,14 +19,16 @@ interface Opened { id: number; title: string; body: string; url: string | null; 
 const STATUS_LABEL: Record<string, string> = { backlog: 'Backlog', this_sprint: 'This sprint', in_progress: 'In progress', ready_to_verify: 'Ready to verify', done: 'Done' };
 const KIND_LABEL: Record<Item['kind'], string> = { capture: 'Your capture', card: 'Sprint card passed', arena: 'Arena' };
 
-// The feed is laid out as a newspaper front page: a masthead, a lead story, briefs
-// beside it and ruled columns below. A capture carries one lead photo; the type does the rest.
+// The feed is laid out as a newspaper front page in the Bohemian style: a masthead set in a
+// layered landscape that parallaxes as the page scrolls, a lead story, briefs beside it and
+// ruled columns below. A capture carries one lead photo; the type does the rest.
 // How many stories sit beside the lead before the rest drop into the columns below.
 const BRIEFS = 3;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const smallCaps = 'font-sans text-[11px] font-semibold uppercase tracking-[0.14em]';
-const kicker = cn(smallCaps, 'text-[#8C1D18]');
+const kicker = cn(smallCaps, 'text-[hsl(var(--terracotta))]');
+const link = cn(smallCaps, 'underline underline-offset-4 hover:text-[hsl(var(--terracotta))]');
 
 export default function FeedPage() {
   const navigate = useNavigate();
@@ -97,7 +100,7 @@ export default function FeedPage() {
   // The capture's lead photo, credited the way Unsplash asks.
   const Photo = ({ image }: { image: LeadImage }) => (
     <figure className="space-y-xs">
-      <img src={image.url} alt={image.alt} loading="lazy" className="aspect-[16/9] w-full border border-foreground/30 object-cover grayscale-[0.25]" />
+      <DriftPhoto src={image.url} alt={image.alt} className="arch aspect-[16/9] w-full border border-foreground/30" />
       <figcaption className="font-sans text-[11px] text-muted-foreground">
         Photo: <a href={image.photographerUrl} target="_blank" rel="noreferrer" className="underline">{image.photographer}</a>
         {' / '}<a href={image.photoUrl} target="_blank" rel="noreferrer" className="underline">Unsplash</a>
@@ -106,7 +109,9 @@ export default function FeedPage() {
   );
 
   const SectionHead = ({ children }: { children: React.ReactNode }) => (
+    // More room above a section head than below it, so it reads as the start of what follows.
     <div className="flex items-center gap-md border-t-[3px] border-double pt-sm">
+      <Sprig className="h-[14px] w-[34px] shrink-0" />
       <h2 className={smallCaps}>{children}</h2>
       <span aria-hidden className="h-px flex-1 bg-foreground/30" />
     </div>
@@ -124,7 +129,7 @@ export default function FeedPage() {
 
   const Columns = ({ title, list }: { title: string; list: Item[] }) => (
     list.length === 0 ? null : (
-      <div className="space-y-lg pb-xl">
+      <div className="space-y-md pt-xl">
         <SectionHead>{title}</SectionHead>
         <div className="grid gap-x-xl gap-y-lg md:grid-cols-2 md:[&>*:nth-child(even)]:border-l md:[&>*:nth-child(even)]:border-foreground/30 md:[&>*:nth-child(even)]:pl-xl">
           {list.map(item => <div key={item.key}><Story item={item} size="sm" /></div>)}
@@ -141,14 +146,22 @@ export default function FeedPage() {
         <span>{count('capture')} captured · {count('card')} cards passed · {count('arena')} Arena days</span>
       </div>
 
-      <header className="py-lg text-center">
-        <h1 className="font-headline text-[44px] font-black leading-none tracking-tight sm:text-[76px]">The ComeUnity Daily</h1>
-        <p className="pt-sm font-body text-[15px] italic text-muted-foreground">
-          A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.
-        </p>
-        <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
-          Learning apps track what you consumed. ComeUnity tracks what you can actually do.
-        </p>
+      <header className="pt-lg">
+        <BohoScene>
+          <div className="text-center">
+            <p className={cn(kicker, 'pb-sm')}>Your edition</p>
+            <h1 className="font-headline text-[34px] font-black leading-[1.05] tracking-tight sm:text-[76px]">The ComeUnity Daily</h1>
+          </div>
+        </BohoScene>
+        <div aria-hidden className="block-print mt-md" />
+        <div className="mx-auto max-w-2xl py-lg text-center">
+          <p className="font-body text-[16px] italic text-muted-foreground">
+            A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.
+          </p>
+          <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
+            Learning apps track what you consumed. ComeUnity tracks what you can actually do.
+          </p>
+        </div>
       </header>
 
       <nav aria-label="Skills" className={cn(smallCaps, 'flex flex-wrap justify-center gap-x-lg gap-y-xs border-y-[3px] border-double py-sm font-medium')}>
@@ -161,10 +174,19 @@ export default function FeedPage() {
       </nav>
 
       {!lead && (
-        <p className="py-3xl text-center font-body text-[17px] italic text-muted-foreground">
-          Nothing to report yet. Send something with the extension, or answer a set in the Arena.{' '}
-          {skill !== 'all' && <button onClick={() => setSkill('all')} className="text-foreground underline">Back to the front page</button>}
-        </p>
+        <div className="mx-auto max-w-xl space-y-md py-3xl">
+          <p className="font-body text-[17px] italic text-muted-foreground">
+            Nothing to report yet. Send something with the extension, or answer a set in the Arena.
+          </p>
+          <div className="flex flex-wrap gap-lg">
+            {skill !== 'all'
+              ? <button onClick={() => setSkill('all')} className={link}>Back to the front page</button>
+              : <>
+                <button onClick={() => navigate('/library')} className={link}>Add to your library →</button>
+                <button onClick={() => navigate('/arena')} className={link}>Answer today's Arena set →</button>
+              </>}
+          </div>
+        </div>
       )}
 
       {lead && (
@@ -179,7 +201,7 @@ export default function FeedPage() {
             <p className="drop-cap font-body text-[18px] leading-[1.55]">{lead.excerpt}</p>
             <div className="flex flex-wrap items-center justify-between gap-md border-t border-foreground/30 pt-sm">
               <Relevance item={lead} max={4} />
-              <button onClick={() => open(lead)} className={cn(smallCaps, 'underline underline-offset-4 hover:text-[#8C1D18]')}>
+              <button onClick={() => open(lead)} className={link}>
                 {lead.kind === 'capture' ? 'Continue reading →' : lead.kind === 'card' ? 'Open the sprint board →' : 'Open the Arena →'}
               </button>
             </div>
@@ -193,6 +215,7 @@ export default function FeedPage() {
         </div>
       )}
 
+      {below.length > 0 && <BohoScene band />}
       <Columns title="From your notebook" list={captures} />
       <Columns title="Off the sprint board" list={cards} />
       <Columns title="In the Arena" list={arena} />
@@ -233,7 +256,7 @@ export default function FeedPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-lg border-t border-foreground/30 pt-md">
                       {summary && (
-                        <button onClick={() => setFullText(f => !f)} className={cn(smallCaps, 'underline underline-offset-4 hover:text-[#8C1D18]')}>
+                        <button onClick={() => setFullText(f => !f)} className={link}>
                           {fullText ? 'Back to the article' : 'Read the full text'}
                         </button>
                       )}

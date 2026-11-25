@@ -21,12 +21,12 @@ import { getDueReviews, markReviewed, getUpcomingCount } from '../lib/spacedRevi
 import { computeAttendance, ATTENDANCE_THRESHOLD, ATTENDANCE_BASELINE, sessionsFor, missBudgetFor } from '../lib/attendance';
 import { SUBJECT_META, TERM_LABEL } from '../data/timetable';
 
-const TEAL = '#00D4AA';
-const AMBER = '#F59E0B';
-const GREEN = '#10B981';
-const PURPLE = '#8B5CF6';
-const BLUE = '#3B82F6';
-const RED = '#EF4444';
+const TEAL = '#1FC1A1';
+const AMBER = '#E5A22E';
+const GREEN = '#2FB186';
+const PURPLE = '#997BE0';
+const BLUE = '#5C8FE0';
+const RED = '#DE5E5E';
 
 function StatCard({ icon: Icon, label, value, sub, color = TEAL }) {
   return (
@@ -38,13 +38,13 @@ function StatCard({ icon: Icon, label, value, sub, color = TEAL }) {
       }} />
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div>
-          <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+          <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 11 }}>
             {label}
           </div>
           <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 28, fontWeight: 700, color, lineHeight: 1 }}>
             {value}
           </div>
-          {sub && <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.4)', marginTop: 6 }}>{sub}</div>}
+          {sub && <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.4)', marginTop: 12 }}>{sub}</div>}
         </div>
         <div style={{
           width: 38, height: 38, background: `${color}18`, borderRadius: 10,
@@ -81,10 +81,10 @@ function GitHubHeatmap({ routineChecked }) {
 
   const getColor = (pct) => {
     if (pct === 0) return 'rgba(255,255,255,0.05)';
-    if (pct < 0.25) return 'rgba(0,212,170,0.2)';
-    if (pct < 0.5) return 'rgba(0,212,170,0.4)';
-    if (pct < 0.75) return 'rgba(0,212,170,0.65)';
-    return '#00D4AA';
+    if (pct < 0.25) return 'rgba(31,193,161,0.2)';
+    if (pct < 0.5) return 'rgba(31,193,161,0.4)';
+    if (pct < 0.75) return 'rgba(31,193,161,0.65)';
+    return '#1FC1A1';
   };
 
   return (
@@ -113,7 +113,7 @@ function GitHubHeatmap({ routineChecked }) {
                 style={{
                   width: 14, height: 14, borderRadius: 2,
                   background: getColor(day.pct),
-                  border: day.isToday ? '1px solid rgba(0,212,170,0.8)' : 'none',
+                  border: day.isToday ? '1px solid rgba(31,193,161,0.8)' : 'none',
                   cursor: 'default',
                   transition: 'transform 0.1s',
                 }}
@@ -260,10 +260,10 @@ function DueReviewCard() {
   if (due.length === 0 && upcoming === 0) return null;
 
   return (
-    <div className="glass-card" style={{ padding: 24, marginBottom: 20, border: '1px solid rgba(139,92,246,0.2)' }}>
+    <div className="glass-card" style={{ padding: 24, marginBottom: 20, border: '1px solid rgba(153,123,224,0.2)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <RotateCcw size={15} color={PURPLE} />
-        <span style={{ fontSize: 11, color: PURPLE, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>Spaced Review</span>
+        <span style={{ fontSize: 11, color: PURPLE, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>Spaced review</span>
       </div>
       <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 18, color: '#E2E8F0', marginBottom: 12 }}>
         {due.length > 0 ? `${due.length} framework${due.length > 1 ? 's' : ''} due for review` : 'All caught up'}
@@ -273,12 +273,12 @@ function DueReviewCard() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {due.slice(0, 5).map(item => (
-            <div key={item.hash} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 14px' }}>
+            <div key={item.hash} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(153,123,224,0.05)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 14px' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, color: '#E2E8F0', fontWeight: 600 }}>{item.title || item.snippet.slice(0, 56)}</div>
                 <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.45)' }}>{item.game === 'case' ? 'Case Framework' : 'Logic Puzzle'} · reviewed {item.reps}×</div>
               </div>
-              <button onClick={() => { markReviewed(item.hash); force(n => n + 1); }} style={{ background: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontSize: 12, color: PURPLE, fontWeight: 600 }}>
+              <button onClick={() => { markReviewed(item.hash); force(n => n + 1); }} style={{ background: 'rgba(153,123,224,0.12)', border: '1px solid rgba(153,123,224,0.3)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontSize: 12, color: PURPLE, fontWeight: 600 }}>
                 Reviewed
               </button>
             </div>
@@ -326,7 +326,7 @@ function ThisWeekPanel({ state }) {
 
   return (
     <div className="glass-card" style={{ padding: 24, marginBottom: 20 }}>
-      <div style={{ fontSize: 11, color: TEAL, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>This Week</div>
+      <div style={{ fontSize: 11, color: TEAL, textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>This week</div>
       <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 18, color: '#E2E8F0', marginBottom: 16 }}>
         Unified Adherence — Prep · Diet · Routine
       </div>
@@ -465,16 +465,16 @@ function WeeklySummary({ gameHistory, state }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
         {[
-          { label: 'Games Played', value: totalGames, color: TEAL },
-          { label: 'Avg Score', value: totalGames ? `${avgScore}%` : '—', color: avgScore >= 70 ? GREEN : avgScore >= 50 ? AMBER : RED },
-          { label: 'Day Streak', value: state.streak, color: AMBER },
+          { label: 'Games played', value: totalGames, color: TEAL },
+          { label: 'Average score', value: totalGames ? `${avgScore}%` : '—', color: avgScore >= 70 ? GREEN : avgScore >= 50 ? AMBER : RED },
+          { label: 'Day streak', value: state.streak, color: AMBER },
           { label: 'XP This Week', value: `+${weekGames.reduce((a, g) => a + (g.xpEarned || 0), 0)}`, color: PURPLE },
         ].map(s => (
           <div key={s.label} style={{ padding: '12px', background: 'rgba(255,255,255,0.04)', borderRadius: 8 }}>
             <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 20, fontWeight: 700, color: s.color }}>
               {s.value}
             </div>
-            <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', marginTop: 3 }}>{s.label}</div>
+            <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', marginTop: 11 }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -485,8 +485,8 @@ function WeeklySummary({ gameHistory, state }) {
         </div>
         <div style={{
           fontSize: 13, color: 'rgba(226,232,240,0.8)', lineHeight: 1.6,
-          padding: '10px 12px', background: 'rgba(0,212,170,0.06)', borderRadius: 8,
-          borderLeft: '2px solid rgba(0,212,170,0.35)',
+          padding: '10px 12px', background: 'rgba(31,193,161,0.06)', borderRadius: 8,
+          borderLeft: '2px solid rgba(31,193,161,0.35)',
         }}>
           {recommendations[0]}
         </div>
@@ -500,7 +500,7 @@ function WeeklySummary({ gameHistory, state }) {
         }}
         style={{
           marginTop: 12, padding: '8px 16px', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600,
-          background: 'rgba(0,212,170,0.1)', border: '1px solid rgba(0,212,170,0.25)', color: '#00D4AA',
+          background: 'rgba(31,193,161,0.1)', border: '1px solid rgba(31,193,161,0.25)', color: '#1FC1A1',
         }}
       >
         📋 Share Your Stats
@@ -628,7 +628,7 @@ function WeightProteinChart({ weightLog, proteinLog }) {
             ].map(s => (
               <div key={s.label} style={{ padding: 12, background: 'rgba(255,255,255,0.04)', borderRadius: 8 }}>
                 <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 19, fontWeight: 700, color: s.color }}>{s.value}</div>
-                <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', marginTop: 3 }}>{s.label}</div>
+                <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)', marginTop: 11 }}>{s.label}</div>
               </div>
             ))}
           </div>
@@ -653,7 +653,7 @@ function WeightProteinChart({ weightLog, proteinLog }) {
             ))}
           </div>
 
-          <div style={{ marginTop: 12, fontSize: 12.5, color: 'rgba(226,232,240,0.7)', padding: '10px 12px', background: 'rgba(245,158,11,0.06)', borderRadius: 8, borderLeft: '2px solid rgba(245,158,11,0.35)', lineHeight: 1.5 }}>
+          <div style={{ marginTop: 12, fontSize: 12.5, color: 'rgba(226,232,240,0.7)', padding: '10px 12px', background: 'rgba(229,162,46,0.06)', borderRadius: 8, borderLeft: '2px solid rgba(229,162,46,0.35)', lineHeight: 1.5 }}>
             Avg protein <strong style={{ color: AMBER }}>{avgProtein}g/day</strong> · hit the {DAILY_TARGETS.protein_g}g target on <strong style={{ color: proteinHitRate >= 70 ? GREEN : AMBER }}>{proteinHitRate}%</strong> of logged days.
           </div>
         </>
@@ -726,7 +726,7 @@ function AttendancePanel() {
                   <span style={{
                     fontSize: 10.5, fontWeight: 700, borderRadius: 4, padding: '1px 7px',
                     color: s.missesLeft > 1 ? GREEN : s.missesLeft >= 0 ? AMBER : RED,
-                    background: s.missesLeft > 1 ? 'rgba(16,185,129,0.1)' : s.missesLeft >= 0 ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
+                    background: s.missesLeft > 1 ? 'rgba(47,177,134,0.1)' : s.missesLeft >= 0 ? 'rgba(229,162,46,0.1)' : 'rgba(222,94,94,0.1)',
                   }}>
                     {s.missesLeft >= 0 ? `can miss ${s.missesLeft} more` : `${-s.missesLeft} over budget`}
                   </span>
@@ -772,12 +772,12 @@ function LevelBadge({ levelInfo, xp }) {
   const pct = levelInfo.nextXP ? Math.round((xp / levelInfo.nextXP) * 100) : 100;
 
   return (
-    <div className="glass-card" style={{ padding: 24, background: 'linear-gradient(135deg, rgba(0,212,170,0.08), rgba(0,0,0,0))' }}>
+    <div className="glass-card" style={{ padding: 24, background: 'linear-gradient(135deg, rgba(31,193,161,0.08), rgba(0,0,0,0))' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <div style={{
           width: 72, height: 72, borderRadius: 16,
-          background: 'linear-gradient(135deg, rgba(0,212,170,0.2), rgba(0,212,170,0.05))',
-          border: '2px solid rgba(0,212,170,0.3)',
+          background: 'linear-gradient(135deg, rgba(31,193,161,0.2), rgba(31,193,161,0.05))',
+          border: '2px solid rgba(31,193,161,0.3)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         }}>
           <Star size={24} color={TEAL} />
@@ -790,12 +790,12 @@ function LevelBadge({ levelInfo, xp }) {
             {levelInfo.title}
           </div>
           <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.5)', marginBottom: 10 }}>
-            {xp.toLocaleString()} XP · {levelInfo.nextXP ? `${(levelInfo.nextXP - xp).toLocaleString()} to Level ${levelInfo.level + 1}` : 'Max Level'}
+            {xp.toLocaleString()} XP · {levelInfo.nextXP ? `${(levelInfo.nextXP - xp).toLocaleString()} to level ${levelInfo.level + 1}` : 'Max level'}
           </div>
           <div style={{ background: 'rgba(255,255,255,0.08)', height: 6, borderRadius: 3, overflow: 'hidden' }}>
             <div style={{
               width: `${pct}%`, height: '100%',
-              background: 'linear-gradient(90deg, #00D4AA, #00F0C0)',
+              background: 'linear-gradient(90deg, #1FC1A1, #00F0C0)',
               borderRadius: 3, transition: 'width 1s ease',
             }} />
           </div>
@@ -808,7 +808,7 @@ function LevelBadge({ levelInfo, xp }) {
 function AchievementsSection({ achievements }) {
   return (
     <div className="glass-card" style={{ padding: 24, marginBottom: 20 }}>
-      <div style={{ fontSize: 11, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>
+      <div style={{ fontSize: 11, color: '#E5A22E', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>
         Achievements
       </div>
       <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 18, color: '#E2E8F0', marginBottom: 16 }}>
@@ -820,8 +820,8 @@ function AchievementsSection({ achievements }) {
           return (
             <div key={a.id} style={{
               padding: '14px 12px',
-              background: unlocked ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${unlocked ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.07)'}`,
+              background: unlocked ? 'rgba(229,162,46,0.08)' : 'rgba(255,255,255,0.03)',
+              border: `1px solid ${unlocked ? 'rgba(229,162,46,0.25)' : 'rgba(255,255,255,0.07)'}`,
               borderRadius: 10,
               textAlign: 'center',
               opacity: unlocked ? 1 : 0.5,
@@ -829,9 +829,9 @@ function AchievementsSection({ achievements }) {
               transition: 'all 0.2s',
             }}>
               <div style={{ fontSize: 28, marginBottom: 6 }}>{a.icon}</div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: unlocked ? '#F59E0B' : 'rgba(226,232,240,0.5)', marginBottom: 2 }}>{a.name}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: unlocked ? '#E5A22E' : 'rgba(226,232,240,0.5)', marginBottom: 2 }}>{a.name}</div>
               <div style={{ fontSize: 10, color: 'rgba(226,232,240,0.4)', lineHeight: 1.4 }}>{a.desc}</div>
-              {unlocked && <div style={{ fontSize: 10, color: '#F59E0B', marginTop: 4 }}>+{a.xpBonus} XP</div>}
+              {unlocked && <div style={{ fontSize: 10, color: '#E5A22E', marginTop: 4 }}>+{a.xpBonus} XP</div>}
             </div>
           );
         })}
@@ -852,7 +852,7 @@ export default function ProgressTracker() {
         <div style={{ marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <BarChart3 size={20} color={TEAL} />
-            <h1 className="section-title" style={{ fontSize: 36 }}>Progress Tracker</h1>
+            <h1 className="section-title" style={{ fontSize: 36 }}>Progress tracker</h1>
           </div>
           <p style={{ color: 'rgba(226,232,240,0.5)', fontSize: 14 }}>
             Your complete analytics dashboard. Track performance trends and identify skill gaps.
@@ -864,10 +864,10 @@ export default function ProgressTracker() {
 
         {/* Top stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, margin: '20px 0' }}>
-          <StatCard icon={Trophy} label="Games Played" value={state.gamesPlayedTotal || 0} sub="all time" color={TEAL} />
-          <StatCard icon={Flame} label="Current Streak" value={state.streak || 0} sub={`Best: ${Math.max(state.streak || 0, state.longestStreak || 0)} days`} color={AMBER} />
+          <StatCard icon={Trophy} label="Games played" value={state.gamesPlayedTotal || 0} sub="all time" color={TEAL} />
+          <StatCard icon={Flame} label="Current streak" value={state.streak || 0} sub={`Best: ${Math.max(state.streak || 0, state.longestStreak || 0)} days`} color={AMBER} />
           <StatCard icon={Zap} label="Total XP" value={(state.xp || 0).toLocaleString()} sub="earned" color={PURPLE} />
-          <StatCard icon={Calendar} label="Days Active" value={Object.keys(routineChecked).reduce((s, k) => { s.add(k.split('_')[0]); return s; }, new Set()).size} sub="unique days" color={GREEN} />
+          <StatCard icon={Calendar} label="Days active" value={Object.keys(routineChecked).reduce((s, k) => { s.add(k.split('_')[0]); return s; }, new Set()).size} sub="unique days" color={GREEN} />
         </div>
 
         {/* Class attendance */}
@@ -910,8 +910,8 @@ export default function ProgressTracker() {
         {gameHistory.length === 0 && (
           <div style={{
             marginTop: 20, padding: '24px',
-            background: 'rgba(0,212,170,0.06)', borderRadius: 12,
-            border: '1px solid rgba(0,212,170,0.15)', textAlign: 'center',
+            background: 'rgba(31,193,161,0.06)', borderRadius: 12,
+            border: '1px solid rgba(31,193,161,0.15)', textAlign: 'center',
           }}>
             <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 20, color: '#E2E8F0', marginBottom: 8 }}>
               No game data yet

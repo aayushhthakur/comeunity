@@ -70,13 +70,13 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v5';
+export const PROMPT_VERSION = 'ask-v6';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
 export const KINDS = {
   explain: 'It asks what something is or why. Open with a one-sentence definition or direct answer, then the rule or reasoning behind it, then what it means in practice.',
-  'how-to': 'It asks how to do something. Say in one sentence what the method achieves, then give the steps in order.',
+  'how-to': 'It asks how to do something. Open with a sentence that names the approach and what it gets you, in the subject\'s own words (never "The method"), then give the steps in order.',
   compare: 'It asks about two or more things together. Say what the passages say about each, citing each, then say plainly where they agree and where they differ.',
   example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
   judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
@@ -95,7 +95,7 @@ Write to the student as "you", in 3 to ${config.ask.maxSentences} plain sentence
 Draw on every passage that helps answer the question, from each document that does. Leave out passages that do not bear on it, and never add a sentence only to mention a source.
 After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject.
 The professor's course material is what the student's class teaches. When a professor passage answers part of the question, use it and cite it like any other passage; do not announce what it adds.
-If the passages do not answer the question, return an empty answer.${kind ? `
+Answer only the question asked. If the passages do not answer it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never say what the passages lack and then go on to other material.${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
@@ -119,6 +119,9 @@ export function recentTurns(db: DB, userId: number): Turn[] {
 async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[], kind: Kind | null) {
   const out = await chat<{ answer?: string; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier, kind), fast: true });
   const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
+  // An empty answer, or one that opens by saying the passages do not answer, is the
+  // writer declining; what follows such an opening is padding from other passages.
+  if (!answer || declines(answer)) return { answer: '', cited: [], declined: true };
   const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
   // Every passage the answer points at is listed, whether or not the model also listed it:
   // first the numbers in the answer, in order, then any the model listed without using.
@@ -141,8 +144,16 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     const kept = [...new Set((run.match(/\d+/g) ?? []).map(n => renumber.get(Number(n))).filter((n): n is number => n !== undefined))].sort((x, y) => x - y);
     return kept.length ? `[${kept.join(', ')}]` : '';
   });
-  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited };
+  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, declined: false };
 }
+
+// A first sentence about "the passages" with a "not" in it: "The provided passages do not
+// state…", "You cannot work that out from the passages." An answer speaks of the subject,
+// never of the passages.
+const declines = (answer: string) => {
+  const first = answer.split(/(?<=[.!?])\s+/)[0];
+  return /\bpassages?\b/i.test(first) && /\b(not|cannot|can't|don't|doesn't|no|none|never)\b/i.test(first);
+};
 
 // The only way a student reaches the generic and professor lakes: ask, and get an
 // answer that names its sources and quotes a line of each. What the answer cites
@@ -253,14 +264,20 @@ export async function ask(
 
   let answeredBy: AskResult['answeredBy'] = 'none';
   let result = { answer: '', cited: [] as { hit: RetrievalHit; quote: string }[] };
+  // The writer read the passages and found they do not answer the question: nothing is
+  // quoted in its place, so a near miss is declined rather than answered from loose matches.
+  let declined = false;
   const prompted = hits.length && chat;
   if (prompted) {
     // A reply that is not valid JSON is asked for again; after that the answer is quoted.
     for (let attempt = 1; attempt <= config.ask.writerAttempts; attempt++) {
       try {
-        result = await llmAnswer(reading.question, hits, chat, earlier, reading.kind);
-        if (result.answer && result.cited.length) answeredBy = 'gemini';
-        else notes.push(result.answer ? 'The answer cited no passage.' : 'The model returned an empty answer.');
+        const written = await llmAnswer(reading.question, hits, chat, earlier, reading.kind);
+        result = written;
+        declined = written.declined;
+        if (declined) notes.push('The model found the passages do not answer the question.');
+        else if (result.answer && result.cited.length) answeredBy = 'gemini';
+        else notes.push('The answer cited no passage.');
         break;
       } catch (err) {
         notes.push((err as Error).message);
@@ -268,7 +285,7 @@ export async function ask(
     }
   }
   const answered = Date.now();
-  if (hits.length && answeredBy === 'none') {
+  if (hits.length && answeredBy === 'none' && !declined) {
     result = offlineAnswer(question, hits);
     if (result.cited.length) answeredBy = 'offline';
   }

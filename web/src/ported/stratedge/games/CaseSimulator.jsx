@@ -43,9 +43,9 @@ import InsightSphere from '../components/InsightSphere';
 /** Band pill colours, keyed by the tone caseScore assigns. */
 const BAND_TONE = {
   gold:  { bg: 'rgba(234,179,8,0.15)',   fg: '#EAB308' },
-  green: { bg: 'rgba(16,185,129,0.15)',  fg: '#10B981' },
-  amber: { bg: 'rgba(245,158,11,0.15)',  fg: '#F59E0B' },
-  red:   { bg: 'rgba(239,68,68,0.15)',   fg: '#EF4444' },
+  green: { bg: 'rgba(47,177,134,0.15)',  fg: '#2FB186' },
+  amber: { bg: 'rgba(229,162,46,0.15)',  fg: '#E5A22E' },
+  red:   { bg: 'rgba(222,94,94,0.15)',   fg: '#DE5E5E' },
 };
 
 const STATE_KEY = 'se_casesim_state';
@@ -497,11 +497,11 @@ export default function CaseSimulator({ onComplete }) {
   if (!hasGeminiKey()) {
     return (
       <div className="glass-card" style={{ padding: 32, textAlign: 'center' }}>
-        <AlertCircle size={32} style={{ color: '#F59E0B', margin: '0 auto 12px' }} />
+        <AlertCircle size={32} style={{ color: '#E5A22E', margin: '0 auto 12px' }} />
         <div style={{ fontSize: 15, fontWeight: 700, color: '#E2E8F0', marginBottom: 6 }}>Gemini key not configured</div>
         <div style={{ fontSize: 12.5, color: 'rgba(226,232,240,0.5)', lineHeight: 1.6, maxWidth: 460, margin: '0 auto' }}>
           This game reads your casebook PDF directly, which needs Gemini — Groq's models can't read PDFs.
-          Add <code style={{ color: '#00D4AA' }}>VITE_GEMINI_API_KEY</code> to <code>.env.local</code> and restart.
+          Add <code style={{ color: '#1FC1A1' }}>VITE_GEMINI_API_KEY</code> to <code>.env.local</code> and restart.
         </div>
       </div>
     );
@@ -511,7 +511,7 @@ export default function CaseSimulator({ onComplete }) {
     return <div style={{ padding: 60, textAlign: 'center', color: 'rgba(226,232,240,0.4)' }}><Loader2 size={28} className="animate-spin" /></div>;
   }
 
-  const bar = alignment > 70 ? '#10B981' : alignment > 40 ? '#F59E0B' : '#EF4444';
+  const bar = alignment > 70 ? '#2FB186' : alignment > 40 ? '#E5A22E' : '#DE5E5E';
   const bars = signalBars(align);
   // Derived, not fetched — the firm panels are a view of the rubric.
   const lenses = evaluation ? deriveFirmLenses(evaluation) : null;
@@ -522,7 +522,7 @@ export default function CaseSimulator({ onComplete }) {
       <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} style={{ display: 'none' }} />
 
       {error && (
-        <div className="glass-card" style={{ padding: '10px 14px', marginBottom: 14, border: '1px solid rgba(239,68,68,0.3)', color: '#EF4444', fontSize: 12.5 }}>{error}</div>
+        <div className="glass-card" style={{ padding: '10px 14px', marginBottom: 14, border: '1px solid rgba(222,94,94,0.3)', color: '#DE5E5E', fontSize: 12.5 }}>{error}</div>
       )}
 
       {/* IDLE */}
@@ -541,8 +541,8 @@ export default function CaseSimulator({ onComplete }) {
               longer replaces anything, and switching costs you nothing. */}
           {activeBook ? (
             <div style={{ marginBottom: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 14, background: 'rgba(0,212,170,0.05)', borderRadius: 10, border: '1px solid rgba(0,212,170,0.22)' }}>
-                <FileText size={20} style={{ color: '#00D4AA', flexShrink: 0 }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 14, background: 'rgba(31,193,161,0.05)', borderRadius: 10, border: '1px solid rgba(31,193,161,0.22)' }}>
+                <FileText size={20} style={{ color: '#1FC1A1', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 650, color: '#E2E8F0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeBook.name}</div>
                   <div style={{ fontSize: 10.5, color: 'rgba(226,232,240,0.4)' }}>
@@ -568,7 +568,7 @@ export default function CaseSimulator({ onComplete }) {
                         key={b.id}
                         style={{
                           display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
-                          background: isActive ? 'rgba(0,212,170,0.07)' : 'transparent',
+                          background: isActive ? 'rgba(31,193,161,0.07)' : 'transparent',
                           borderBottom: '1px solid rgba(255,255,255,0.05)',
                         }}
                       >
@@ -576,7 +576,7 @@ export default function CaseSimulator({ onComplete }) {
                           onClick={() => selectBook(b.id)}
                           style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}
                         >
-                          <div style={{ fontSize: 12.5, fontWeight: isActive ? 700 : 500, color: isActive ? '#00D4AA' : '#E2E8F0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: 12.5, fontWeight: isActive ? 700 : 500, color: isActive ? '#1FC1A1' : '#E2E8F0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {isActive ? '● ' : ''}{b.name}
                           </div>
                           <div style={{ fontSize: 10, color: 'rgba(226,232,240,0.35)' }}>
@@ -596,7 +596,7 @@ export default function CaseSimulator({ onComplete }) {
                   <button
                     onClick={() => fileRef.current?.click()}
                     disabled={loading}
-                    style={{ width: '100%', padding: '10px 12px', background: 'rgba(255,255,255,0.03)', border: 'none', color: '#00D4AA', cursor: 'pointer', fontSize: 11.5, fontWeight: 650, fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                    style={{ width: '100%', padding: '10px 12px', background: 'rgba(255,255,255,0.03)', border: 'none', color: '#1FC1A1', cursor: 'pointer', fontSize: 11.5, fontWeight: 650, fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                   >
                     {loading ? <><Loader2 size={13} className="animate-spin" /> Reading…</> : <><Upload size={13} /> Add another casebook</>}
                   </button>
@@ -609,14 +609,14 @@ export default function CaseSimulator({ onComplete }) {
               style={{ position: 'relative', padding: 34, border: '2px dashed rgba(255,255,255,0.14)', borderRadius: 12, textAlign: 'center', cursor: 'pointer', marginBottom: 18 }}
             >
               <BorderTrail active={loading} radius={12} size={110} duration={3} />
-              {loading ? <Loader2 size={26} className="animate-spin" style={{ color: '#00D4AA' }} /> : <Upload size={26} style={{ color: 'rgba(226,232,240,0.4)' }} />}
+              {loading ? <Loader2 size={26} className="animate-spin" style={{ color: '#1FC1A1' }} /> : <Upload size={26} style={{ color: 'rgba(226,232,240,0.4)' }} />}
               <div style={{ fontSize: 13, color: '#E2E8F0', marginTop: 10, fontWeight: 600 }}>{loading ? 'Reading…' : 'Upload your casebook'}</div>
               <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.35)', marginTop: 3 }}>PDF · stays on this device</div>
             </div>
           )}
 
           <button className="btn-primary" style={{ width: '100%', padding: 13 }} disabled={!activeBook || loading} onClick={() => begin(false)}>
-            {loading ? 'Starting…' : <>Start Interview <ArrowRight size={14} style={{ verticalAlign: -2 }} /></>}
+            {loading ? 'Starting…' : <>Start interview <ArrowRight size={14} style={{ verticalAlign: -2 }} /></>}
           </button>
         </div>
       )}
@@ -633,7 +633,7 @@ export default function CaseSimulator({ onComplete }) {
               <div style={{ width: `${alignment}%`, height: '100%', background: bar, transition: 'width .4s, background .4s' }} />
             </div>
             {alignment < 45 && (
-              <div style={{ fontSize: 10.5, color: '#F59E0B', marginTop: 5 }}>Below 30 the interview terminates.</div>
+              <div style={{ fontSize: 10.5, color: '#E5A22E', marginTop: 5 }}>Below 30 the interview terminates.</div>
             )}
 
             {/* The three signals the number is computed from. A score that moves
@@ -650,7 +650,7 @@ export default function CaseSimulator({ onComplete }) {
                     <div style={{
                       width: `${s.pct ?? 0}%`,
                       height: '100%',
-                      background: s.pct === null ? 'transparent' : s.pct >= 80 ? '#10B981' : s.pct >= 50 ? '#F59E0B' : '#EF4444',
+                      background: s.pct === null ? 'transparent' : s.pct >= 80 ? '#2FB186' : s.pct >= 50 ? '#E5A22E' : '#DE5E5E',
                       transition: 'width .4s, background .4s',
                     }} />
                   </div>
@@ -678,7 +678,7 @@ export default function CaseSimulator({ onComplete }) {
                     : 'Reading the casebook and picking a case. This usually takes 15–30 seconds.'}
                 </div>
                 {retryNote && (
-                  <div style={{ marginTop: 8, fontSize: 11, color: '#F59E0B' }}>{retryNote}</div>
+                  <div style={{ marginTop: 8, fontSize: 11, color: '#E5A22E' }}>{retryNote}</div>
                 )}
               </div>
             )}
@@ -686,8 +686,8 @@ export default function CaseSimulator({ onComplete }) {
               <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
                 <div style={{
                   maxWidth: '82%', padding: '11px 14px', borderRadius: 12, fontSize: 12.5, lineHeight: 1.6, whiteSpace: 'pre-wrap',
-                  background: m.role === 'user' ? 'rgba(0,212,170,0.12)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${m.role === 'user' ? 'rgba(0,212,170,0.25)' : 'rgba(255,255,255,0.08)'}`,
+                  background: m.role === 'user' ? 'rgba(31,193,161,0.12)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${m.role === 'user' ? 'rgba(31,193,161,0.25)' : 'rgba(255,255,255,0.08)'}`,
                   color: '#E2E8F0',
                 }}>
                   {/* No stripping: turns arrive as structured JSON, so `reply`
@@ -738,11 +738,11 @@ export default function CaseSimulator({ onComplete }) {
           )}
 
           {evalError && !loading && (
-            <div className="glass-card" style={{ padding: 20, border: '1px solid rgba(239,68,68,0.3)' }}>
+            <div className="glass-card" style={{ padding: 20, border: '1px solid rgba(222,94,94,0.3)' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                <AlertCircle size={18} style={{ color: '#EF4444', flexShrink: 0, marginTop: 2 }} />
+                <AlertCircle size={18} style={{ color: '#DE5E5E', flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#EF4444', marginBottom: 4 }}>Not scored</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#DE5E5E', marginBottom: 4 }}>Not scored</div>
                   <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', lineHeight: 1.6 }}>{evalError}</div>
                   <button className="btn-secondary" style={{ marginTop: 12, fontSize: 11.5, padding: '6px 14px' }} onClick={() => runScoring(messages, align, factSheet)}>Rerun scoring</button>
                 </div>
@@ -783,7 +783,7 @@ export default function CaseSimulator({ onComplete }) {
                 {/* Terminated cases are scored out of 13, not 16, and get no
                     band — every band assumes all sixteen were on the table. */}
                 {evaluation.terminated && (
-                  <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', fontSize: 11.5, color: 'rgba(226,232,240,0.7)', lineHeight: 1.6 }}>
+                  <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 8, background: 'rgba(222,94,94,0.08)', border: '1px solid rgba(222,94,94,0.2)', fontSize: 11.5, color: 'rgba(226,232,240,0.7)', lineHeight: 1.6 }}>
                     The interview ended before you could conclude, so Conclude is not scored and this is out of {evaluation.outOf}, not {TOTAL_MAX}. No band is shown — the bands assume you reached the end.
                   </div>
                 )}
@@ -815,7 +815,7 @@ export default function CaseSimulator({ onComplete }) {
 
                         {!notReached && (
                           <div style={{ height: 4, background: 'rgba(255,255,255,0.06)', borderRadius: 99, overflow: 'hidden', marginBottom: 8 }}>
-                            <div style={{ width: `${pct}%`, height: '100%', background: pct >= 80 ? '#10B981' : pct >= 50 ? '#F59E0B' : '#EF4444', transition: 'width .4s' }} />
+                            <div style={{ width: `${pct}%`, height: '100%', background: pct >= 80 ? '#2FB186' : pct >= 50 ? '#E5A22E' : '#DE5E5E', transition: 'width .4s' }} />
                           </div>
                         )}
 
@@ -831,9 +831,9 @@ export default function CaseSimulator({ onComplete }) {
                             return (
                               <span key={ek} style={{
                                 fontSize: 9.5, padding: '2.5px 7px', borderRadius: 99,
-                                background: notReached ? 'rgba(255,255,255,0.03)' : on ? 'rgba(16,185,129,0.13)' : 'rgba(255,255,255,0.04)',
-                                color: notReached ? 'rgba(226,232,240,0.25)' : on ? '#10B981' : 'rgba(226,232,240,0.35)',
-                                border: `1px solid ${!notReached && on ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.06)'}`,
+                                background: notReached ? 'rgba(255,255,255,0.03)' : on ? 'rgba(47,177,134,0.13)' : 'rgba(255,255,255,0.04)',
+                                color: notReached ? 'rgba(226,232,240,0.25)' : on ? '#2FB186' : 'rgba(226,232,240,0.35)',
+                                border: `1px solid ${!notReached && on ? 'rgba(47,177,134,0.25)' : 'rgba(255,255,255,0.06)'}`,
                               }}>
                                 {!notReached && on ? '✓ ' : ''}{EVIDENCE_LABEL[ek]}
                               </span>
@@ -857,7 +857,7 @@ export default function CaseSimulator({ onComplete }) {
                     The moment that mattered
                   </div>
                   {evaluation.momentThatMattered.quote && (
-                    <div style={{ paddingLeft: 14, borderLeft: '2px solid rgba(0,212,170,0.4)', fontSize: 13, color: '#E2E8F0', fontStyle: 'italic', lineHeight: 1.6, marginBottom: 10 }}>
+                    <div style={{ paddingLeft: 14, borderLeft: '2px solid rgba(31,193,161,0.4)', fontSize: 13, color: '#E2E8F0', fontStyle: 'italic', lineHeight: 1.6, marginBottom: 10 }}>
                       “{evaluation.momentThatMattered.quote}”
                     </div>
                   )}
@@ -882,7 +882,7 @@ export default function CaseSimulator({ onComplete }) {
                     ['Off your tree', counts.offStructure, counts.offStructure > 0],
                   ].map(([label, n, bad]) => (
                     <div key={label} style={{ padding: '11px 12px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8 }}>
-                      <div style={{ fontSize: 20, fontWeight: 800, color: bad ? '#F59E0B' : '#E2E8F0', lineHeight: 1.2 }}>{n}</div>
+                      <div style={{ fontSize: 20, fontWeight: 800, color: bad ? '#E5A22E' : '#E2E8F0', lineHeight: 1.2 }}>{n}</div>
                       <div style={{ fontSize: 9.5, color: 'rgba(226,232,240,0.4)', marginTop: 2 }}>{label}</div>
                     </div>
                   ))}
@@ -890,8 +890,8 @@ export default function CaseSimulator({ onComplete }) {
               </div>
 
               {evaluation.oneFix && (
-                <div className="glass-card" style={{ padding: 22, border: '1px solid rgba(0,212,170,0.22)' }}>
-                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(0,212,170,0.75)', marginBottom: 9 }}>
+                <div className="glass-card" style={{ padding: 22, border: '1px solid rgba(31,193,161,0.22)' }}>
+                  <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(31,193,161,0.75)', marginBottom: 9 }}>
                     One fix for next time
                   </div>
                   <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.65 }}>{evaluation.oneFix}</div>
@@ -971,11 +971,11 @@ export default function CaseSimulator({ onComplete }) {
               )}
 
               {comparisonError && !comparing && (
-                <div className="glass-card" style={{ padding: 18, border: '1px solid rgba(239,68,68,0.3)' }}>
+                <div className="glass-card" style={{ padding: 18, border: '1px solid rgba(222,94,94,0.3)' }}>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <AlertCircle size={17} style={{ color: '#EF4444', flexShrink: 0, marginTop: 2 }} />
+                    <AlertCircle size={17} style={{ color: '#DE5E5E', flexShrink: 0, marginTop: 2 }} />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#EF4444', marginBottom: 4 }}>Comparison failed</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#DE5E5E', marginBottom: 4 }}>Comparison failed</div>
                       <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', lineHeight: 1.6 }}>{comparisonError}</div>
                       <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.4)', marginTop: 6, lineHeight: 1.55 }}>
                         Your scorecard above is unaffected. Common causes: the casebook handle expired (over 47h old),
@@ -994,9 +994,9 @@ export default function CaseSimulator({ onComplete }) {
               )}
 
               {comparison && !comparing && !comparison.hasDialogue && (
-                <div className="glass-card" style={{ padding: 18, border: '1px solid rgba(245,158,11,0.25)' }}>
+                <div className="glass-card" style={{ padding: 18, border: '1px solid rgba(229,162,46,0.25)' }}>
                   <div style={{ fontSize: 12.5, color: 'rgba(226,232,240,0.65)', lineHeight: 1.6 }}>
-                    <strong style={{ color: '#F59E0B' }}>No comparison available.</strong> This case has a solution outline
+                    <strong style={{ color: '#E5A22E' }}>No comparison available.</strong> This case has a solution outline
                     but no interviewer/candidate dialogue in the casebook, so there's nothing to attribute against.
                     Rather than invent an ideal path and grade you on it, the comparison is skipped.
                   </div>
@@ -1041,7 +1041,7 @@ export default function CaseSimulator({ onComplete }) {
                     <div className="glass-card" style={{ padding: 20 }}>
                       <div style={{ fontSize: 14, fontWeight: 700, color: '#E2E8F0', marginBottom: 4 }}>Where you needed help</div>
                       {worstPhase && (
-                        <div style={{ fontSize: 11.5, color: '#F59E0B', marginBottom: 14 }}>
+                        <div style={{ fontSize: 11.5, color: '#E5A22E', marginBottom: 14 }}>
                           Weakest phase: <strong>{worstPhase}</strong> — least self-generated.
                         </div>
                       )}
@@ -1049,7 +1049,7 @@ export default function CaseSimulator({ onComplete }) {
                         {PHASES.filter(p => phases[p].total > 0).map(p => {
                           const r = phases[p];
                           const seg = [
-                            [r.self, '#00D4AA'], [r.prompted, '#F59E0B'],
+                            [r.self, '#1FC1A1'], [r.prompted, '#E5A22E'],
                             [r.supplied, '#F97316'], [r.missed, '#475569'],
                           ];
                           return (
@@ -1082,8 +1082,8 @@ export default function CaseSimulator({ onComplete }) {
                             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
                               <span style={{ fontSize: 12.5, fontWeight: 650, color: '#E2E8F0' }}>{s.label}</span>
                               <span style={{ fontSize: 9.5, padding: '2px 7px', borderRadius: 4, textTransform: 'uppercase', letterSpacing: '0.05em',
-                                background: s.status === STATE.PROMPTED ? 'rgba(245,158,11,0.15)' : s.status === STATE.SUPPLIED ? 'rgba(249,115,22,0.15)' : 'rgba(71,85,105,0.25)',
-                                color: s.status === STATE.PROMPTED ? '#F59E0B' : s.status === STATE.SUPPLIED ? '#F97316' : '#94A3B8' }}>
+                                background: s.status === STATE.PROMPTED ? 'rgba(229,162,46,0.15)' : s.status === STATE.SUPPLIED ? 'rgba(249,115,22,0.15)' : 'rgba(71,85,105,0.25)',
+                                color: s.status === STATE.PROMPTED ? '#E5A22E' : s.status === STATE.SUPPLIED ? '#F97316' : '#94A3B8' }}>
                                 {s.status === STATE.PROMPTED ? 'after a nudge' : s.status === STATE.SUPPLIED ? 'interviewer supplied' : 'missed'}
                               </span>
                               <span style={{ fontSize: 9.5, color: 'rgba(226,232,240,0.3)' }}>{s.phase}</span>
@@ -1100,7 +1100,7 @@ export default function CaseSimulator({ onComplete }) {
                       <div className="glass-card" style={{ padding: 20 }}>
                         {comparison.extensions.filter(e => e.material).length > 0 && (
                           <>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: '#8B5CF6', marginBottom: 8 }}>Beyond the casebook</div>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: '#997BE0', marginBottom: 8 }}>Beyond the casebook</div>
                             {comparison.extensions.filter(e => e.material).map((e, i) => (
                               <div key={i} style={{ fontSize: 12, color: 'rgba(226,232,240,0.7)', lineHeight: 1.6, marginBottom: 6 }}>
                                 <strong style={{ color: '#E2E8F0' }}>{e.label}</strong> — {e.rationale}
@@ -1110,11 +1110,11 @@ export default function CaseSimulator({ onComplete }) {
                         )}
                         {comparison.unsound.length > 0 && (
                           <>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: '#EF4444', margin: '14px 0 8px' }}>Claims that don't hold</div>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: '#DE5E5E', margin: '14px 0 8px' }}>Claims that don't hold</div>
                             {comparison.unsound.map((u, i) => (
                               <div key={i} style={{ fontSize: 12, color: 'rgba(226,232,240,0.7)', lineHeight: 1.6, marginBottom: 6 }}>
                                 <strong style={{ color: '#E2E8F0' }}>{u.label}</strong>
-                                {u.severity === 'major' && <span style={{ color: '#EF4444', fontSize: 10, marginLeft: 6 }}>MAJOR</span>}
+                                {u.severity === 'major' && <span style={{ color: '#DE5E5E', fontSize: 10, marginLeft: 6 }}>MAJOR</span>}
                                 <br />{u.why}
                               </div>
                             ))}
@@ -1161,7 +1161,7 @@ export default function CaseSimulator({ onComplete }) {
                     <div key={i} style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)', marginBottom: 8 }}>
                       <div style={{ fontSize: 12.5, fontWeight: 650, color: '#E2E8F0', marginBottom: 4 }}>{p.title}</div>
                       <div style={{ fontSize: 11.5, color: 'rgba(226,232,240,0.6)', lineHeight: 1.55 }}>{p.prompt}</div>
-                      <div style={{ fontSize: 11, color: '#00D4AA', marginTop: 5 }}>{p.objective}</div>
+                      <div style={{ fontSize: 11, color: '#1FC1A1', marginTop: 5 }}>{p.objective}</div>
                     </div>
                   ))}
                 </div>

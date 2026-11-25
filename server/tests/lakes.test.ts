@@ -286,6 +286,17 @@ describe('ask', () => {
     expect(log.error).toBe('model down · model down');
   });
 
+  it('declines, quoting nothing, when the writer finds the passages do not answer the question', async () => {
+    for (const answer of ['', 'The provided passages do not state how long that takes. Growth has four sources [1].',
+      'you should not pay that because the passages do not give it [1, 2]. Growth has four sources [1].',
+      'You cannot determine that based on the provided passages. [1] Growth has four sources [2].']) {
+      const chat = (async () => ({ answer, citations: [{ passage: 1, quote: '' }] })) as any;
+      const result = await ask(db, 1, PRICING, { embedder: localEmbedder, chat, newTopic: true });
+      expect(result.answeredBy).toBe('none');
+      expect(result.citations).toEqual([]);
+    }
+  });
+
   it('searches with the backup model when the embedding model cannot be reached, and by shared words without one', async () => {
     const lake = openDb(':memory:');
     await seedAll(lake, { embedder: localEmbedder, cachePath: null, admin: false });

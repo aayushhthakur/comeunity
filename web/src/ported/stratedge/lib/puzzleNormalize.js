@@ -3,10 +3,10 @@
 // caseLeakage.js and estimationScoring.js).
 
 export const TYPE_COLORS = {
-  A: '#00D4AA',
-  B: '#8B5CF6',
-  C: '#F59E0B',
-  D: '#3B82F6',
+  A: '#1FC1A1',
+  B: '#997BE0',
+  C: '#E5A22E',
+  D: '#5C8FE0',
 };
 
 export const TYPE_LABELS = {

@@ -21,7 +21,7 @@ function alpha(hex, a) {
   const h = String(hex).replace('#', '');
   const v = h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
   const n = parseInt(v, 16);
-  if (Number.isNaN(n)) return `rgba(0,212,170,${a})`;
+  if (Number.isNaN(n)) return `rgba(31,193,161,${a})`;
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
@@ -30,7 +30,7 @@ const MASK = 'linear-gradient(transparent, transparent), linear-gradient(#000, #
 export default function BorderTrail({
   active = true,
   size = 90,
-  color = '#00D4AA',
+  color = '#1FC1A1',
   duration = 3.2,
   repeat = Infinity,
   radius = 12,

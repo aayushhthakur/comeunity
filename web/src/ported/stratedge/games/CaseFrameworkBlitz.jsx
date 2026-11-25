@@ -8,7 +8,7 @@ import { matchElements, normalizeTokens } from '../lib/reasoningMatch';
 import { itemXP, streakBonus } from '../lib/xpModel';
 import { excludeLeaking } from '../lib/caseLeakage';
 
-const DIFFICULTY_COLORS = { Easy: '#10B981', Medium: '#F59E0B', Hard: '#EF4444' };
+const DIFFICULTY_COLORS = { Easy: '#2FB186', Medium: '#E5A22E', Hard: '#DE5E5E' };
 const TIME_LIMITS = { Easy: 45, Medium: 35, Hard: 25 };
 
 function MultiplierBadge({ streak, bonus }) {
@@ -17,12 +17,12 @@ function MultiplierBadge({ streak, bonus }) {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 5,
       padding: '4px 10px', borderRadius: 20,
-      background: 'rgba(245,158,11,0.12)',
-      border: '1px solid rgba(245,158,11,0.3)',
+      background: 'rgba(229,162,46,0.12)',
+      border: '1px solid rgba(229,162,46,0.3)',
       animation: streak > 0 ? 'pulse 1.5s ease infinite' : 'none',
     }}>
-      <Flame size={13} color="#F59E0B" />
-      <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, fontWeight: 700, color: '#F59E0B' }}>
+      <Flame size={13} color="#E5A22E" />
+      <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, fontWeight: 700, color: '#E5A22E' }}>
         {streak} streak · {bonus.toFixed(2)}× XP
       </span>
     </div>
@@ -31,7 +31,7 @@ function MultiplierBadge({ streak, bonus }) {
 
 function ScoreDisplay({ score, maxScore }) {
   const pct = Math.round((score / maxScore) * 100);
-  const color = pct >= 80 ? '#10B981' : pct >= 60 ? '#F59E0B' : '#EF4444';
+  const color = pct >= 80 ? '#2FB186' : pct >= 60 ? '#E5A22E' : '#DE5E5E';
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 48, fontWeight: 700, color, lineHeight: 1 }}>
@@ -193,7 +193,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
     }
   }, [currentIdx, scenarioQueue.length, scores, selectedDiff, addXP, recordGameResult, onComplete, timeLimit, totalXPEarned]);
 
-  const timerColor = timeLeft > timeLimit * 0.6 ? '#10B981' : timeLeft > timeLimit * 0.3 ? '#F59E0B' : '#EF4444';
+  const timerColor = timeLeft > timeLimit * 0.6 ? '#2FB186' : timeLeft > timeLimit * 0.3 ? '#E5A22E' : '#DE5E5E';
 
   // ── SELECT PHASE ──────────────────────────────────────────────────────────────
   if (phase === 'select') {
@@ -228,17 +228,17 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
           </div>
 
           {/* Streak bonus explanation */}
-          <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)', borderRadius: 10, padding: 16, marginBottom: 24 }}>
-            <div style={{ fontWeight: 600, color: '#F59E0B', fontSize: 13, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Flame size={14} color="#F59E0B" /> Streak Bonus
+          <div style={{ background: 'rgba(229,162,46,0.06)', border: '1px solid rgba(229,162,46,0.15)', borderRadius: 10, padding: 16, marginBottom: 24 }}>
+            <div style={{ fontWeight: 600, color: '#E5A22E', fontSize: 13, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Flame size={14} color="#E5A22E" /> Streak Bonus
             </div>
             <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', lineHeight: 1.6 }}>
-              A small bonus for consecutive correct framework picks — up to <strong style={{ color: '#F59E0B' }}>1.3×</strong>. Most of your XP comes from the quality of your issue tree, not the streak.
+              A small bonus for consecutive correct framework picks — up to <strong style={{ color: '#E5A22E' }}>1.3×</strong>. Most of your XP comes from the quality of your issue tree, not the streak.
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               {[0, 1, 2, 3, 4, 5].map(s => (
                 <div key={s} style={{ textAlign: 'center', flex: 1 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: s === 0 ? 'rgba(226,232,240,0.4)' : '#F59E0B', fontFamily: '"JetBrains Mono", monospace' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: s === 0 ? 'rgba(226,232,240,0.4)' : '#E5A22E', fontFamily: '"JetBrains Mono", monospace' }}>
                     {streakBonus(s).toFixed(2)}×
                   </div>
                   <div style={{ fontSize: 10, color: 'rgba(226,232,240,0.3)' }}>{s} streak</div>
@@ -249,14 +249,14 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
 
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 16, marginBottom: 24, fontSize: 13, color: 'rgba(226,232,240,0.6)' }}>
             <div style={{ fontWeight: 600, color: '#E2E8F0', marginBottom: 8 }}>Scoring per question</div>
-            <div>Framework identification: <span style={{ color: '#00D4AA' }}>+30 pts</span></div>
-            <div>Issue tree (coverage, MECE-penalized): <span style={{ color: '#00D4AA' }}>up to +60 pts</span></div>
-            <div>Speed bonus: <span style={{ color: '#00D4AA' }}>up to +10 pts</span></div>
+            <div>Framework identification: <span style={{ color: '#1FC1A1' }}>+30 pts</span></div>
+            <div>Issue tree (coverage, MECE-penalized): <span style={{ color: '#1FC1A1' }}>up to +60 pts</span></div>
+            <div>Speed bonus: <span style={{ color: '#1FC1A1' }}>up to +10 pts</span></div>
             <div style={{ marginTop: 6 }}>XP = base(difficulty) × quality (30% framework + 70% tree) × streak bonus</div>
           </div>
 
           {sessionMsg && (
-            <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#F59E0B', lineHeight: 1.5 }}>
+            <div style={{ background: 'rgba(229,162,46,0.08)', border: '1px solid rgba(229,162,46,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#E5A22E', lineHeight: 1.5 }}>
               ✓ {sessionMsg}
             </div>
           )}
@@ -285,7 +285,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
       <div style={{ maxWidth: 600, margin: '0 auto' }}>
         <div className="glass-card" style={{ padding: 32 }}>
           <div style={{ textAlign: 'center', marginBottom: 28 }}>
-            <Trophy size={40} color="#F59E0B" style={{ marginBottom: 12 }} />
+            <Trophy size={40} color="#E5A22E" style={{ marginBottom: 12 }} />
             <h2 style={{ fontFamily: '"Instrument Serif", serif', fontSize: 28, color: '#E2E8F0', marginBottom: 8 }}>
               Session Complete
             </h2>
@@ -294,10 +294,10 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 24 }}>
             {[
-              { label: 'Correct', value: `${correct}/${scores.length}`, color: '#10B981' },
-              { label: 'Score', value: `${pct}%`, color: '#00D4AA' },
-              { label: 'XP Earned', value: `+${totalXPEarned}`, color: '#F59E0B' },
-              { label: 'Best Streak', value: `${bestStreak}🔥`, color: '#F59E0B' },
+              { label: 'Correct', value: `${correct}/${scores.length}`, color: '#2FB186' },
+              { label: 'Score', value: `${pct}%`, color: '#1FC1A1' },
+              { label: 'XP Earned', value: `+${totalXPEarned}`, color: '#E5A22E' },
+              { label: 'Best streak', value: `${bestStreak}🔥`, color: '#E5A22E' },
             ].map(s => (
               <div key={s.label} style={{ textAlign: 'center', padding: 12, background: 'rgba(255,255,255,0.04)', borderRadius: 8 }}>
                 <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 18, color: s.color, fontWeight: 700 }}>{s.value}</div>
@@ -311,9 +311,9 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
               <div key={i} style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px',
                 background: 'rgba(255,255,255,0.03)', borderRadius: 8, marginBottom: 8,
-                border: `1px solid ${s.isCorrect ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}`,
+                border: `1px solid ${s.isCorrect ? 'rgba(47,177,134,0.15)' : 'rgba(222,94,94,0.15)'}`,
               }}>
-                {s.isCorrect ? <CheckCircle size={16} color="#10B981" /> : <XCircle size={16} color="#EF4444" />}
+                {s.isCorrect ? <CheckCircle size={16} color="#2FB186" /> : <XCircle size={16} color="#DE5E5E" />}
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, color: '#E2E8F0', fontWeight: 500 }}>
                     {s.scenario.correctFramework}
@@ -348,7 +348,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
           {scenarioQueue.map((_, i) => (
             <div key={i} style={{
               width: 28, height: 4, borderRadius: 2,
-              background: i < currentIdx ? '#00D4AA' : i === currentIdx ? '#00D4AA' : 'rgba(255,255,255,0.1)',
+              background: i < currentIdx ? '#1FC1A1' : i === currentIdx ? '#1FC1A1' : 'rgba(255,255,255,0.1)',
               opacity: i === currentIdx ? 1 : i < currentIdx ? 0.7 : 0.3,
             }} />
           ))}
@@ -384,7 +384,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
         {/* Scenario text only — no title that gives the answer away */}
         <p style={{ fontSize: 14, color: 'rgba(226,232,240,0.8)', lineHeight: 1.75, marginBottom: 24,
           padding: 16, background: 'rgba(255,255,255,0.03)', borderRadius: 10,
-          borderLeft: '3px solid rgba(0,212,170,0.3)',
+          borderLeft: '3px solid rgba(31,193,161,0.3)',
         }}>
           {currentScenario.scenario}
         </p>
@@ -398,9 +398,9 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
               {currentScenario.frameworks.map(fw => (
                 <button key={fw} onClick={() => !revealed && setSelectedFramework(fw)} style={{
                   padding: '10px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500,
-                  background: selectedFramework === fw ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${selectedFramework === fw ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: selectedFramework === fw ? '#00D4AA' : 'rgba(226,232,240,0.7)',
+                  background: selectedFramework === fw ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${selectedFramework === fw ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: selectedFramework === fw ? '#1FC1A1' : 'rgba(226,232,240,0.7)',
                   transition: 'all 0.15s',
                 }}>
                   {fw}
@@ -433,13 +433,13 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
             {/* Correct / Wrong banner with XP earned */}
             <div style={{
               padding: 16, borderRadius: 10, marginBottom: 16,
-              background: selectedFramework === currentScenario.correctFramework ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${selectedFramework === currentScenario.correctFramework ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: selectedFramework === currentScenario.correctFramework ? 'rgba(47,177,134,0.1)' : 'rgba(222,94,94,0.1)',
+              border: `1px solid ${selectedFramework === currentScenario.correctFramework ? 'rgba(47,177,134,0.3)' : 'rgba(222,94,94,0.3)'}`,
               display: 'flex', alignItems: 'flex-start', gap: 12,
             }}>
               {selectedFramework === currentScenario.correctFramework
-                ? <CheckCircle size={20} color="#10B981" style={{ flexShrink: 0, marginTop: 1 }} />
-                : <XCircle size={20} color="#EF4444" style={{ flexShrink: 0, marginTop: 1 }} />}
+                ? <CheckCircle size={20} color="#2FB186" style={{ flexShrink: 0, marginTop: 1 }} />
+                : <XCircle size={20} color="#DE5E5E" style={{ flexShrink: 0, marginTop: 1 }} />}
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, color: '#E2E8F0', display: 'flex', justifyContent: 'space-between' }}>
                   <span>
@@ -448,7 +448,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
                       : `✗ Correct framework: ${currentScenario.correctFramework}`}
                   </span>
                   {scores[scores.length - 1] && (
-                    <span style={{ fontSize: 13, color: '#F59E0B', fontFamily: '"JetBrains Mono", monospace' }}>
+                    <span style={{ fontSize: 13, color: '#E5A22E', fontFamily: '"JetBrains Mono", monospace' }}>
                       +{scores[scores.length - 1].xpEarned} XP
                     </span>
                   )}
@@ -458,7 +458,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
                 </div>
                 {currentScenario.__sourceUrl && (
                   <a href={currentScenario.__sourceUrl} target="_blank" rel="noopener noreferrer"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 12, color: '#8B5CF6', textDecoration: 'none' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 12, color: '#997BE0', textDecoration: 'none' }}>
                     <Link2 size={12} /> Source — grounded in your ingested notes
                   </a>
                 )}
@@ -492,7 +492,7 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
                     if (!b.trim()) return null;
                     const match = tree.matches.find(m => m.userIdx === i);
                     const isDup = tree.duplicates.includes(i);
-                    const color = match ? '#10B981' : isDup ? '#F59E0B' : '#EF4444';
+                    const color = match ? '#2FB186' : isDup ? '#E5A22E' : '#DE5E5E';
                     const Icon = match ? CheckCircle : isDup ? AlertTriangle : XCircle;
                     return (
                       <div key={i} style={{
@@ -502,9 +502,9 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
                         <Icon size={14} color={color} style={{ flexShrink: 0, marginTop: 1 }} />
                         <div>
                           <div>{b}</div>
-                          {match && <div style={{ fontSize: 11, color: '#10B981', marginTop: 2 }}>matched: {expectedBranches[match.expectedIdx]?.canonical}</div>}
-                          {isDup && <div style={{ fontSize: 11, color: '#F59E0B', marginTop: 2 }}>overlaps another branch — not MECE</div>}
-                          {!match && !isDup && <div style={{ fontSize: 11, color: '#EF4444', marginTop: 2 }}>no match</div>}
+                          {match && <div style={{ fontSize: 11, color: '#2FB186', marginTop: 2 }}>matched: {expectedBranches[match.expectedIdx]?.canonical}</div>}
+                          {isDup && <div style={{ fontSize: 11, color: '#E5A22E', marginTop: 2 }}>overlaps another branch — not MECE</div>}
+                          {!match && !isDup && <div style={{ fontSize: 11, color: '#DE5E5E', marginTop: 2 }}>no match</div>}
                         </div>
                       </div>
                     );
@@ -516,17 +516,17 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
             {/* What you missed — the highest-value feedback in the game */}
             {tree && tree.missed.length > 0 && (
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+                <div style={{ fontSize: 12, color: '#E5A22E', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
                   Branches You Missed
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {tree.missed.map(ei => (
                     <div key={ei} style={{
                       display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'rgba(226,232,240,0.7)',
-                      padding: '6px 10px', background: 'rgba(245,158,11,0.06)', borderRadius: 6,
-                      borderLeft: '2px solid rgba(245,158,11,0.4)',
+                      padding: '6px 10px', background: 'rgba(229,162,46,0.06)', borderRadius: 6,
+                      borderLeft: '2px solid rgba(229,162,46,0.4)',
                     }}>
-                      <HelpCircle size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
+                      <HelpCircle size={13} color="#E5A22E" style={{ flexShrink: 0 }} />
                       {expectedBranches[ei]?.canonical}
                     </div>
                   ))}
@@ -538,20 +538,20 @@ export default function CaseFrameworkBlitz({ difficulty = 'Mixed', onComplete })
             {currentScenario.realCase && (
               <div style={{
                 marginBottom: 16, fontSize: 12.5, lineHeight: 1.5, padding: '10px 12px',
-                background: 'rgba(139,92,246,0.06)', borderRadius: 8, borderLeft: '2px solid rgba(139,92,246,0.35)',
+                background: 'rgba(153,123,224,0.06)', borderRadius: 8, borderLeft: '2px solid rgba(153,123,224,0.35)',
               }}>
-                <strong style={{ color: '#8B5CF6' }}>Based on:</strong>{' '}
+                <strong style={{ color: '#997BE0' }}>Based on:</strong>{' '}
                 <span style={{ color: 'rgba(226,232,240,0.75)' }}>
                   {currentScenario.realCase.company} ({currentScenario.realCase.year}) — {currentScenario.realCase.situation}
                 </span>
                 {!currentScenario.realCase.verified && (
-                  <span style={{ color: '#F59E0B', fontStyle: 'italic' }}> — from model recall, unverified</span>
+                  <span style={{ color: '#E5A22E', fontStyle: 'italic' }}> — from model recall, unverified</span>
                 )}
               </div>
             )}
 
             <button className="btn-primary" style={{ width: '100%', padding: 14 }} onClick={handleNext}>
-              {currentIdx + 1 >= scenarioQueue.length ? 'See Results' : 'Next Question →'}
+              {currentIdx + 1 >= scenarioQueue.length ? 'See results' : 'Next question →'}
             </button>
           </div>
         )}

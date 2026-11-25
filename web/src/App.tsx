@@ -152,7 +152,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
         {/* The one toaster for the whole app. Pages call toast() and never mount their own. */}
-        <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { fontFamily: 'inherit' } }} />
+        <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { fontFamily: 'inherit', padding: '14px 24px' } }} />
       </AuthProvider>
     </AppProvider>
   );

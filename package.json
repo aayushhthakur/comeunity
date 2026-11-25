@@ -1,7 +1,7 @@
 {
   "name": "comeunity",
   "private": true,
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "AI study guide; consulting placement prep is the first use case \u2014 pitch demo",
   "workspaces": [
     "shared",

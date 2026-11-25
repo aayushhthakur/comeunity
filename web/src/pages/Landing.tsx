@@ -10,7 +10,7 @@ import { config } from '@comeunity/shared';
 const INK = '#F4F3EF';
 const DIM = 'rgba(244,243,239,0.55)';
 const FAINT = 'rgba(244,243,239,0.28)';
-const TEAL = '#00D4AA';
+const TEAL = '#1FC1A1';
 
 type NodeState = 'mastered' | 'learning' | 'hollow' | 'untouched';
 
@@ -89,7 +89,7 @@ function Constellation() {
       links.forEach(([a, b], i) => {
         const A = proj[a], B = proj[b];
         const depth = (A.depth + B.depth) / 2;
-        ctx.strokeStyle = `rgba(0,212,170,${0.08 + depth * 0.22})`;
+        ctx.strokeStyle = `rgba(31,193,161,${0.08 + depth * 0.22})`;
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(A.sx, A.sy); ctx.lineTo(B.sx, B.sy); ctx.stroke();
         const pulse = pulses[i];
@@ -108,8 +108,8 @@ function Constellation() {
         const alpha = 0.35 + P.depth * 0.65;
         if (n.state === 'mastered' || n.state === 'learning') {
           const glow = ctx.createRadialGradient(P.sx, P.sy, 0, P.sx, P.sy, r * 4);
-          glow.addColorStop(0, `rgba(0,212,170,${(n.state === 'mastered' ? 0.45 : 0.2) * alpha})`);
-          glow.addColorStop(1, 'rgba(0,212,170,0)');
+          glow.addColorStop(0, `rgba(31,193,161,${(n.state === 'mastered' ? 0.45 : 0.2) * alpha})`);
+          glow.addColorStop(1, 'rgba(31,193,161,0)');
           ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(P.sx, P.sy, r * 4, 0, Math.PI * 2); ctx.fill();
         }
         ctx.beginPath(); ctx.arc(P.sx, P.sy, r, 0, Math.PI * 2);
@@ -202,7 +202,7 @@ function Journey() {
   const rows = [
     { label: 'Watched a market entry video', state: 'Ready to verify', width: 34, color: 'rgba(244,243,239,0.35)' },
     { label: `Scored ${config.mastery.minAverageScore * 100}%+, including a difficulty ${config.mastery.hardDifficulty} question`, state: 'Done', width: 72, color: TEAL },
-    { label: `Passed re-tests at ${config.retest.intervalsDays.join(', ')} days`, state: 'Still done', width: 100, color: '#3BEFCB' },
+    { label: `Passed re-tests at ${config.retest.intervalsDays.join(', ')} days`, state: 'Still done', width: 100, color: '#62DAC2' },
   ];
   return (
     <section className="mx-auto max-w-6xl px-4 py-32 sm:px-8">
@@ -266,7 +266,7 @@ function Compare() {
             ))}
           </ul>
         </div>
-        <div className="p-8 sm:p-12" style={{ background: 'linear-gradient(160deg, rgba(0,212,170,0.12), #000 60%)' }}>
+        <div className="p-8 sm:p-12" style={{ background: 'linear-gradient(160deg, rgba(31,193,161,0.12), #000 60%)' }}>
           <p className="font-mono text-xs uppercase tracking-[0.2em]" style={{ color: TEAL }}>What ComeUnity tracks</p>
           <ul className="mt-8 space-y-5">
             {ours.map((t, i) => (
@@ -352,7 +352,7 @@ function SampleGraph() {
               initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }}
               transition={{ duration: 1.2, delay: 0.4 + i * 0.06 }}
             />
-            <circle r="3" fill="#3BEFCB" opacity="0.8">
+            <circle r="3" fill="#62DAC2" opacity="0.8">
               <animate attributeName="cx" values={`${x1};${x2}`} dur={`${3 + (i % 4)}s`} repeatCount="indefinite" />
               <animate attributeName="cy" values={`${y1};${y2}`} dur={`${3 + (i % 4)}s`} repeatCount="indefinite" />
             </circle>
@@ -369,8 +369,8 @@ function SampleGraph() {
             style={{ transformOrigin: `${x}px ${y}px` }}
           >
             {(s.state === 'mastered' || s.state === 'learning') && <circle cx={x} cy={y} r={s.state === 'mastered' ? 44 : 30} fill="url(#node-glow)" />}
-            {s.state === 'mastered' && <circle cx={x} cy={y} r={15} fill="#3BEFCB" />}
-            {s.state === 'learning' && <circle cx={x} cy={y} r={13} fill="rgba(0,165,133,0.5)" stroke="#3BEFCB" strokeWidth={1.5} />}
+            {s.state === 'mastered' && <circle cx={x} cy={y} r={15} fill="#62DAC2" />}
+            {s.state === 'learning' && <circle cx={x} cy={y} r={13} fill="rgba(0,165,133,0.5)" stroke="#62DAC2" strokeWidth={1.5} />}
             {s.state === 'hollow' && <circle cx={x} cy={y} r={13} fill="none" stroke={INK} strokeWidth={2} />}
             {s.state === 'untouched' && <circle cx={x} cy={y} r={11} fill="rgba(244,243,239,0.15)" />}
             <text x={x} y={y + 34} textAnchor="middle" fontSize="13" fill={s.state === 'untouched' ? FAINT : DIM} fontFamily='"DM Sans", system-ui, sans-serif'>{s.name}</text>
@@ -383,7 +383,7 @@ function SampleGraph() {
 
 function GraphLegend() {
   const items = [
-    { label: 'Proven', body: 'Rated from your answers.', node: <circle cx="20" cy="20" r="11" fill="#3BEFCB" /> },
+    { label: 'Proven', body: 'Rated from your answers.', node: <circle cx="20" cy="20" r="11" fill="#62DAC2" /> },
     { label: 'Read, not tested', body: 'You studied it. Nobody has checked yet.', node: <circle cx="20" cy="20" r="11" fill="none" stroke={INK} strokeWidth="2" /> },
     { label: 'Blind spot', body: 'No content and no tests.', node: <circle cx="20" cy="20" r="11" fill="rgba(244,243,239,0.15)" /> },
   ];
@@ -427,7 +427,7 @@ export default function Landing() {
 
       <header className="relative flex h-[100svh] min-h-[560px] items-end overflow-hidden">
         <Constellation />
-        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 66% 50%, rgba(0,212,170,0.10), transparent 70%)' }} />
+        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 66% 50%, rgba(31,193,161,0.10), transparent 70%)' }} />
         <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(to right, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 45%, transparent 70%)' }} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2" style={{ background: 'linear-gradient(to top, #000 15%, transparent)' }} />
         <div className="relative z-10 w-full px-4 pb-20 sm:px-8 sm:pb-28">
@@ -448,8 +448,8 @@ export default function Landing() {
             className="mt-10 flex flex-wrap gap-3"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 1.2 }}
           >
-            <Link to="/" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium text-black transition-transform hover:scale-[1.03]" style={{ background: INK }}>
-              Try the demo <ArrowRight size={16} />
+            <Link to="/" className="inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-lg font-medium text-black transition-transform hover:scale-[1.03]" style={{ background: INK }}>
+              Try the demo <ArrowRight size={20} />
             </Link>
             <a href="#loop" className="inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm transition-colors hover:bg-white/10" style={{ borderColor: 'rgba(244,243,239,0.3)' }}>
               See how it works <ArrowDown size={16} />
@@ -458,7 +458,7 @@ export default function Landing() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-5xl px-4 py-40 text-center sm:px-8">
+      <section className="mx-auto max-w-5xl px-4 py-40 sm:px-8">
         <Reveal>
           <p className="font-serif text-[clamp(2rem,4.5vw,3.75rem)] leading-[1.12]">
             Watching a case interview is not the same as cracking one.
@@ -475,7 +475,7 @@ export default function Landing() {
       <Lakes />
 
       <section className="relative overflow-hidden px-4 py-48 text-center sm:px-8">
-        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 100%, rgba(0,212,170,0.18), transparent 70%)' }} />
+        <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 100%, rgba(31,193,161,0.18), transparent 70%)' }} />
         <Reveal className="relative">
           <Eyebrow>Starting with consulting placement prep</Eyebrow>
           <h2 className="mx-auto max-w-4xl text-[clamp(2.25rem,6vw,5rem)] font-light leading-[1.02] tracking-[-0.03em]">
@@ -484,8 +484,8 @@ export default function Landing() {
           <p className="mx-auto mt-6 max-w-lg text-[15px]" style={{ color: DIM }}>
             Consulting is the first map. The same loop works for any subject with skills you can test.
           </p>
-          <Link to="/" className="mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-medium text-black transition-transform hover:scale-[1.03]" style={{ background: INK }}>
-            Try the demo <ArrowRight size={16} />
+          <Link to="/" className="mt-10 inline-flex items-center gap-2 rounded-full px-9 py-4 text-xl font-medium text-black transition-transform hover:scale-[1.03]" style={{ background: INK }}>
+            Try the demo <ArrowRight size={20} />
           </Link>
         </Reveal>
       </section>

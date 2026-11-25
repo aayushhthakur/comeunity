@@ -13,7 +13,7 @@ const INK = '#F4F3EF';
 const DIM = 'rgba(244,243,239,0.55)';
 const FAINT = 'rgba(244,243,239,0.28)';
 const LINE = 'rgba(244,243,239,0.14)';
-const TEAL = '#00D4AA';
+const TEAL = '#1FC1A1';
 
 const PEOPLE = 2400;
 const LINKS = 70;
@@ -68,13 +68,13 @@ function CommunityGlobe() {
 
       // A thin atmosphere: bright at the limb, gone a little way out.
       const glow = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * 1.3);
-      glow.addColorStop(0, 'rgba(0,212,170,0.02)');
-      glow.addColorStop(0.62, 'rgba(0,212,170,0.16)');
-      glow.addColorStop(0.66, 'rgba(0,212,170,0.07)');
-      glow.addColorStop(1, 'rgba(0,212,170,0)');
+      glow.addColorStop(0, 'rgba(31,193,161,0.02)');
+      glow.addColorStop(0.62, 'rgba(31,193,161,0.16)');
+      glow.addColorStop(0.66, 'rgba(31,193,161,0.07)');
+      glow.addColorStop(1, 'rgba(31,193,161,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(0,212,170,0.35)';
+      ctx.strokeStyle = 'rgba(31,193,161,0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -272,7 +272,7 @@ export default function Home({ user, onContinue, onChoose }: Props) {
           {ROLES.map(({ role, icon: Icon, name, line }) => (
             <button
               key={role} type="button" onClick={() => onChoose(role)}
-              className="group flex min-h-[15rem] flex-col items-start bg-black p-8 text-left transition-colors hover:bg-[#0c0f0e] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#00D4AA]"
+              className="group flex min-h-[15rem] flex-col items-start bg-black p-8 text-left transition-colors hover:bg-[#0c0f0e] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#1FC1A1]"
             >
               <Icon size={22} strokeWidth={1.25} style={{ color: TEAL }} />
               <span className="mt-8 text-3xl font-light tracking-[-0.02em]">{name}</span>

@@ -56,15 +56,15 @@ export default function LakePage() {
         )}
       </header>
 
+      <label htmlFor="lake-search" className="block pb-xs text-sm text-ink-secondary">Search the lake, for example: entry barriers</label>
       <form onSubmit={search} className="flex gap-sm">
         <div className="flex flex-1 items-center gap-sm rounded-md border border-default bg-surface px-md">
           <Search size={14} className="text-ink-tertiary" />
           <input
+            id="lake-search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search the lake, for example: entry barriers"
-            aria-label="Search the lake"
-            className="w-full bg-transparent py-sm text-md outline-none placeholder:text-ink-quaternary"
+            className="w-full bg-transparent py-sm text-md outline-none"
           />
         </div>
         <button disabled={searching} className="rounded-md bg-teal px-lg text-md font-semibold text-canvas disabled:opacity-50">

@@ -25,14 +25,14 @@
   --border-default: rgba(255, 255, 255, 0.10);
   --border-strong:  rgba(255, 255, 255, 0.16);
 
-  --accent-teal:       #00D4AA;
-  --accent-teal-light: #3BEFCB;
-  --accent-teal-deep:  #00A585;
-  --accent-amber:      #F59E0B;
-  --accent-violet:     #8B5CF6;
-  --accent-emerald:    #10B981;
-  --accent-blue:       #3B82F6;
-  --accent-rose:       #EF4444;
+  --accent-teal:       #1FC1A1;
+  --accent-teal-light: #62DAC2;
+  --accent-teal-deep:  #18957C;
+  --accent-amber:      #E5A22E;
+  --accent-violet:     #997BE0;
+  --accent-emerald:    #2FB186;
+  --accent-blue:       #5C8FE0;
+  --accent-rose:       #DE5E5E;
 
   --font-display: "Instrument Serif", ui-serif, Georgia, serif;
   --font-ui:      "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -64,7 +64,7 @@
   --card-foreground: 225 27% 94%;
   --popover: 240 16% 13%;
   --popover-foreground: 225 27% 94%;
-  --primary: 168 100% 42%;
+  --primary: 168 72% 44%;
   --primary-foreground: 240 22% 4%;
   --secondary: 240 17% 10%;
   --secondary-foreground: 225 27% 94%;
@@ -76,7 +76,7 @@
   --destructive-foreground: 0 0% 100%;
   --border: 240 10% 16%;
   --input: 240 10% 16%;
-  --ring: 168 100% 42%;
+  --ring: 168 72% 44%;
 }
 
 .hype {
@@ -100,29 +100,33 @@
   color: hsl(var(--foreground));
 }
 
+/* The feed in the Bohemian style: warm cream paper, umber ink, and terracotta as the one
+   accent for type. Sage, olive and ochre appear only in the illustrations (BohoScene.tsx). */
 .paper {
-  --background: 42 38% 92%;
-  --foreground: 30 12% 10%;
-  --card: 42 38% 92%;
-  --card-foreground: 30 12% 10%;
-  --popover: 42 38% 92%;
-  --popover-foreground: 30 12% 10%;
-  --primary: 30 12% 10%;
-  --primary-foreground: 42 38% 92%;
-  --secondary: 40 30% 86%;
-  --secondary-foreground: 30 12% 10%;
-  --muted: 40 30% 86%;
-  --muted-foreground: 30 8% 34%;
-  --accent: 40 30% 86%;
-  --accent-foreground: 30 12% 10%;
-  --border: 30 12% 10%;
-  --input: 30 12% 10%;
-  --ring: 30 12% 10%;
+  --background: 36 52% 91%;
+  --foreground: 25 30% 17%;
+  --card: 36 52% 91%;
+  --card-foreground: 25 30% 17%;
+  --popover: 36 52% 91%;
+  --popover-foreground: 25 30% 17%;
+  --primary: 25 30% 17%;
+  --primary-foreground: 36 52% 91%;
+  --secondary: 34 42% 84%;
+  --secondary-foreground: 25 30% 17%;
+  --muted: 34 42% 84%;
+  --muted-foreground: 24 18% 36%;
+  --accent: 34 42% 84%;
+  --accent-foreground: 25 30% 17%;
+  --border: 25 30% 17%;
+  --input: 25 30% 17%;
+  --ring: 16 60% 41%;
+  --terracotta: 16 60% 41%;
   color: hsl(var(--foreground));
-  /* Faint fibres and an uneven wash, so the sheet reads as newsprint and not a flat fill. */
+  /* Faint fibres and an uneven wash, so the sheet reads as hand-made paper and not a flat fill. */
   background-image:
-    radial-gradient(1200px 600px at 20% 0%, rgba(255, 255, 255, 0.35), transparent 70%),
-    repeating-linear-gradient(0deg, rgba(60, 45, 20, 0.018) 0 1px, transparent 1px 3px);
+    radial-gradient(1200px 600px at 20% 0%, rgba(255, 250, 240, 0.45), transparent 70%),
+    radial-gradient(900px 500px at 90% 100%, rgba(213, 154, 62, 0.08), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(90, 55, 25, 0.02) 0 1px, transparent 1px 3px);
 }
 
 .paper .drop-cap::first-letter {
@@ -131,7 +135,23 @@
   font-weight: 900;
   font-size: 3.6em;
   line-height: 0.82;
-  padding: 0.06em 0.08em 0 0;
+  padding: 0.06em 0.1em 0 0;
+  color: hsl(var(--terracotta));
+}
+
+/* A block-print border: a row of small diamonds and dots, as on hand-printed textiles. */
+.paper .block-print {
+  height: 10px;
+  background:
+    radial-gradient(circle at 50% 50%, hsl(var(--terracotta)) 1.6px, transparent 2px) 0 0 / 20px 10px,
+    linear-gradient(45deg, transparent 42%, hsl(var(--foreground) / 0.55) 42% 58%, transparent 58%) 10px 0 / 20px 10px,
+    linear-gradient(-45deg, transparent 42%, hsl(var(--foreground) / 0.55) 42% 58%, transparent 58%) 10px 0 / 20px 10px;
+  opacity: 0.7;
+}
+
+/* Arched frame for a photo, echoing the window the masthead is seen through. */
+.paper .arch {
+  border-radius: 50% 50% 4px 4px / 22% 22% 4px 4px;
 }
 
 @layer base {
@@ -163,8 +183,8 @@
     /* Two very low-opacity accent washes keep the canvas from reading as dead
        black under the cards. They are fixed, so they do not travel on scroll. */
     background-image:
-      radial-gradient(900px 480px at 78% -10%, rgba(0, 212, 170, 0.055), transparent 70%),
-      radial-gradient(760px 420px at 8% 4%, rgba(139, 92, 246, 0.045), transparent 68%);
+      radial-gradient(900px 480px at 78% -10%, rgba(31, 193, 161, 0.055), transparent 70%),
+      radial-gradient(760px 420px at 8% 4%, rgba(153, 123, 224, 0.045), transparent 68%);
     background-attachment: fixed;
     background-repeat: no-repeat;
   }
@@ -173,7 +193,7 @@
   body { font-variant-numeric: tabular-nums; }
 
   ::selection {
-    background: rgba(0, 212, 170, 0.26);
+    background: rgba(31, 193, 161, 0.26);
     color: var(--text-primary);
   }
 
@@ -196,7 +216,7 @@
     border: 3px solid transparent;
     background-clip: content-box;
   }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 170, 0.45); background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(31, 193, 161, 0.45); background-clip: content-box; }
 }
 
 @layer components {
@@ -230,9 +250,9 @@
   .card-interactive:hover,
   .glass-card-hover:hover {
     background: var(--bg-raised);
-    border-color: rgba(0, 212, 170, 0.22);
+    border-color: rgba(31, 193, 161, 0.22);
     transform: translateY(-2px);
-    box-shadow: var(--shadow-e3), 0 0 24px -8px rgba(0, 212, 170, 0.30);
+    box-shadow: var(--shadow-e3), 0 0 24px -8px rgba(31, 193, 161, 0.30);
   }
 
   .card-interactive:active,
@@ -249,8 +269,8 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(0, 212, 170, 0.55) 30%,
-      rgba(0, 212, 170, 0.55) 70%,
+      rgba(31, 193, 161, 0.55) 30%,
+      rgba(31, 193, 161, 0.55) 70%,
       transparent
     );
   }
@@ -265,7 +285,7 @@
   .display-title {
     font-family: var(--font-display);
     font-size: 34px;
-    line-height: 1.15;
+    line-height: 1.1;
     letter-spacing: -0.02em;
     color: var(--text-primary);
   }
@@ -273,7 +293,7 @@
   .section-title {
     font-family: var(--font-display);
     font-size: 26px;
-    line-height: 1.2;
+    line-height: 1.15;
     letter-spacing: -0.02em;
     color: var(--text-primary);
   }
@@ -332,7 +352,7 @@
     /* Inner top highlight + tight coloured drop = a button with a light source. */
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      0 2px 8px -2px rgba(0, 212, 170, 0.45);
+      0 2px 8px -2px rgba(31, 193, 161, 0.45);
     transition: transform var(--motion-fast) var(--ease-standard),
                 box-shadow var(--motion-base) var(--ease-standard),
                 filter var(--motion-base) var(--ease-standard);
@@ -343,7 +363,7 @@
     filter: saturate(1.08);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      0 6px 18px -4px rgba(0, 212, 170, 0.5);
+      0 6px 18px -4px rgba(31, 193, 161, 0.5);
   }
 
   .btn-primary:active { transform: translateY(0); }
@@ -407,8 +427,8 @@
   }
 
   .input-field:focus {
-    border-color: rgba(0, 212, 170, 0.5);
-    box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.14);
+    border-color: rgba(31, 193, 161, 0.5);
+    box-shadow: 0 0 0 3px rgba(31, 193, 161, 0.14);
   }
 
   .input-field::placeholder { color: var(--text-quaternary); }
@@ -443,11 +463,11 @@
     white-space: nowrap;
   }
 
-  .tag-teal   { background: rgba(0, 212, 170, 0.12);  color: #3BEFCB; border: 1px solid rgba(0, 212, 170, 0.24); }
-  .tag-amber  { background: rgba(245, 158, 11, 0.12); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.24); }
-  .tag-green  { background: rgba(16, 185, 129, 0.12); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.24); }
-  .tag-red    { background: rgba(239, 68, 68, 0.12);  color: #F87171; border: 1px solid rgba(239, 68, 68, 0.24); }
-  .tag-purple { background: rgba(139, 92, 246, 0.12); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.24); }
+  .tag-teal   { background: rgba(31, 193, 161, 0.12);  color: #62DAC2; border: 1px solid rgba(31, 193, 161, 0.24); }
+  .tag-amber  { background: rgba(229, 162, 46, 0.12); color: #EDC35A; border: 1px solid rgba(229, 162, 46, 0.24); }
+  .tag-green  { background: rgba(47, 177, 134, 0.12); color: #5CCCA3; border: 1px solid rgba(47, 177, 134, 0.24); }
+  .tag-red    { background: rgba(222, 94, 94, 0.12);  color: #EB8484; border: 1px solid rgba(222, 94, 94, 0.24); }
+  .tag-purple { background: rgba(153, 123, 224, 0.12); color: #C1B1F1; border: 1px solid rgba(153, 123, 224, 0.24); }
 
   /* ── Sidebar ────────────────────────────────────────────────────────────── */
   .sidebar-item {
@@ -473,7 +493,7 @@
   }
 
   .sidebar-item.active {
-    background: linear-gradient(90deg, rgba(0, 212, 170, 0.14), rgba(0, 212, 170, 0.03));
+    background: linear-gradient(90deg, rgba(31, 193, 161, 0.14), rgba(31, 193, 161, 0.03));
     color: var(--accent-teal-light);
   }
 
@@ -489,7 +509,7 @@
     height: 18px;
     border-radius: 0 3px 3px 0;
     background: var(--accent-teal);
-    box-shadow: 0 0 12px rgba(0, 212, 170, 0.8);
+    box-shadow: 0 0 12px rgba(31, 193, 161, 0.8);
   }
 }
 

@@ -160,6 +160,13 @@ export const config = {
     imageCandidates: 8,
     // Named in the credit links, as Unsplash asks.
     imageCreditSource: 'comeunity',
+    // The masthead is a landscape in layers that slide at different speeds as the page
+    // scrolls: each value is how far that layer moves, as a share of the scene's height,
+    // by the time the scene has scrolled out of view. Positive sinks (slower than the
+    // page, so further away); negative rises (faster, so nearer).
+    parallax: { sun: 0.5, farHills: 0.34, midHills: 0.2, masthead: 0.28, nearHills: 0.08, foliage: -0.16 },
+    // How far a story's photo drifts inside its frame while it crosses the screen, as a share of its height.
+    photoDrift: 0.08,
   },
   sprint: {
     // Sizes a card can have. Each must have an entry in mastery.requiredQuestionsByPoints.

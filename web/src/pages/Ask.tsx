@@ -185,7 +185,14 @@ export default function AskPage() {
 
       <div className="space-y-md">
         {history === null && !error && <p className="text-ink-tertiary">Loading your questions…</p>}
-        {history?.length === 0 && <p className="text-ink-tertiary">No questions asked yet.</p>}
+        {history?.length === 0 && (
+          <div className="space-y-sm">
+            <p className="text-ink-tertiary">No questions asked yet.</p>
+            <button type="button" onClick={() => document.getElementById('ask-question')?.focus()} className="press text-sm text-teal underline underline-offset-4">
+              Ask your first question
+            </button>
+          </div>
+        )}
         {history?.map(item => <AnswerCard key={item.id} item={item} fresh={item.id === freshId} onRemove={() => remove(item)} />)}
       </div>
     </section>

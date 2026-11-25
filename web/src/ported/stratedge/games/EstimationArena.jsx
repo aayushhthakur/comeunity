@@ -11,7 +11,7 @@ import {
   formatCompact, formatBenchmarkDisplay,
 } from '../lib/estimationScoring';
 
-const DIFFICULTY_COLORS = { Easy: '#10B981', Medium: '#F59E0B', Hard: '#EF4444' };
+const DIFFICULTY_COLORS = { Easy: '#2FB186', Medium: '#E5A22E', Hard: '#DE5E5E' };
 
 function MultiplierBadge({ streak }) {
   if (streak === 0) return null;
@@ -20,8 +20,8 @@ function MultiplierBadge({ streak }) {
     <div style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       padding: '4px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700,
-      background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)',
-      color: '#F59E0B',
+      background: 'rgba(229,162,46,0.15)', border: '1px solid rgba(229,162,46,0.3)',
+      color: '#E5A22E',
     }}>
       🔥 {streak} streak · {mult.toFixed(2)}× XP
     </div>
@@ -33,9 +33,9 @@ function BasisBadge({ basis }) {
   return (
     <span style={{
       fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
-      background: grounded ? 'rgba(139,92,246,0.15)' : 'rgba(100,116,139,0.15)',
-      border: `1px solid ${grounded ? 'rgba(139,92,246,0.35)' : 'rgba(100,116,139,0.3)'}`,
-      color: grounded ? '#8B5CF6' : '#94A3B8',
+      background: grounded ? 'rgba(153,123,224,0.15)' : 'rgba(100,116,139,0.15)',
+      border: `1px solid ${grounded ? 'rgba(153,123,224,0.35)' : 'rgba(100,116,139,0.3)'}`,
+      color: grounded ? '#997BE0' : '#94A3B8',
     }}>
       {grounded ? 'grounded in your source card' : 'model recall — indicative only'}
     </span>
@@ -43,10 +43,10 @@ function BasisBadge({ basis }) {
 }
 
 const TIER_CONFIG = {
-  excellent: { color: '#10B981', label: '🎯 In range' },
-  pass: { color: '#F59E0B', label: '✓ Within 2× of range' },
-  weak: { color: '#F59E0B', label: '~ Within 3× of range' },
-  miss: { color: '#EF4444', label: '✗ Off by more than 3×' },
+  excellent: { color: '#2FB186', label: '🎯 In range' },
+  pass: { color: '#E5A22E', label: '✓ Within 2× of range' },
+  weak: { color: '#E5A22E', label: '~ Within 3× of range' },
+  miss: { color: '#DE5E5E', label: '✗ Off by more than 3×' },
 };
 
 // Groq weekly questions use a different shape than static data:
@@ -228,17 +228,17 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
 
           <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: 16, marginBottom: 16, fontSize: 13, color: 'rgba(226,232,240,0.6)' }}>
             <div style={{ fontWeight: 600, color: '#E2E8F0', marginBottom: 8 }}>Scoring</div>
-            <div>70% of your score is <span style={{ color: '#10B981' }}>structure</span> — did you name the right assumption steps?</div>
-            <div>30% is <span style={{ color: '#F59E0B' }}>number fit</span> — how close your final answer lands to the benchmark range.</div>
+            <div>70% of your score is <span style={{ color: '#2FB186' }}>structure</span> — did you name the right assumption steps?</div>
+            <div>30% is <span style={{ color: '#E5A22E' }}>number fit</span> — how close your final answer lands to the benchmark range.</div>
             <div style={{ marginTop: 6 }}>Mastery locks in on structure alone — a lucky guess never counts, and a well-reasoned miss still builds skill.</div>
           </div>
 
-          <div style={{ background: 'rgba(245,158,11,0.08)', borderRadius: 10, padding: 14, marginBottom: 24, border: '1px solid rgba(245,158,11,0.2)', fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>
-            <span style={{ color: '#F59E0B', fontWeight: 700 }}>🔥 Streak bonus:</span> Consecutive structurally-sound answers boost your XP up to 1.3×. Any answer under 50% structure resets the streak.
+          <div style={{ background: 'rgba(229,162,46,0.08)', borderRadius: 10, padding: 14, marginBottom: 24, border: '1px solid rgba(229,162,46,0.2)', fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>
+            <span style={{ color: '#E5A22E', fontWeight: 700 }}>🔥 Streak bonus:</span> Consecutive structurally-sound answers boost your XP up to 1.3×. Any answer under 50% structure resets the streak.
           </div>
 
           {sessionMsg && (
-            <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#F59E0B', lineHeight: 1.5 }}>
+            <div style={{ background: 'rgba(229,162,46,0.08)', border: '1px solid rgba(229,162,46,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#E5A22E', lineHeight: 1.5 }}>
               ✓ {sessionMsg}
             </div>
           )}
@@ -261,21 +261,21 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
       <div style={{ maxWidth: 600, margin: '0 auto' }}>
         <div className="glass-card" style={{ padding: 32 }}>
           <div style={{ textAlign: 'center', marginBottom: 28 }}>
-            <Trophy size={40} color="#F59E0B" style={{ marginBottom: 12 }} />
+            <Trophy size={40} color="#E5A22E" style={{ marginBottom: 12 }} />
             <h2 style={{ fontFamily: '"Instrument Serif", serif', fontSize: 28, color: '#E2E8F0', marginBottom: 8 }}>
               Session Complete
             </h2>
             <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 13, color: '#F59E0B', fontWeight: 600 }}>🔥 Best streak: {bestStreak}</div>
-              <div style={{ fontSize: 13, color: '#00D4AA', fontWeight: 600 }}>+{totalXPEarned} XP earned</div>
+              <div style={{ fontSize: 13, color: '#E5A22E', fontWeight: 600 }}>🔥 Best streak: {bestStreak}</div>
+              <div style={{ fontSize: 13, color: '#1FC1A1', fontWeight: 600 }}>+{totalXPEarned} XP earned</div>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 24 }}>
             {[
-              { label: 'Structurally sound', value: `${passedCount}/${total}`, color: '#10B981' },
-              { label: 'Avg structure', value: `${avgStructure}%`, color: '#3B82F6' },
-              { label: 'Avg number fit', value: `${avgNumber}%`, color: '#F59E0B' },
+              { label: 'Structurally sound', value: `${passedCount}/${total}`, color: '#2FB186' },
+              { label: 'Avg structure', value: `${avgStructure}%`, color: '#5C8FE0' },
+              { label: 'Avg number fit', value: `${avgNumber}%`, color: '#E5A22E' },
             ].map(s => (
               <div key={s.label} style={{
                 textAlign: 'center', padding: 16,
@@ -293,8 +293,8 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
             {results.map((r, i) => (
               <div key={i} style={{
                 padding: '12px 14px', borderRadius: 8, marginBottom: 8,
-                background: r.passed ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                border: `1px solid ${r.passed ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                background: r.passed ? 'rgba(47,177,134,0.1)' : 'rgba(222,94,94,0.1)',
+                border: `1px solid ${r.passed ? 'rgba(47,177,134,0.3)' : 'rgba(222,94,94,0.3)'}`,
               }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#E2E8F0', marginBottom: 3 }}>
                   {r.q.question}
@@ -302,7 +302,7 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
                 <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.5)' }}>
                   Your answer: "{r.finalAnswer}" · Benchmark: {formatBenchmarkDisplay(r.q)}
                 </div>
-                <div style={{ fontSize: 12, marginTop: 4, fontWeight: 600, color: r.passed ? '#10B981' : '#EF4444' }}>
+                <div style={{ fontSize: 12, marginTop: 4, fontWeight: 600, color: r.passed ? '#2FB186' : '#DE5E5E' }}>
                   Structure {Math.round(r.structureScore * 100)}% · {TIER_CONFIG[r.tier].label}
                 </div>
               </div>
@@ -329,7 +329,7 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
         {queue.map((_, i) => (
           <div key={i} style={{
             flex: 1, height: 4, borderRadius: 2,
-            background: i < currentIdx ? '#00D4AA' : i === currentIdx ? '#00D4AA' : 'rgba(255,255,255,0.1)',
+            background: i < currentIdx ? '#1FC1A1' : i === currentIdx ? '#1FC1A1' : 'rgba(255,255,255,0.1)',
             opacity: i <= currentIdx ? 1 : 0.3,
           }} />
         ))}
@@ -353,12 +353,12 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
         {current.hint && (
           <div style={{
             padding: '10px 14px', borderRadius: 8, marginBottom: 20,
-            background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)',
+            background: 'rgba(92,143,224,0.08)', border: '1px solid rgba(92,143,224,0.2)',
             display: 'flex', gap: 8, alignItems: 'flex-start',
           }}>
-            <Info size={14} color="#3B82F6" style={{ flexShrink: 0, marginTop: 1 }} />
+            <Info size={14} color="#5C8FE0" style={{ flexShrink: 0, marginTop: 1 }} />
             <span style={{ fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.5 }}>
-              <strong style={{ color: '#3B82F6' }}>Hint:</strong> {current.hint}
+              <strong style={{ color: '#5C8FE0' }}>Hint:</strong> {current.hint}
             </span>
           </div>
         )}
@@ -419,13 +419,13 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
           <div>
             <div style={{
               padding: 16, borderRadius: 10, marginBottom: 16,
-              background: lastResult.passed ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${lastResult.passed ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+              background: lastResult.passed ? 'rgba(47,177,134,0.1)' : 'rgba(222,94,94,0.1)',
+              border: `1px solid ${lastResult.passed ? 'rgba(47,177,134,0.3)' : 'rgba(222,94,94,0.3)'}`,
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: lastResult.passed ? '#10B981' : '#EF4444', marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: lastResult.passed ? '#2FB186' : '#DE5E5E', marginBottom: 8 }}>
                 {lastResult.passed ? <CheckCircle size={16} /> : <XCircle size={16} />}
                 {lastResult.passed ? 'Solid structure' : 'Needs stronger structure'}
-                <span style={{ marginLeft: 'auto', fontSize: 12, color: '#00D4AA', fontWeight: 600 }}>+{lastResult.xp} XP</span>
+                <span style={{ marginLeft: 'auto', fontSize: 12, color: '#1FC1A1', fontWeight: 600 }}>+{lastResult.xp} XP</span>
               </div>
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: 'rgba(226,232,240,0.7)' }}>
                 <span>Structure coverage: <strong style={{ color: '#E2E8F0' }}>{Math.round(lastResult.structureScore * 100)}%</strong></span>
@@ -441,7 +441,7 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
                 {lastResult.tree.missed.map(idx => (
                   <div key={idx} style={{
                     padding: '8px 12px', borderRadius: 8, marginBottom: 6,
-                    background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)',
+                    background: 'rgba(222,94,94,0.06)', border: '1px solid rgba(222,94,94,0.15)',
                     fontSize: 13, color: 'rgba(226,232,240,0.75)',
                   }}>
                     {lastResult.expected[idx]?.canonical}
@@ -464,13 +464,13 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
                 <strong>Your answer:</strong> {lastResult.finalAnswer || '(no answer)'}
               </div>
               <div style={{ fontSize: 13, color: 'rgba(226,232,240,0.8)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span><strong>Benchmark:</strong> <span style={{ color: '#00D4AA', fontWeight: 600 }}>{formatBenchmarkDisplay(current)}</span></span>
+                <span><strong>Benchmark:</strong> <span style={{ color: '#1FC1A1', fontWeight: 600 }}>{formatBenchmarkDisplay(current)}</span></span>
                 {current.benchmarkAsOf && <span style={{ fontSize: 12, color: 'rgba(226,232,240,0.5)' }}>as of {current.benchmarkAsOf}</span>}
                 {current.benchmarkBasis && <BasisBadge basis={current.benchmarkBasis} />}
               </div>
               {current.__sourceUrl && (
                 <a href={current.__sourceUrl} target="_blank" rel="noopener noreferrer"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 12, color: '#8B5CF6', textDecoration: 'none' }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, fontSize: 12, color: '#997BE0', textDecoration: 'none' }}>
                   <Link2 size={12} /> Source — grounded in your ingested notes
                 </a>
               )}
@@ -479,10 +479,10 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
             {current.commonPitfall && (
               <div style={{
                 padding: 12, borderRadius: 8, marginBottom: 16,
-                background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)',
+                background: 'rgba(229,162,46,0.08)', border: '1px solid rgba(229,162,46,0.2)',
                 fontSize: 13, color: 'rgba(226,232,240,0.75)', lineHeight: 1.5,
               }}>
-                <strong style={{ color: '#F59E0B' }}>Common pitfall: </strong>{current.commonPitfall}
+                <strong style={{ color: '#E5A22E' }}>Common pitfall: </strong>{current.commonPitfall}
               </div>
             )}
 
@@ -511,18 +511,18 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
                           fontSize: 13, lineHeight: 1.5,
                           color: hit ? '#E2E8F0' : 'rgba(226,232,240,0.4)',
                         }}>
-                          <span style={{ color: hit ? '#10B981' : '#EF4444', fontWeight: 600 }}>{hit ? '✓ ' : '— '}</span>
+                          <span style={{ color: hit ? '#2FB186' : '#DE5E5E', fontWeight: 600 }}>{hit ? '✓ ' : '— '}</span>
                           {el.canonical}
                         </div>
                       );
                     })}
                   </div>
                   <div style={{
-                    padding: 12, background: 'rgba(0,212,170,0.05)', borderRadius: 8,
-                    borderLeft: '2px solid rgba(0,212,170,0.3)',
+                    padding: 12, background: 'rgba(31,193,161,0.05)', borderRadius: 8,
+                    borderLeft: '2px solid rgba(31,193,161,0.3)',
                     fontSize: 13, color: 'rgba(226,232,240,0.7)', lineHeight: 1.6,
                   }}>
-                    <strong style={{ color: '#00D4AA' }}>Expert Note: </strong>
+                    <strong style={{ color: '#1FC1A1' }}>Expert Note: </strong>
                     {current.explanation}
                   </div>
                 </div>
@@ -534,7 +534,7 @@ export default function EstimationArena({ difficulty = 'Mixed', onComplete }) {
               style={{ width: '100%', padding: 14 }}
               onClick={handleNext}
             >
-              {currentIdx + 1 >= queue.length ? 'See Results' : 'Next Question →'}
+              {currentIdx + 1 >= queue.length ? 'See results' : 'Next question →'}
             </button>
           </div>
         )}

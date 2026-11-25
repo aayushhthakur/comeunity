@@ -18,7 +18,7 @@ import { getCardsCached, cardsFetchedAt, getCardMix } from '../lib/sourceCards';
 import { getGroundingStatus } from '../lib/groundedGeneration';
 
 const GAME_LABELS = { case: 'Case Framework', estimation: 'Estimation', puzzles: 'Logic Puzzles', prompt: 'Prompt Eng.' };
-const GAME_COLORS = { case: '#00D4AA', estimation: '#F59E0B', puzzles: '#8B5CF6', prompt: '#10B981' };
+const GAME_COLORS = { case: '#1FC1A1', estimation: '#E5A22E', puzzles: '#997BE0', prompt: '#2FB186' };
 
 function CompletedModal({ onClose }) {
   const items = getDoneItems();
@@ -28,7 +28,7 @@ function CompletedModal({ onClose }) {
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', padding: 20 }}>
       <div className="glass-card" style={{ padding: 28, maxWidth: 640, width: '100%', maxHeight: '82vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 24, color: '#E2E8F0' }}>Completed Problems</div>
+          <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 24, color: '#E2E8F0' }}>Completed problems</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(226,232,240,0.5)' }}><X size={18} /></button>
         </div>
         <div style={{ fontSize: 12.5, color: 'rgba(226,232,240,0.45)', marginBottom: 20 }}>
@@ -50,7 +50,7 @@ function CompletedModal({ onClose }) {
               {list.map(it => (
                 <div key={it.hash} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                    <CheckCircle2 size={13} color="#10B981" style={{ flexShrink: 0 }} />
+                    <CheckCircle2 size={13} color="#2FB186" style={{ flexShrink: 0 }} />
                     <span style={{ fontSize: 13, color: '#E2E8F0', fontWeight: 600 }}>{it.title || it.snippet.slice(0, 60)}</span>
                     {it.difficulty && <span style={{ fontSize: 10, color: 'rgba(226,232,240,0.4)', background: 'rgba(255,255,255,0.05)', borderRadius: 4, padding: '1px 6px' }}>{it.difficulty}</span>}
                   </div>
@@ -70,41 +70,41 @@ const GAMES = [
     id: 'case',
     label: 'Case Framework Blitz',
     icon: Zap,
-    color: '#00D4AA',
+    color: '#1FC1A1',
     description: 'Identify the right framework and build an issue tree under time pressure.',
     xpPerSession: '75–200 XP',
     totalQuestions: 25,
-    skillTags: ['Structured Thinking', 'Framework Selection', 'MECE'],
+    skillTags: ['Structured thinking', 'Framework selection', 'MECE'],
   },
   {
     id: 'estimation',
     label: 'Estimation Arena',
     icon: Calculator,
-    color: '#F59E0B',
+    color: '#E5A22E',
     description: 'Market sizing drills with step-by-step methodology and benchmark comparisons.',
     xpPerSession: '50–150 XP',
     totalQuestions: 20,
-    skillTags: ['Quantitative Reasoning', 'Market Sizing', 'Mental Math'],
+    skillTags: ['Quantitative reasoning', 'Market sizing', 'Mental math'],
   },
   {
     id: 'puzzles',
     label: 'Strategic Logic Puzzles',
     icon: Puzzle,
-    color: '#8B5CF6',
+    color: '#997BE0',
     description: 'Competitive strategy, game theory, and pattern recognition challenges.',
     xpPerSession: '50–175 XP',
     totalQuestions: 15,
-    skillTags: ['Game Theory', 'Logic', 'Pattern Recognition'],
+    skillTags: ['Game theory', 'Logic', 'Pattern recognition'],
   },
   {
     id: 'prompt',
     label: 'Prompt Engineering',
     icon: MessageSquare,
-    color: '#10B981',
+    color: '#2FB186',
     description: 'Write consulting-grade AI prompts and self-score against model answers.',
     xpPerSession: '50–150 XP',
     totalQuestions: 15,
-    skillTags: ['AI Fluency', 'Communication', 'Problem Framing'],
+    skillTags: ['AI fluency', 'Communication', 'Problem framing'],
   },
 ];
 // The Case Simulator deliberately does NOT live here. It is multi-turn, runs on
@@ -143,8 +143,8 @@ function GameCard({ game, onPlay, isDailyComplete, gamesPlayedToday }) {
       {isDailyComplete && (
         <div style={{
           position: 'absolute', top: 12, right: 12,
-          background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)',
-          borderRadius: 6, padding: '3px 8px', fontSize: 11, color: '#10B981', fontWeight: 600,
+          background: 'rgba(47,177,134,0.15)', border: '1px solid rgba(47,177,134,0.3)',
+          borderRadius: 6, padding: '3px 8px', fontSize: 11, color: '#2FB186', fontWeight: 600,
         }}>
           ✓ Daily Done
         </div>
@@ -209,9 +209,9 @@ function DailyChallengeBanner({ completedCount, onStartDaily }) {
   return (
     <div style={{
       background: allDone
-        ? 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(0,212,170,0.08))'
-        : 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(0,212,170,0.06))',
-      border: `1px solid ${allDone ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.25)'}`,
+        ? 'linear-gradient(135deg, rgba(47,177,134,0.15), rgba(31,193,161,0.08))'
+        : 'linear-gradient(135deg, rgba(229,162,46,0.12), rgba(31,193,161,0.06))',
+      border: `1px solid ${allDone ? 'rgba(47,177,134,0.3)' : 'rgba(229,162,46,0.25)'}`,
       borderRadius: 12, padding: '20px 24px',
       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       marginBottom: 32, flexWrap: 'wrap', gap: 12,
@@ -219,10 +219,10 @@ function DailyChallengeBanner({ completedCount, onStartDaily }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <div style={{
           width: 48, height: 48, borderRadius: 12,
-          background: allDone ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
+          background: allDone ? 'rgba(47,177,134,0.2)' : 'rgba(229,162,46,0.2)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          {allDone ? <Trophy size={24} color="#10B981" /> : <Flame size={24} color="#F59E0B" />}
+          {allDone ? <Trophy size={24} color="#2FB186" /> : <Flame size={24} color="#E5A22E" />}
         </div>
         <div>
           <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 18, color: '#E2E8F0' }}>
@@ -418,8 +418,8 @@ export default function BrainGames() {
         {/* Header */}
         <div style={{ marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <Gamepad2 size={20} color="#00D4AA" />
-            <h1 className="section-title" style={{ fontSize: 36 }}>Brain Games Arena</h1>
+            <Gamepad2 size={20} color="#1FC1A1" />
+            <h1 className="section-title" style={{ fontSize: 36 }}>Brain games arena</h1>
           </div>
           <p style={{ color: 'rgba(226,232,240,0.5)', fontSize: 14, maxWidth: 560 }}>
             Four modules tuned to your priorities — MBB case cracking first, AI product sense second. Every problem is tagged by skill and feeds your readiness radar.
@@ -435,20 +435,20 @@ export default function BrainGames() {
               position: 'relative',
               display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderRadius: 8,
               cursor: refreshing ? 'default' : 'pointer', fontSize: 13, fontWeight: 600,
-              background: 'rgba(0,212,170,0.1)', border: '1px solid rgba(0,212,170,0.3)', color: '#00D4AA',
+              background: 'rgba(31,193,161,0.1)', border: '1px solid rgba(31,193,161,0.3)', color: '#1FC1A1',
               opacity: refreshing ? 0.75 : 1,
             }}
           >
             <BorderTrail active={refreshing} radius={8} size={56} duration={1.8} />
             <RefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-            {refreshing ? 'Generating fresh problems…' : 'Refresh Problems'}
+            {refreshing ? 'Generating fresh problems…' : 'Refresh problems'}
           </button>
           <button
             onClick={() => setShowCompleted(true)}
             style={{
               display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderRadius: 8,
               cursor: 'pointer', fontSize: 13, fontWeight: 600,
-              background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10B981',
+              background: 'rgba(47,177,134,0.08)', border: '1px solid rgba(47,177,134,0.25)', color: '#2FB186',
             }}
           >
             <CheckCircle2 size={14} /> Completed ({doneCount})
@@ -472,7 +472,7 @@ export default function BrainGames() {
           {refreshResult?.games && (
             <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {refreshResult.games.map(g => (
-                <span key={g.game} title={g.error} style={{ color: g.ok ? '#10B981' : '#EF4444' }}>
+                <span key={g.game} title={g.error} style={{ color: g.ok ? '#2FB186' : '#DE5E5E' }}>
                   {g.game} {g.ok ? `${g.count}` : '✕'}
                 </span>
               ))}
@@ -502,9 +502,9 @@ export default function BrainGames() {
               onClick={() => setDifficulty(d)}
               style={{
                 padding: '6px 14px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                background: difficulty === d ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${difficulty === d ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                color: difficulty === d ? '#00D4AA' : 'rgba(226,232,240,0.5)',
+                background: difficulty === d ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${difficulty === d ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                color: difficulty === d ? '#1FC1A1' : 'rgba(226,232,240,0.5)',
                 transition: 'all 0.15s',
               }}
             >
@@ -528,17 +528,17 @@ export default function BrainGames() {
         {/* XP Legend */}
         <div className="glass-card" style={{ padding: '20px 24px', marginTop: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <Star size={14} color="#F59E0B" />
-            <span style={{ fontSize: 12, color: '#F59E0B', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            <Star size={14} color="#E5A22E" />
+            <span style={{ fontSize: 12, color: '#E5A22E', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               XP System
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
             {[
-              { label: 'Complete session', xp: '15–40 XP', color: '#00D4AA' },
-              { label: 'Daily 4 Challenge', xp: '+50 XP bonus', color: '#F59E0B' },
-              { label: 'Perfect score', xp: '2× multiplier', color: '#10B981' },
-              { label: 'Hard difficulty', xp: '3× multiplier', color: '#EF4444' },
+              { label: 'Complete session', xp: '15–40 XP', color: '#1FC1A1' },
+              { label: 'Daily 4 Challenge', xp: '+50 XP bonus', color: '#E5A22E' },
+              { label: 'Perfect score', xp: '2× multiplier', color: '#2FB186' },
+              { label: 'Hard difficulty', xp: '3× multiplier', color: '#DE5E5E' },
             ].map(item => (
               <div key={item.label} style={{
                 padding: '10px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: 8,

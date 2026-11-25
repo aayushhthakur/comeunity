@@ -57,6 +57,8 @@ Run it with `npm run eval:ask`. It takes about three minutes with the real AI. E
 | 2026-11-22 14:29 | live | ask-v5 | ask-v5 fuller answers, run 2 | 30/38 | 94% | 94% | 97% |  |
 | 2026-11-22 15:21 | live | ask-v5 | consulting set v1, run 1 | 39/62 | 99% | 96% | 93% |  |
 | 2026-11-22 15:26 | live | ask-v5 | consulting set v1, run 2 | 40/62 | 99% | 97% | 92% |  |
+| 2026-11-24 14:53 | live | ask-v6 | ask-v6 instructions only | 40/62 | 99% | 96% | 93% |  |
+| 2026-11-24 15:00 | live | ask-v6 | ask-v6 + decline check in code | 44/62 | 99% | 96% | 95% |  |
 
 **Notes on the history:**
 
@@ -87,6 +89,26 @@ Search found the right material 99% of the time in both runs. What holds the sco
 2. **Case answers are shallow (6–7 of 11).** They miss the point a case turns on: "price war", "segment first", "compare with the next-best option".
 3. **Two near misses are answered instead of declined, in both runs.** Valuation at a required return and doubling time get made-up answers from loosely related notes. These are the most serious failures, because a student can't tell the answer isn't grounded.
 4. **The how-to instruction is echoed.** Several answers open with "The method achieves…", lifted from the writer's instructions.
+
+## Fixing the made-up answers and the echo (instructions `ask-v6`, 24 Nov)
+
+| Group | Before (run 2) | After |
+|---|---|---|
+| Core knowledge | 13 of 18 | 16 of 18 |
+| Applying it to a case | 7 of 11 | 8 of 11 |
+| Class material | 5 of 6 | 4 of 6 |
+| Student's library | 4 of 10 | 3 of 10 |
+| Comparison | 2 of 4 | 2 of 4 |
+| Follow-up | 4 of 6 | 4 of 6 |
+| Should decline | 5 of 7 | **7 of 7** |
+| **All** | **40 of 62** | **44 of 62** |
+
+- **Every question that should be declined is now declined,** including both near misses. No question that should be answered was declined.
+- **No answer opens "The method achieves…"** (7 did before).
+- The new instructions alone were not enough: the writer admitted the gap in its first sentence, then padded with other material. The decline check in code (see [Instructions](01%20Instructions.md)) closes that.
+- The other groups moved by one or two either way, which is normal swing between runs. The two comparison misses each left out one expected term ("new entrants", "capacity").
+
+Still open: the student's library (3 of 10) and case answers (8 of 11).
 
 ## Before the consulting set: where things stood (instructions `ask-v5`)
 

@@ -14,30 +14,30 @@
 // accent.primary here re-colours both chrome (panels) and the brain (soma glow / halo).
 const accent = {
   primary:       '#a78bfa', // violet ramp anchor
-  primaryLight:  '#c4b5fd',
+  primaryLight:  '#C1B1F1',
   primaryDeep:   '#7c3aed',
-  violet:        '#8b5cf6',
+  violet:        '#997BE0',
   violetBright:  '#a855f7',
 
   secondary:     '#06b6d4', // cyan/teal ramp anchor
   teal:          '#00c9a7',
 
-  info:          '#3b82f6', // blue
-  infoLight:     '#60a5fa',
+  info:          '#5C8FE0', // blue
+  infoLight:     '#7BADEA',
   infoLighter:   '#93c5fd',
   infoDeep:      '#1e3a8a',
   infoBorder:    '#1e40af',
   action:        '#1d4ed8', // primary button fill
 
-  success:       '#34d399',
-  successAlt:    '#10b981',
+  success:       '#5CCCA3',
+  successAlt:    '#2FB186',
   successBg:     '#0f3027',
   successBgDeep: '#052e16',
   successBorder: '#065f46',
   successBorder2:'#065f39',
 
-  warn:          '#f59e0b',
-  warnBright:    '#fbbf24',
+  warn:          '#E5A22E',
+  warnBright:    '#EDC35A',
   warnPale:      '#fde68a',
   warnBorder:    '#92400e',
   warnBorderDeep:'#3a1a00',
@@ -49,8 +49,8 @@ const accent = {
   orangeLight:   '#fb923c',
   gold:          '#f5c518',
 
-  danger:        '#ef4444',
-  dangerLight:   '#f87171',
+  danger:        '#DE5E5E',
+  dangerLight:   '#EB8484',
   dangerBorder:  '#7f1d1d',
   dangerBorderDeep:'#3d0000',
   dangerBg:      '#1a0000',
@@ -107,12 +107,12 @@ export const tokens = {
   // ── Semantic UI states (Phase 2.6 top bar + badges) ─────────────────────────
   // Same values as the accents today, distinct tokens because 3b may separate them.
   state: {
-    freshnessFresh: '#34d399',
-    freshnessStale: '#f59e0b',
-    freshnessError: '#ef4444',
-    stale:          '#f59e0b',
-    ambiguous:      '#f59e0b',
-    padding:        '#f59e0b',
+    freshnessFresh: '#5CCCA3',
+    freshnessStale: '#E5A22E',
+    freshnessError: '#DE5E5E',
+    stale:          '#E5A22E',
+    ambiguous:      '#E5A22E',
+    padding:        '#E5A22E',
     untested:       '#64748b',
   },
 
@@ -138,10 +138,10 @@ export const tokens = {
   glyph: {
     // score 0→10 colour stops — consumed by scoreColor() below
     somaRamp: [
-      { at: 0, color: '#ef4444' },
-      { at: 4, color: '#f59e0b' },
-      { at: 6, color: '#34d399' },
-      { at: 8, color: '#10b981' },
+      { at: 0, color: '#DE5E5E' },
+      { at: 4, color: '#E5A22E' },
+      { at: 6, color: '#5CCCA3' },
+      { at: 8, color: '#2FB186' },
     ],
     somaGlow:     { color: accent.primary, intensityMax: 1, decayDays: 60 }, // ← accent.primary
     dendrite:     { stroke: accent.info },      // input side (blue)

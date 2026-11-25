@@ -160,7 +160,7 @@ export default function ProfessorPage() {
         <div className="grid gap-md md:grid-cols-[1fr_16rem]">
           <label className="block space-y-xs">
             <span className="text-base text-ink-secondary">Title</span>
-            <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Lecture 7: Price wars" className={field} />
+            <input id="material-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Lecture 7: Price wars" className={field} />
           </label>
           <label className="block space-y-xs">
             <span className="text-base text-ink-secondary">Kind</span>
@@ -187,19 +187,22 @@ export default function ProfessorPage() {
 
       <div className="space-y-md">
         <h2 className="font-serif text-2xl">In your lake <span className="font-mono text-xs text-ink-tertiary">{data.material.length}</span></h2>
-        {data.material.length === 0 && <p className="text-ink-tertiary">Nothing added yet.</p>}
+        {data.material.length === 0 && (
+          <p className="text-ink-tertiary">
+            Nothing added yet.{' '}
+            <button type="button" onClick={() => document.getElementById('material-title')?.focus()} className="press text-teal underline underline-offset-4">
+              Add your first material
+            </button>
+          </p>
+        )}
         {data.material.map(m => (
           <article key={m.id} className="space-y-xs rounded-sm border border-subtle p-lg">
             <div className="flex flex-wrap items-start justify-between gap-md">
               <h3 className="font-serif text-xl">{m.title}</h3>
-              <div className="flex gap-sm">
-                <button type="button" onClick={() => { setProblem(null); setEditing(editing === m.id ? null : m.id); }}
-                  className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:text-ink-primary">
-                  {editing === m.id ? 'Close' : 'Edit details'}
-                </button>
-                <button type="button" onClick={() => remove(m)}
-                  className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:border-rose hover:text-rose">Remove</button>
-              </div>
+              <button type="button" onClick={() => { setProblem(null); setEditing(editing === m.id ? null : m.id); }}
+                className="press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:text-ink-primary">
+                {editing === m.id ? 'Close' : 'Edit details'}
+              </button>
             </div>
             {m.description && editing !== m.id && <p className="text-base text-ink-secondary">{m.description}</p>}
             <p className="font-mono text-xs text-ink-tertiary">
@@ -235,7 +238,12 @@ export default function ProfessorPage() {
                   <span className="text-sm text-ink-secondary">Link students can open (optional)</span>
                   <input name="url" type="url" defaultValue={m.url ?? ''} placeholder="https://…" className={field} />
                 </label>
-                <button type="submit" className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas">Save details</button>
+                {/* Removing sits at the far end from saving, so one can't be pressed for the other. */}
+                <div className="flex items-center gap-sm pt-xs">
+                  <button type="button" onClick={() => remove(m)}
+                    className="press mr-auto rounded-md px-md py-sm text-sm text-ink-secondary hover:text-rose">Remove from your lake</button>
+                  <button type="submit" className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas">Save details</button>
+                </div>
               </form>
             ) : m.url && <a href={m.url} target="_blank" rel="noreferrer" className="text-sm text-teal underline">{m.url}</a>}
             {problem?.id === m.id && <p role="alert" className="text-sm text-rose">{problem.text}</p>}

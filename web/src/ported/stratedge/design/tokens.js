@@ -48,12 +48,12 @@ const border = {
 // Each accent is a 3-stop ramp so gradients, glows and fills stop being
 // one-off hand-mixed hexes.
 const accent = {
-  teal:    { light: '#3BEFCB', base: '#00D4AA', deep: '#00A585' }, // brand / primary
-  amber:   { light: '#FBBF24', base: '#F59E0B', deep: '#B45309' }, // streaks, warnings
-  violet:  { light: '#C4B5FD', base: '#8B5CF6', deep: '#6D28D9' }, // XP, brain graph
-  emerald: { light: '#34D399', base: '#10B981', deep: '#047857' }, // success, health
-  blue:    { light: '#60A5FA', base: '#3B82F6', deep: '#1D4ED8' }, // info, routine
-  rose:    { light: '#F87171', base: '#EF4444', deep: '#B91C1C' }, // errors, loss
+  teal:    { light: '#62DAC2', base: '#1FC1A1', deep: '#18957C' }, // brand / primary
+  amber:   { light: '#EDC35A', base: '#E5A22E', deep: '#B45309' }, // streaks, warnings
+  violet:  { light: '#C1B1F1', base: '#997BE0', deep: '#6D28D9' }, // XP, brain graph
+  emerald: { light: '#5CCCA3', base: '#2FB186', deep: '#047857' }, // success, health
+  blue:    { light: '#7BADEA', base: '#5C8FE0', deep: '#1D4ED8' }, // info, routine
+  rose:    { light: '#EB8484', base: '#DE5E5E', deep: '#B91C1C' }, // errors, loss
 };
 
 // Alpha compositing so components stop writing `${color}18`, which silently

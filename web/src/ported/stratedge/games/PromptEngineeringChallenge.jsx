@@ -9,10 +9,10 @@ import { judgePrompt } from '../lib/promptJudge';
 import { normalizeGroqPromptChallenge } from '../lib/promptChallengeNormalize';
 
 const CATEGORY_COLORS = {
-  Research: '#3B82F6',
-  Analysis: '#8B5CF6',
-  Communication: '#F59E0B',
-  Creative: '#10B981',
+  Research: '#5C8FE0',
+  Analysis: '#997BE0',
+  Communication: '#E5A22E',
+  Creative: '#2FB186',
 };
 
 // Heuristic fallback — used only when the LLM judge fails, times out, or
@@ -71,7 +71,7 @@ function ScoreBar({ label, description, value, max, onChange }) {
         </div>
         <div style={{
           fontFamily: '"JetBrains Mono", monospace', fontSize: 20, fontWeight: 700,
-          color: value >= 4 ? '#10B981' : value >= 3 ? '#00D4AA' : value >= 2 ? '#F59E0B' : '#EF4444',
+          color: value >= 4 ? '#2FB186' : value >= 3 ? '#1FC1A1' : value >= 2 ? '#E5A22E' : '#DE5E5E',
           minWidth: 40, textAlign: 'right',
         }}>
           {value}/{max}
@@ -86,12 +86,12 @@ function ScoreBar({ label, description, value, max, onChange }) {
             style={{
               flex: 1, height: 32, borderRadius: 5, cursor: 'pointer', border: 'none',
               background: value >= v
-                ? (v <= 2 ? '#EF4444' : v <= 3 ? '#F59E0B' : '#10B981')
+                ? (v <= 2 ? '#DE5E5E' : v <= 3 ? '#E5A22E' : '#2FB186')
                 : 'rgba(255,255,255,0.07)',
               transition: 'all 0.15s',
               transform: value === v ? 'scaleY(1.15)' : 'scaleY(1)',
             }}
-            onMouseEnter={e => { if (value < v) e.target.style.background = 'rgba(0,212,170,0.3)'; }}
+            onMouseEnter={e => { if (value < v) e.target.style.background = 'rgba(31,193,161,0.3)'; }}
             onMouseLeave={e => {
               if (value < v) e.target.style.background = 'rgba(255,255,255,0.07)';
             }}
@@ -108,22 +108,22 @@ function ScoreBar({ label, description, value, max, onChange }) {
 
 function FeedbackBadge({ pct }) {
   if (pct >= 80) return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', color: '#10B981', fontSize: 13, fontWeight: 600 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(47,177,134,0.12)', border: '1px solid rgba(47,177,134,0.3)', color: '#2FB186', fontSize: 13, fontWeight: 600 }}>
       <CheckCircle size={16} /> Excellent Prompt
     </div>
   );
   if (pct >= 70) return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(0,212,170,0.12)', border: '1px solid rgba(0,212,170,0.3)', color: '#00D4AA', fontSize: 13, fontWeight: 600 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(31,193,161,0.12)', border: '1px solid rgba(31,193,161,0.3)', color: '#1FC1A1', fontSize: 13, fontWeight: 600 }}>
       <CheckCircle size={16} /> Good Prompt
     </div>
   );
   if (pct >= 40) return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', color: '#F59E0B', fontSize: 13, fontWeight: 600 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(229,162,46,0.12)', border: '1px solid rgba(229,162,46,0.3)', color: '#E5A22E', fontSize: 13, fontWeight: 600 }}>
       <Zap size={16} /> Needs Improvement
     </div>
   );
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', color: '#EF4444', fontSize: 13, fontWeight: 600 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'rgba(222,94,94,0.12)', border: '1px solid rgba(222,94,94,0.3)', color: '#DE5E5E', fontSize: 13, fontWeight: 600 }}>
       <XCircle size={16} /> Weak Prompt
     </div>
   );
@@ -166,8 +166,8 @@ function MultiplierBadge({ streak }) {
     <div style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       padding: '4px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700,
-      background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)',
-      color: '#F59E0B',
+      background: 'rgba(229,162,46,0.15)', border: '1px solid rgba(229,162,46,0.3)',
+      color: '#E5A22E',
     }}>
       🔥 {streak} streak · {mult.toFixed(2)}× XP
     </div>
@@ -314,9 +314,9 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
               {['Mixed', 'Research', 'Analysis', 'Communication', 'Creative'].map(c => (
                 <button key={c} onClick={() => setSelectedCat(c)} style={{
                   padding: '10px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 500, textAlign: 'left',
-                  background: selectedCat === c ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${selectedCat === c ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: selectedCat === c ? '#00D4AA' : 'rgba(226,232,240,0.7)',
+                  background: selectedCat === c ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${selectedCat === c ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: selectedCat === c ? '#1FC1A1' : 'rgba(226,232,240,0.7)',
                 }}>
                   {c === 'Mixed' ? '🎲 Mixed (All)' : c}
                 </button>
@@ -332,9 +332,9 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
               {['Easy', 'Medium', 'Hard'].map(d => (
                 <button key={d} onClick={() => setSelectedDiff(d)} style={{
                   flex: 1, padding: 10, borderRadius: 8, cursor: 'pointer', fontSize: 12,
-                  background: selectedDiff === d ? 'rgba(0,212,170,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${selectedDiff === d ? 'rgba(0,212,170,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                  color: selectedDiff === d ? '#00D4AA' : 'rgba(226,232,240,0.6)',
+                  background: selectedDiff === d ? 'rgba(31,193,161,0.15)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${selectedDiff === d ? 'rgba(31,193,161,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: selectedDiff === d ? '#1FC1A1' : 'rgba(226,232,240,0.6)',
                 }}>
                   {d}
                 </button>
@@ -346,12 +346,12 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
             <div style={{ fontWeight: 600, color: '#E2E8F0', marginBottom: 8 }}>How it works</div>
             <div>1. Read the consulting task description</div>
             <div>2. Write your best AI prompt for that task</div>
-            <div>3. Click <strong style={{ color: '#00D4AA' }}>Score My Prompt</strong> — an AI judge grades it against the rubric</div>
+            <div>3. Click <strong style={{ color: '#1FC1A1' }}>Score my prompt</strong> — an AI judge grades it against the rubric</div>
             <div>4. Adjust scores if you disagree, then compare with the expert model prompt</div>
           </div>
 
           {sessionMsg && (
-            <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#F59E0B', lineHeight: 1.5 }}>
+            <div style={{ background: 'rgba(229,162,46,0.08)', border: '1px solid rgba(229,162,46,0.25)', borderRadius: 10, padding: 14, marginBottom: 16, fontSize: 13, color: '#E5A22E', lineHeight: 1.5 }}>
               ✓ {sessionMsg}
             </div>
           )}
@@ -374,20 +374,20 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
       <div style={{ maxWidth: 600, margin: '0 auto' }}>
         <div className="glass-card" style={{ padding: 32 }}>
           <div style={{ textAlign: 'center', marginBottom: 28 }}>
-            <Trophy size={40} color="#F59E0B" style={{ marginBottom: 12 }} />
+            <Trophy size={40} color="#E5A22E" style={{ marginBottom: 12 }} />
             <h2 style={{ fontFamily: '"Instrument Serif", serif', fontSize: 28, color: '#E2E8F0', marginBottom: 16 }}>
               Challenge Complete
             </h2>
             <div style={{
               fontFamily: '"JetBrains Mono", monospace', fontSize: 52, fontWeight: 700,
-              color: avgScore >= 80 ? '#10B981' : avgScore >= 70 ? '#00D4AA' : avgScore >= 40 ? '#F59E0B' : '#EF4444',
+              color: avgScore >= 80 ? '#2FB186' : avgScore >= 70 ? '#1FC1A1' : avgScore >= 40 ? '#E5A22E' : '#DE5E5E',
             }}>
               {avgScore}%
             </div>
             <div style={{ fontSize: 14, color: 'rgba(226,232,240,0.5)', marginTop: 4 }}>average prompt score</div>
             <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 12, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 13, color: '#F59E0B', fontWeight: 600 }}>🔥 Best streak: {bestStreak}</div>
-              <div style={{ fontSize: 13, color: '#00D4AA', fontWeight: 600 }}>+{totalXPEarned} XP earned</div>
+              <div style={{ fontSize: 13, color: '#E5A22E', fontWeight: 600 }}>🔥 Best streak: {bestStreak}</div>
+              <div style={{ fontSize: 13, color: '#1FC1A1', fontWeight: 600 }}>+{totalXPEarned} XP earned</div>
             </div>
           </div>
 
@@ -401,7 +401,7 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
                   <div style={{ fontSize: 13, fontWeight: 600, color: '#E2E8F0' }}>{r.challenge.title}</div>
                   <div style={{
                     fontFamily: '"JetBrains Mono", monospace', fontSize: 18, fontWeight: 700,
-                    color: r.pct >= 80 ? '#10B981' : r.pct >= 70 ? '#00D4AA' : r.pct >= 40 ? '#F59E0B' : '#EF4444',
+                    color: r.pct >= 80 ? '#2FB186' : r.pct >= 70 ? '#1FC1A1' : r.pct >= 40 ? '#E5A22E' : '#DE5E5E',
                   }}>
                     {r.pct}%
                   </div>
@@ -409,7 +409,7 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                   {Object.entries(r.challenge.rubric).map(([key, item]) => (
                     <div key={key} style={{ fontSize: 11, color: 'rgba(226,232,240,0.5)' }}>
-                      {key}: <span style={{ color: '#00D4AA', fontWeight: 600 }}>{r.scores[key] || 0}/{item.max}</span>
+                      {key}: <span style={{ color: '#1FC1A1', fontWeight: 600 }}>{r.scores[key] || 0}/{item.max}</span>
                     </div>
                   ))}
                   {r.usedHeuristic && <HeuristicBadge />}
@@ -429,7 +429,7 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
   if (!current) return null;
 
   // ── Playing screen ───────────────────────────────────────────────
-  const catColor = CATEGORY_COLORS[current.category] || '#00D4AA';
+  const catColor = CATEGORY_COLORS[current.category] || '#1FC1A1';
   const totalPossible = Object.values(current.rubric).reduce((a, r) => a + r.max, 0);
   const currentScore = Object.values(scores).reduce((a, b) => a + b, 0);
   const scorePct = totalPossible ? Math.round((currentScore / totalPossible) * 100) : 0;
@@ -524,10 +524,10 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
       {revealed && (
         <>
           {/* Score summary */}
-          <div className="glass-card" style={{ padding: 24, marginBottom: 16, border: `1px solid ${scorePct >= 70 ? 'rgba(0,212,170,0.25)' : 'rgba(245,158,11,0.25)'}` }}>
+          <div className="glass-card" style={{ padding: 24, marginBottom: 16, border: `1px solid ${scorePct >= 70 ? 'rgba(31,193,161,0.25)' : 'rgba(229,162,46,0.25)'}` }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 11, color: '#00D4AA', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>
+                <div style={{ fontSize: 11, color: '#1FC1A1', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600, marginBottom: 4 }}>
                   Prompt Score
                 </div>
                 <div style={{ fontFamily: '"Instrument Serif", serif', fontSize: 20, color: '#E2E8F0' }}>
@@ -538,7 +538,7 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                 <div style={{
                   fontFamily: '"JetBrains Mono", monospace', fontSize: 36, fontWeight: 700, lineHeight: 1,
-                  color: scorePct >= 80 ? '#10B981' : scorePct >= 70 ? '#00D4AA' : scorePct >= 40 ? '#F59E0B' : '#EF4444',
+                  color: scorePct >= 80 ? '#2FB186' : scorePct >= 70 ? '#1FC1A1' : scorePct >= 40 ? '#E5A22E' : '#DE5E5E',
                 }}>
                   {scorePct}%
                 </div>
@@ -565,9 +565,9 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
           {judgeResult && (
             <div className="glass-card" style={{ padding: 24, marginBottom: 16 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 20 }}>
-                <JudgeColumn title="Did Right" color="#10B981" items={judgeResult.didRight} />
-                <JudgeColumn title="Missed" color="#F59E0B" items={judgeResult.missed} />
-                <JudgeColumn title="Add Next" color="#3B82F6" items={judgeResult.addNext} />
+                <JudgeColumn title="Did Right" color="#2FB186" items={judgeResult.didRight} />
+                <JudgeColumn title="Missed" color="#E5A22E" items={judgeResult.missed} />
+                <JudgeColumn title="Add Next" color="#5C8FE0" items={judgeResult.addNext} />
               </div>
             </div>
           )}
@@ -579,16 +579,16 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
                 onClick={() => setShowImproved(v => !v)}
                 style={{
                   width: '100%', padding: '14px 20px',
-                  background: showImproved ? 'rgba(139,92,246,0.1)' : 'rgba(139,92,246,0.05)',
+                  background: showImproved ? 'rgba(153,123,224,0.1)' : 'rgba(153,123,224,0.05)',
                   border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'space-between',
-                  alignItems: 'center', color: '#8B5CF6', fontSize: 13, fontWeight: 600,
+                  alignItems: 'center', color: '#997BE0', fontSize: 13, fontWeight: 600,
                 }}
               >
                 <span>✏️ Your Prompt, Improved</span>
                 {showImproved ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
               {showImproved && (
-                <div style={{ padding: '16px 20px', background: 'rgba(0,0,0,0.3)', borderTop: '1px solid rgba(139,92,246,0.15)' }}>
+                <div style={{ padding: '16px 20px', background: 'rgba(0,0,0,0.3)', borderTop: '1px solid rgba(153,123,224,0.15)' }}>
                   <pre style={{
                     fontFamily: '"JetBrains Mono", monospace', fontSize: 12.5,
                     color: 'rgba(226,232,240,0.85)', whiteSpace: 'pre-wrap', lineHeight: 1.7, margin: 0,
@@ -606,16 +606,16 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
               onClick={() => setShowModel(v => !v)}
               style={{
                 width: '100%', padding: '14px 20px',
-                background: showModel ? 'rgba(0,212,170,0.1)' : 'rgba(0,212,170,0.05)',
+                background: showModel ? 'rgba(31,193,161,0.1)' : 'rgba(31,193,161,0.05)',
                 border: 'none', cursor: 'pointer', display: 'flex', justifyContent: 'space-between',
-                alignItems: 'center', color: '#00D4AA', fontSize: 13, fontWeight: 600,
+                alignItems: 'center', color: '#1FC1A1', fontSize: 13, fontWeight: 600,
               }}
             >
               <span>⭐ Compare with Expert Prompt</span>
               {showModel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
             {showModel && (
-              <div style={{ padding: '16px 20px', background: 'rgba(0,0,0,0.3)', borderTop: '1px solid rgba(0,212,170,0.15)' }}>
+              <div style={{ padding: '16px 20px', background: 'rgba(0,0,0,0.3)', borderTop: '1px solid rgba(31,193,161,0.15)' }}>
                 <pre style={{
                   fontFamily: '"JetBrains Mono", monospace', fontSize: 12.5,
                   color: 'rgba(226,232,240,0.85)', whiteSpace: 'pre-wrap', lineHeight: 1.7, margin: 0,
@@ -633,22 +633,22 @@ export default function PromptEngineeringChallenge({ difficulty = 'Mixed', onCom
                 onClick={() => setShowMistakes(v => !v)}
                 style={{
                   width: '100%', padding: '12px 20px',
-                  background: 'rgba(239,68,68,0.05)', border: 'none', cursor: 'pointer',
+                  background: 'rgba(222,94,94,0.05)', border: 'none', cursor: 'pointer',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  color: '#EF4444', fontSize: 12, fontWeight: 600,
+                  color: '#DE5E5E', fontSize: 12, fontWeight: 600,
                 }}
               >
                 Common Mistakes to Avoid
                 {showMistakes ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </button>
               {showMistakes && (
-                <div style={{ padding: '12px 20px', background: 'rgba(0,0,0,0.2)', borderTop: '1px solid rgba(239,68,68,0.1)' }}>
+                <div style={{ padding: '12px 20px', background: 'rgba(0,0,0,0.2)', borderTop: '1px solid rgba(222,94,94,0.1)' }}>
                   {(current.commonMistakes || []).map((m, i) => (
                     <div key={i} style={{
                       fontSize: 12.5, color: 'rgba(226,232,240,0.75)', lineHeight: 1.6, marginBottom: 6,
                       display: 'flex', gap: 8, alignItems: 'flex-start',
                     }}>
-                      <span style={{ color: '#EF4444', fontWeight: 700, flexShrink: 0, marginTop: 1 }}>✗</span>
+                      <span style={{ color: '#DE5E5E', fontWeight: 700, flexShrink: 0, marginTop: 1 }}>✗</span>
                       {m}
                     </div>
                   ))}

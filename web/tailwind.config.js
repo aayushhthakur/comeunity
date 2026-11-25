@@ -25,12 +25,12 @@ export default {
           quaternary: 'var(--text-quaternary)',
         },
 
-        teal:    { light: '#3BEFCB', DEFAULT: '#00D4AA', deep: '#00A585' },
-        amber:   { light: '#FBBF24', DEFAULT: '#F59E0B', deep: '#B45309' },
-        violet:  { light: '#C4B5FD', DEFAULT: '#8B5CF6', deep: '#6D28D9' },
-        emerald: { light: '#34D399', DEFAULT: '#10B981', deep: '#047857' },
-        blue:    { light: '#60A5FA', DEFAULT: '#3B82F6', deep: '#1D4ED8' },
-        rose:    { light: '#F87171', DEFAULT: '#EF4444', deep: '#B91C1C' },
+        teal:    { light: '#62DAC2', DEFAULT: '#1FC1A1', deep: '#18957C' },
+        amber:   { light: '#EDC35A', DEFAULT: '#E5A22E', deep: '#B45309' },
+        violet:  { light: '#C1B1F1', DEFAULT: '#997BE0', deep: '#6D28D9' },
+        emerald: { light: '#5CCCA3', DEFAULT: '#2FB186', deep: '#047857' },
+        blue:    { light: '#7BADEA', DEFAULT: '#5C8FE0', deep: '#1D4ED8' },
+        rose:    { light: '#EB8484', DEFAULT: '#DE5E5E', deep: '#B91C1C' },
 
         // shadcn/ui tokens (components in src/components/ui). Values are set in
         // index.css: the dark app theme on :root, the cream feed theme on .hype.
@@ -51,8 +51,8 @@ export default {
         pastel: { lavender: '#B9B0F7', yellow: '#F9DC5C', pink: '#F5A9C8', mint: '#C9F2A7', sky: '#B5DAF7', clay: '#E0764F' },
 
         // Retained so any not-yet-migrated page keeps compiling.
-        'teal-brand':  '#00D4AA',
-        'amber-brand': '#F59E0B',
+        'teal-brand':  '#1FC1A1',
+        'amber-brand': '#E5A22E',
         'navy-base':   'var(--bg-canvas)',
         'navy-card':   'var(--bg-surface)',
         'navy-hover':  'var(--bg-raised)',

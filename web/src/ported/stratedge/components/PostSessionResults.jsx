@@ -45,7 +45,7 @@ function useCountUp(target, duration = 1200) {
 }
 
 function QuestionRow({ q, index }) {
-  const statusColor = q.isCorrect ? '#22c55e' : q.isPartial ? '#F59E0B' : '#ef4444';
+  const statusColor = q.isCorrect ? '#22c55e' : q.isPartial ? '#E5A22E' : '#DE5E5E';
   const statusBg = q.isCorrect ? '#052e1644' : q.isPartial ? '#451a0344' : '#2d0f0f44';
   const statusLabel = q.isCorrect ? 'Correct' : q.isPartial ? 'Partial' : 'Incorrect';
 
@@ -82,13 +82,13 @@ function QuestionRow({ q, index }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
         <div style={{ background: '#0d1117', borderRadius: '6px', padding: '8px 10px' }}>
-          <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '3px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Your Answer</div>
-          <div style={{ fontSize: '13px', color: q.isCorrect ? '#22c55e' : q.isPartial ? '#F59E0B' : '#ef4444', fontWeight: '500' }}>
+          <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '3px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Your answer</div>
+          <div style={{ fontSize: '13px', color: q.isCorrect ? '#22c55e' : q.isPartial ? '#E5A22E' : '#DE5E5E', fontWeight: '500' }}>
             {q.userAnswer ?? '—'}
           </div>
         </div>
         <div style={{ background: '#0d1117', borderRadius: '6px', padding: '8px 10px' }}>
-          <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '3px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Correct Answer</div>
+          <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '3px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Correct answer</div>
           <div style={{ fontSize: '13px', color: '#22c55e', fontWeight: '500' }}>
             {q.correctAnswer ?? '—'}
           </div>
@@ -118,9 +118,9 @@ function WeaknessPanel({ questions }) {
   const weakArea = wrongQuestions[0]?.title || 'Unknown area';
   return (
     <div style={{ background: '#1a1000', border: '1px solid #F59E0B33', borderRadius: '10px', padding: '14px 16px' }}>
-      <div style={{ fontSize: '13px', fontWeight: '700', color: '#F59E0B', marginBottom: '6px' }}>What to Work On</div>
+      <div style={{ fontSize: '13px', fontWeight: '700', color: '#E5A22E', marginBottom: '6px' }}>What to Work On</div>
       <div style={{ fontSize: '13px', color: '#E2E8F0', marginBottom: '6px' }}>
-        Focus area: <span style={{ color: '#F59E0B', fontWeight: '600' }}>{weakArea}</span>
+        Focus area: <span style={{ color: '#E5A22E', fontWeight: '600' }}>{weakArea}</span>
       </div>
       <div style={{ fontSize: '12px', color: '#8b949e', lineHeight: '1.5' }}>
         Review the explanations above for the {wrongQuestions.length} missed question{wrongQuestions.length !== 1 ? 's' : ''}.
@@ -159,7 +159,7 @@ export default function PostSessionResults({
     });
   }
 
-  const scoreColor = score >= 80 ? '#22c55e' : score >= 50 ? '#F59E0B' : '#ef4444';
+  const scoreColor = score >= 80 ? '#22c55e' : score >= 50 ? '#E5A22E' : '#DE5E5E';
 
   return (
     <div
@@ -203,7 +203,7 @@ export default function PostSessionResults({
             opacity: 1,
           }}
         >
-          <span style={{ fontSize: '14px', fontWeight: '800', color: '#F59E0B', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: '14px', fontWeight: '800', color: '#E5A22E', fontFamily: 'monospace' }}>
             +{animatedXP} XP
           </span>
         </div>
@@ -224,7 +224,7 @@ export default function PostSessionResults({
             }}
           >
             <span style={{ fontSize: '18px' }}>🏆</span>
-            <span style={{ fontSize: '14px', fontWeight: '700', color: '#F59E0B' }}>New Personal Best!</span>
+            <span style={{ fontSize: '14px', fontWeight: '700', color: '#E5A22E' }}>New Personal Best!</span>
           </div>
         )}
 
@@ -259,7 +259,7 @@ export default function PostSessionResults({
           onClick={onPlayAgain}
           style={{
             padding: '14px',
-            background: '#00D4AA',
+            background: '#1FC1A1',
             color: '#0d1117',
             border: 'none',
             borderRadius: '10px',
@@ -269,7 +269,7 @@ export default function PostSessionResults({
             transition: 'background 0.2s',
           }}
           onMouseEnter={e => (e.currentTarget.style.background = '#00bfa0')}
-          onMouseLeave={e => (e.currentTarget.style.background = '#00D4AA')}
+          onMouseLeave={e => (e.currentTarget.style.background = '#1FC1A1')}
         >
           Play Again
         </button>
@@ -289,7 +289,7 @@ export default function PostSessionResults({
             cursor: difficulty === 'Hard' ? 'not-allowed' : 'pointer',
             transition: 'all 0.2s',
           }}
-          onMouseEnter={e => { if (difficulty !== 'Hard') e.currentTarget.style.borderColor = '#00D4AA'; }}
+          onMouseEnter={e => { if (difficulty !== 'Hard') e.currentTarget.style.borderColor = '#1FC1A1'; }}
           onMouseLeave={e => { if (difficulty !== 'Hard') e.currentTarget.style.borderColor = '#334155'; }}
         >
           {difficulty === 'Hard' ? 'Already on Hard 💪' : 'Try Harder →'}

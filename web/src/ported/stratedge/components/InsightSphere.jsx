@@ -40,12 +40,12 @@ const COLOR = {
 };
 
 export const LEGEND = [
-  { key: STATE.SELF, label: 'Raised unprompted', color: '#00D4AA' },
-  { key: STATE.PROMPTED, label: 'Needed a nudge', color: '#F59E0B' },
+  { key: STATE.SELF, label: 'Raised unprompted', color: '#1FC1A1' },
+  { key: STATE.PROMPTED, label: 'Needed a nudge', color: '#E5A22E' },
   { key: STATE.SUPPLIED, label: 'Interviewer supplied', color: '#F97316' },
   { key: STATE.MISSED, label: 'Missed entirely', color: '#475569' },
-  { key: 'extension', label: 'Beyond the casebook', color: '#8B5CF6' },
-  { key: 'unsound', label: 'Unsound claim', color: '#EF4444' },
+  { key: 'extension', label: 'Beyond the casebook', color: '#997BE0' },
+  { key: 'unsound', label: 'Unsound claim', color: '#DE5E5E' },
 ];
 
 /** Evenly distributed points on a sphere — avoids the clustering of naive lat/long. */

@@ -11,13 +11,13 @@ import { syncCalendar, getCalendarStatus, getCalendarSchedule } from '../lib/cal
 
 const COLS = [
   { id: 'backlog', label: 'Backlog', color: '#64748B' },
-  { id: 'sprint', label: 'This Sprint', color: '#3B82F6' },
-  { id: 'progress', label: 'In Progress', color: '#F59E0B' },
-  { id: 'done', label: 'Done', color: '#10B981' },
+  { id: 'sprint', label: 'This Sprint', color: '#5C8FE0' },
+  { id: 'progress', label: 'In Progress', color: '#E5A22E' },
+  { id: 'done', label: 'Done', color: '#2FB186' },
 ];
 const WIP_LIMIT = 3;
 
-const THEME_COLORS = { mbb: '#00D4AA', aipm: '#3B82F6', firms: '#8B5CF6' };
+const THEME_COLORS = { mbb: '#1FC1A1', aipm: '#5C8FE0', firms: '#997BE0' };
 const SOURCE_ICONS = { routine: '⏱', roadmap: '🗺', resource: '📚', braingames: '🧠', manual: '✍️' };
 
 function Chip({ children, color }) {
@@ -36,24 +36,24 @@ function Card({ item, colId, onDragStart, onDrop, onDropItem, onCommitNow }) {
       draggable
       onDragStart={e => onDragStart(e, item.id, colId)}
       style={{
-        background: 'rgba(255,255,255,0.03)', border: `1px solid ${koc ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.08)'}`,
+        background: 'rgba(255,255,255,0.03)', border: `1px solid ${koc ? 'rgba(222,94,94,0.4)' : 'rgba(255,255,255,0.08)'}`,
         borderRadius: 10, padding: '10px 12px', cursor: 'grab', marginBottom: 8,
       }}
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-        <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, fontWeight: 800, color: '#F59E0B' }}>{item.score ?? '—'}</span>
+        <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, fontWeight: 800, color: '#E5A22E' }}>{item.score ?? '—'}</span>
         <Chip color={tc}>{item.theme_tag}</Chip>
         <Chip color="#94A3B8">{SOURCE_ICONS[item.source] || '•'} {item.source}</Chip>
-        <Chip color={item.effort === 'L' ? '#EF4444' : item.effort === 'M' ? '#F59E0B' : '#10B981'}>{item.effort} · {EFFORT_HOURS[item.effort]}h</Chip>
-        {item.missed_count > 0 && <Chip color="#EF4444">missed ×{item.missed_count}</Chip>}
+        <Chip color={item.effort === 'L' ? '#DE5E5E' : item.effort === 'M' ? '#E5A22E' : '#2FB186'}>{item.effort} · {EFFORT_HOURS[item.effort]}h</Chip>
+        {item.missed_count > 0 && <Chip color="#DE5E5E">missed ×{item.missed_count}</Chip>}
       </div>
       <div style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 1.45, marginBottom: item.why ? 5 : 0 }}>{item.title}</div>
       {item.why && <div style={{ fontSize: 10, color: 'rgba(226,232,240,0.35)', fontFamily: '"JetBrains Mono", monospace' }}>{item.why}</div>}
       {koc && colId === 'backlog' && (
         <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontSize: 10, fontWeight: 800, color: '#EF4444', textTransform: 'uppercase', letterSpacing: '0.06em' }}>⚑ Kill or commit</span>
-          <button onClick={() => onDropItem(item.id)} style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: '#EF4444', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Drop</button>
-          <button onClick={() => onCommitNow(item.id)} style={{ fontSize: 10, fontWeight: 700, color: '#3B82F6', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Commit</button>
+          <span style={{ fontSize: 10, fontWeight: 800, color: '#DE5E5E', textTransform: 'uppercase', letterSpacing: '0.06em' }}>⚑ Kill or commit</span>
+          <button onClick={() => onDropItem(item.id)} style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: '#DE5E5E', background: 'rgba(222,94,94,0.1)', border: '1px solid rgba(222,94,94,0.3)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Drop</button>
+          <button onClick={() => onCommitNow(item.id)} style={{ fontSize: 10, fontWeight: 700, color: '#5C8FE0', background: 'rgba(92,143,224,0.1)', border: '1px solid rgba(92,143,224,0.3)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}>Commit</button>
         </div>
       )}
     </div>
@@ -159,11 +159,11 @@ export default function SprintBoard() {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14, marginBottom: 18 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <Columns size={20} color="#00D4AA" />
+              <Columns size={20} color="#1FC1A1" />
               <h1 className="section-title" style={{ fontSize: 36 }}>Sprint Board</h1>
             </div>
             <div style={{ fontSize: 13, color: 'rgba(226,232,240,0.5)' }}>
-              Sprint <strong style={{ color: '#00D4AA' }}>{window_.label}</strong> · backlog auto-derived from what you missed — nothing to log manually.
+              Sprint <strong style={{ color: '#1FC1A1' }}>{window_.label}</strong> · backlog auto-derived from what you missed — nothing to log manually.
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -179,26 +179,26 @@ export default function SprintBoard() {
         <div className="glass-card" style={{ padding: '14px 18px', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
-              Capacity: <span style={{ color: '#00D4AA', fontFamily: '"JetBrains Mono", monospace' }}>{capacity.hours}h</span>
+              Capacity: <span style={{ color: '#1FC1A1', fontFamily: '"JetBrains Mono", monospace' }}>{capacity.hours}h</span>
             </span>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#E2E8F0' }}>
-              Committed: <span style={{ color: overCap ? '#EF4444' : '#F59E0B', fontFamily: '"JetBrains Mono", monospace' }}>{committed}h</span>
+              Committed: <span style={{ color: overCap ? '#DE5E5E' : '#E5A22E', fontFamily: '"JetBrains Mono", monospace' }}>{committed}h</span>
             </span>
             <span style={{ fontSize: 11, color: 'rgba(226,232,240,0.4)' }}>{capacity.source === 'velocity' ? `capacity from ${capacity.note}` : 'capacity from class timetable · 20% buffer kept'}</span>
             {lastSprint && <span style={{ fontSize: 11, color: 'rgba(226,232,240,0.4)', marginLeft: 'auto' }}>last sprint: {lastSprint.velocityPts} pts velocity · {lastSprint.carryRate}% carry-over</span>}
           </div>
           <div style={{ position: 'relative', background: 'rgba(255,255,255,0.06)', height: 8, borderRadius: 4, overflow: 'visible' }}>
-            <div style={{ width: `${Math.min(100, (committed / (capacity.hours || 1)) * 100)}%`, height: '100%', background: overCap ? '#EF4444' : 'linear-gradient(90deg,#00D4AA,#3B82F6)', borderRadius: 4, transition: 'width 0.4s' }} />
+            <div style={{ width: `${Math.min(100, (committed / (capacity.hours || 1)) * 100)}%`, height: '100%', background: overCap ? '#DE5E5E' : 'linear-gradient(90deg,#1FC1A1,#5C8FE0)', borderRadius: 4, transition: 'width 0.4s' }} />
             <div style={{ position: 'absolute', top: -3, bottom: -3, left: '80%', width: 2, background: 'rgba(226,232,240,0.5)' }} title="80% commit line" />
           </div>
         </div>
 
         {/* Calendar sync strip */}
         <div className="glass-card" style={{ padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <CalendarDays size={14} color={cal.online ? '#00D4AA' : 'rgba(226,232,240,0.3)'} />
+          <CalendarDays size={14} color={cal.online ? '#1FC1A1' : 'rgba(226,232,240,0.3)'} />
           <span style={{ fontSize: 11.5, fontWeight: 700, color: '#E2E8F0' }}>Google Calendar</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: cal.online ? '#10B981' : '#EF4444' }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: cal.online ? '#10B981' : '#EF4444' }} />
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: cal.online ? '#2FB186' : '#DE5E5E' }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: cal.online ? '#2FB186' : '#DE5E5E' }} />
             {cal.online ? 'bridged' : 'sidecar offline'}
           </span>
           {cal.online && (
@@ -209,11 +209,11 @@ export default function SprintBoard() {
           )}
           {!cal.online && (
             <span style={{ fontSize: 11, color: 'rgba(226,232,240,0.4)' }}>
-              run <code style={{ fontFamily: '"JetBrains Mono", monospace', color: '#F59E0B' }}>npm run sync</code> to bridge the board to your calendar
+              run <code style={{ fontFamily: '"JetBrains Mono", monospace', color: '#E5A22E' }}>npm run sync</code> to bridge the board to your calendar
             </span>
           )}
           {cal.unplaced > 0 && (
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 5, padding: '2px 8px' }}>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#E5A22E', background: 'rgba(229,162,46,0.1)', border: '1px solid rgba(229,162,46,0.3)', borderRadius: 5, padding: '2px 8px' }}>
               {cal.unplaced} item{cal.unplaced > 1 ? 's' : ''} won’t fit — over-committed
             </span>
           )}
@@ -238,14 +238,14 @@ export default function SprintBoard() {
           <span style={{ fontSize: 10.5, color: 'rgba(226,232,240,0.4)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, marginLeft: 10 }}>Source</span>
           <AnimatedTabs
             size="sm"
-            accent="#3B82F6"
+            accent="#5C8FE0"
             ariaLabel="Filter by source"
             value={sourceFilter}
             onChange={setSourceFilter}
             items={['all', 'routine', 'roadmap', 'resource', 'braingames', 'manual'].map(s => ({ id: s, label: s }))}
           />
           {warn && (
-            <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 8, padding: '6px 12px' }}>
+            <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#E5A22E', background: 'rgba(229,162,46,0.1)', border: '1px solid rgba(229,162,46,0.3)', borderRadius: 8, padding: '6px 12px' }}>
               <AlertTriangle size={13} /> {warn}
             </span>
           )}
@@ -265,7 +265,7 @@ export default function SprintBoard() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                   <div style={{ width: 8, height: 8, borderRadius: 2, background: col.color }} />
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{col.label}</span>
-                  <span style={{ fontSize: 11, fontFamily: '"JetBrains Mono", monospace', color: isProgress && board.columns.progress.length >= WIP_LIMIT ? '#EF4444' : 'rgba(226,232,240,0.4)' }}>
+                  <span style={{ fontSize: 11, fontFamily: '"JetBrains Mono", monospace', color: isProgress && board.columns.progress.length >= WIP_LIMIT ? '#DE5E5E' : 'rgba(226,232,240,0.4)' }}>
                     {board.columns[col.id].length}{isProgress ? `/${WIP_LIMIT}` : ''}
                   </span>
                 </div>
