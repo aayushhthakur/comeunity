@@ -30,6 +30,17 @@ npm test
 Resets work in place, so `npm run dev` can stay running. The Admin screen has the same
 **Reset to demo state** button.
 
+### Run the demo in a GitHub Codespace
+
+On the repository page choose **Code → Codespaces → Create codespace on main**. The first
+start installs and seeds the demo data (a few minutes); then the app opens in a new tab.
+To show it to someone else, make port 5173 public in the **Ports** tab and share its address.
+
+- Keys are Codespaces secrets (GitHub **Settings → Codespaces → Secrets**, with access to
+  this repository), never files in the repo. Without an AI key the app runs offline.
+- A codespace stops after about 30 idle minutes. Open it again from **Code → Codespaces**.
+- The extension does not reach a codespace, so capture by uploading files in the Library.
+
 ## Architecture
 
 ```mermaid

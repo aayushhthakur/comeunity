@@ -11,5 +11,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: { '/api': 'http://localhost:4100' },
+    // A GitHub Codespace serves the demo from a *.app.github.dev address, which Vite blocks by default.
+    allowedHosts: ['.app.github.dev'],
   },
 });

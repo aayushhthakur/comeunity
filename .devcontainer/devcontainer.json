@@ -1,0 +1,20 @@
+// Runs the ComeUnity demo in a GitHub Codespace: Code → Codespaces → Create codespace.
+// The first start installs and seeds the demo data; every start then runs the app and
+// opens it in a browser tab. Keys come from Codespaces secrets, never from the repository.
+{
+  "name": "ComeUnity demo",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm install && npm run demo:reset",
+  "postAttachCommand": "npm run dev",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "ComeUnity", "onAutoForward": "openBrowser" },
+    "4100": { "label": "API", "onAutoForward": "silent" }
+  },
+  "secrets": {
+    "NVIDIA_API_KEY": { "description": "Optional. Writes Ask answers and Feed articles. Without a key the app runs offline." },
+    "GEMINI_API_KEY": { "description": "Optional. The other AI provider, used if NVIDIA_API_KEY is not set." },
+    "UNSPLASH_API_KEY": { "description": "Optional. Lead photos in the Feed." },
+    "ADMIN_PASSWORD": { "description": "Optional. Creates the admin sign-in (admin@comeunity.local)." }
+  }
+}
