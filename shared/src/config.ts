@@ -32,6 +32,12 @@ export const config = {
     importParallel: 3,
     chunkSize: 800,
     chunkOverlap: 120,
+    // A table stays in one passage up to this many times chunkSize. A passage shorter than
+    // minPassage at the end of a section joins the one before it.
+    tableFactor: 2,
+    minPassage: 100,
+    // A section shorter than this, such as a one-line label, joins the next one.
+    minSection: 200,
     searchLimit: 8,
   },
   tagging: {
@@ -94,6 +100,9 @@ export const config = {
     maxSearches: 3,
     candidatesPerSlot: 3,
     maxPerSource: 3,
+    // Search matches on a short passage; the writer reads the section around it, up to this
+    // many characters. 0 sends only the passage.
+    contextChars: 1600,
     splitTimeoutMs: 8_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
@@ -181,6 +190,8 @@ export const config = {
     // NVIDIA NIM. Its free endpoints are slower and stricter than Gemini's.
     requestTimeoutMs: 60_000,
     nvidiaEmbedBatch: 32,
+    // Passages embedded between saves when stored passages are embedded again.
+    reembedBatch: 128,
     // A rate-limited or overloaded reply is tried again this many times, waiting
     // busyRetryMs, then twice that, and so on.
     busyRetries: 3,

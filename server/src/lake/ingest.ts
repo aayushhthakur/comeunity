@@ -2,8 +2,8 @@ import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { localEmbedder, passageInput, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
-import { chunkText } from './chunk';
-import { contentHash, type LakeCache } from './cache';
+import { splitDocument, type Passage } from './chunk';
+import { passageHash, type LakeCache } from './cache';
 import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
 import { fromBlob, toBlob } from './vector';
 
@@ -40,20 +40,21 @@ export async function ingestSource(
 ) {
   const { embedder, skills, cache, onProgress } = deps;
   const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
-  const chunks = chunkText(input.text);
+  const passages = splitDocument(input.text);
 
-  const resolved: { text: string; hash: string; vector: Buffer; model: string; tags: Tags }[] = [];
+  const resolved: { passage: Passage; text: string; hash: string; vector: Buffer; model: string; tags: Tags }[] = [];
   const toEmbed: number[] = [];
   const toTag: number[] = [];
-  for (const [i, text] of chunks.entries()) {
-    const hash = contentHash(text);
+  for (const [i, passage] of passages.entries()) {
+    const { text } = passage;
+    const hash = passageHash(passage);
     const hit = cache?.[hash];
     // An offline run reuses whatever is cached. A live run replaces offline vectors.
     const usableEmbedding = hit && (hit.embedModel === embedder.model || !embedder.live);
     const usableTags = hit && (hit.tagger !== LOCAL_TAGGER || activeTagger() === LOCAL_TAGGER);
     if (!usableTags) toTag.push(i);
     resolved.push({
-      text, hash, tags: usableTags ? hit.tags : {},
+      passage, text, hash, tags: usableTags ? hit.tags : {},
       vector: usableEmbedding ? Buffer.from(hit.embedding, 'base64') : Buffer.alloc(0),
       model: usableEmbedding ? hit.embedModel : embedder.model,
     });
@@ -73,7 +74,7 @@ export async function ingestSource(
     let by = embedder;
     let vectors: number[][];
     try {
-      vectors = await embedder.embed(toEmbed.map(i => passageInput(embedder, input.title, resolved[i].text)));
+      vectors = await embedder.embed(toEmbed.map(i => passageInput(embedder, input.title, resolved[i].text, resolved[i].passage.section)));
     } catch (err) {
       // Material is never lost to an embedding outage. It is stored with offline vectors,
       // which catchUpEmbeddings replaces once the model answers again.
@@ -91,7 +92,7 @@ export async function ingestSource(
   let backupVectors: number[][] | null = null;
   if (backup && resolved.length) {
     try {
-      backupVectors = await backup.embed(resolved.map(r => passageInput(backup, input.title, r.text)));
+      backupVectors = await backup.embed(resolved.map(r => passageInput(backup, input.title, r.text, r.passage.section)));
     } catch (err) {
       console.error(`Backup embedding failed, it is filled in later: ${(err as Error).message}`);
     }
@@ -105,13 +106,15 @@ export async function ingestSource(
     `).run({ url: null, slug: null, primarySkill: null, difficulty: null, ...input });
 
     const insertChunk = db.prepare(`
-      INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model,
+                          section, start_at, end_at, section_start, section_end)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertTag = db.prepare('INSERT INTO chunk_skill_tags (user_id, chunk_id, skill_id, relevance) VALUES (?, ?, ?, ?)');
     resolved.forEach((chunk, ord) => {
       const { lastInsertRowid: chunkId } = insertChunk.run(
         input.userId, sourceId, input.lake, ord, chunk.text, chunk.hash, chunk.vector, chunk.model,
-        backupVectors ? toBlob(backupVectors[ord]) : null, backupVectors ? backup!.model : null);
+        backupVectors ? toBlob(backupVectors[ord]) : null, backupVectors ? backup!.model : null,
+        chunk.passage.section, chunk.passage.start, chunk.passage.end, chunk.passage.sectionStart, chunk.passage.sectionEnd);
       for (const [skillId, relevance] of Object.entries(chunk.tags)) {
         insertTag.run(input.userId, chunkId, skillId, relevance);
       }

@@ -20,8 +20,11 @@ export interface Embedder {
   embed(texts: string[], kind?: EmbedKind): Promise<number[][]>;
 }
 
-// What an embedder is given for one stored passage.
-export const passageInput = (embedder: Embedder, title: string, text: string) => (embedder.titled ? `${title}\n${text}` : text);
+// What an embedder is given for one stored passage: its document's title, the headings it
+// sits under, if any, and its text. A passage without headings is given as before, so
+// adding sections did not make vectors that were already stored out of date.
+export const passageInput = (embedder: Embedder, title: string, text: string, section: string | null = null) =>
+  (embedder.titled ? [title, section, text].filter(Boolean).join('\n') : text);
 
 const STOP = new Set('a an and are as at be by for from has have in is it its of on or that the this to was were will with you your'.split(' '));
 

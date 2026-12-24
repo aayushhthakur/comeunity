@@ -28,6 +28,8 @@ export interface AskResult {
 export interface Turn { id: number; question: string; answer: string }
 
 const clip = (text: string) => (text.length > config.ask.quoteChars ? `${text.slice(0, config.ask.quoteChars).trimEnd()}…` : text);
+// What the writer is given for a passage: the section around it, when that is stored.
+const readBy = (hit: RetrievalHit) => hit.context ?? hit.text;
 const NOTHING = 'Nothing in the core curriculum, your professor\'s material or your own notes covers that yet. Try other words, or capture something on it.';
 
 // Words that say nothing about what a question is about.
@@ -70,7 +72,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v6';
+export const PROMPT_VERSION = 'ask-v7';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -99,7 +101,7 @@ Answer only the question asked. If the passages do not answer it, return an empt
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
-    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}") ${h.text}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
 
@@ -136,7 +138,7 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     if (same >= 0) { renumber.set(passage, same + 1); continue; }
     // A quote the passage does not contain is replaced by the passage's opening.
     const quote = quotes.get(passage);
-    cited.push({ hit, quote: quote && hit.text.includes(quote) ? quote : (sentencesOf(hit.text)[0] ?? hit.text) });
+    cited.push({ hit, quote: quote && readBy(hit).includes(quote) ? quote : (sentencesOf(hit.text)[0] ?? hit.text) });
     renumber.set(passage, cited.length);
   }
   // Markers that sit together become one, so two passages of one source read [1], not [1][1].
@@ -202,7 +204,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
 // The passages sent to the model: the best of each search in turn, never the same passage
 // twice, and at most `ask.maxPerSource` from one document, so one long video can't crowd
 // out the rest.
-export function pickPassages(lists: RetrievalHit[][], slots = config.ask.passages, perSource = config.ask.maxPerSource): RetrievalHit[] {
+export function pickPassages(lists: RetrievalHit[][], slots: number = config.ask.passages, perSource: number = config.ask.maxPerSource): RetrievalHit[] {
   const picked: RetrievalHit[] = [];
   const taken = new Set<number>();
   const fromSource = new Map<number, number>();
@@ -213,6 +215,8 @@ export function pickPassages(lists: RetrievalHit[][], slots = config.ask.passage
       if (picked.length >= slots) break;
       while (next[i] < list.length) {
         const hit = list[next[i]++];
+        // The section already sent for another passage may hold this one too.
+        if (picked.some(p => p.sourceId === hit.sourceId && p.context?.includes(hit.text))) continue;
         if (taken.has(hit.chunkId) || (fromSource.get(hit.sourceId) ?? 0) >= perSource) continue;
         taken.add(hit.chunkId);
         fromSource.set(hit.sourceId, (fromSource.get(hit.sourceId) ?? 0) + 1);
@@ -291,7 +295,7 @@ export async function ask(
   }
   if (answeredBy === 'none') result = { answer: NOTHING, cited: [] };
 
-  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote), passage: c.hit.text }));
+  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote), passage: readBy(c.hit) }));
   const askedAt = now(db, userId).toISOString();
   const sourceIds = [...new Set(citations.map(c => c.sourceId))];
   const cardTitle = db.prepare('SELECT title FROM sprint_cards WHERE id = ?');

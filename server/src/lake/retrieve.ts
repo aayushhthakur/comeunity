@@ -2,6 +2,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { getEmbedder, localEmbed, localEmbedder, refusedBy, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
+import { contextOf, readable } from './chunk';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -26,6 +27,8 @@ export interface RetrievalRequest {
   backup?: Embedder | null;
   // Told why the search did not use the main model, when it did not.
   onFallback?: (why: string) => void;
+  // How much of the section around a passage to return with it. Defaults to ask.contextChars.
+  contextChars?: number;
 }
 
 export interface RetrievalHit {
@@ -34,6 +37,10 @@ export interface RetrievalHit {
   sourceTitle: string;
   lake: 'generic' | 'personal' | 'professor';
   text: string;
+  // The headings the passage sits under, and the part of the document the writer reads for
+  // it: its section, or as much of a long one as fits. The passage itself when neither is stored.
+  section: string | null;
+  context?: string;
   score: number;
   // The model the score came from. When some passages are not embedded by the current
   // model yet, every passage is compared offline, by shared words, and this says so.
@@ -50,6 +57,7 @@ export async function retrieve(
   {
     userId, owners = ['system', 'student'], domain, interests = [], goal = null, query, skillId,
     limit = config.lake.searchLimit, embedder = getEmbedder(), backup = backupEmbedder(), onFallback,
+    contextChars = config.ask.contextChars,
   }: RetrievalRequest,
 ): Promise<RetrievalHit[]> {
   const allowed = [
@@ -61,7 +69,8 @@ export async function retrieve(
 
   const rows = db.prepare(`
     SELECT c.id AS chunkId, c.source_id AS sourceId, s.title AS sourceTitle, c.lake, c.text, c.embedding, c.embed_model AS embedModel,
-           c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel
+           c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel,
+           c.section, c.start_at AS start, c.end_at AS end, c.section_start AS sectionStart, c.section_end AS sectionEnd
     FROM chunks c JOIN sources s ON s.id = c.source_id JOIN users u ON u.id = c.user_id
     WHERE s.review_status != 'rejected' AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
 
@@ -122,6 +131,14 @@ export async function retrieve(
     return r.tags.find((t: TagRow) => !focus.size || focus.has(t.skillId))?.relevance ?? 0;
   };
 
+  const bodyOf = db.prepare('SELECT body FROM sources WHERE id = ?').pluck();
+  const contextFor = (r: Row): string => {
+    if (r.start === null || !contextChars) return r.text;
+    const body = bodyOf.get(r.sourceId) as string;
+    const { start, end } = contextOf(body, r, contextChars);
+    return readable(body.slice(start, end));
+  };
+
   return scored
     .map(r => ({
       ...r,
@@ -129,8 +146,9 @@ export async function retrieve(
     }))
     .sort((a, b) => b.score - a.score || a.chunkId - b.chunkId)
     .slice(0, limit)
-    .map(({ chunkId, sourceId, sourceTitle, lake, text, score, tags }) => ({
-      chunkId, sourceId, sourceTitle, lake, text, score, scoredBy,
+    .map(({ score, tags, ...r }) => ({
+      chunkId: r.chunkId, sourceId: r.sourceId, sourceTitle: r.sourceTitle, lake: r.lake, text: r.text,
+      section: r.section, context: contextFor(r as Row), score, scoredBy,
       tags: tags.map(({ skillId, relevance }: TagRow) => ({ skillId, relevance })),
     }));
 }
