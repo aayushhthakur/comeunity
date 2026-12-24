@@ -66,7 +66,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 |---|---|
 | `npm run recut` | Saves a copy of the database, then cuts stored documents again where the result would differ. Tags and test questions move to the new passages. Sends nothing out |
 | `npm run recut -- <copy.db>` | The same on another file, to try it first |
-| `npm run eval:search -- --db <file> --cases <file>` | Tests search alone on a copy of a real database, on this machine |
+| `npm run eval:search -- --db <file> --cases <file>` | Tests search alone on a copy of a real database, on this machine. `--live` uses NVIDIA's model, and sends it the questions |
 
 ### Scores
 

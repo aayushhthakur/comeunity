@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { config } from '@comeunity/shared';
 import { pickPassages } from '../ask';
 import { openDb } from '../db';
-import { localEmbedder } from '../llm';
+import { getEmbedder, localEmbedder } from '../llm';
 import { backupEmbedder } from '../lake/backup';
 import { retrieve, type RetrievalHit } from '../lake/retrieve';
 
@@ -13,6 +13,8 @@ import { retrieve, type RetrievalHit } from '../lake/retrieve';
 // database: does what is sent to the writer hold the facts that answer each question? It
 // reads a temporary copy, uses only the backup model on this machine and calls no AI, so
 // the AI step that splits a question into searches is not tested: a case lists its searches.
+// --live searches with the main model instead, which sends it the questions (never the
+// documents): the database must already hold its vectors, and the key must be set.
 // --per-source 3,6 and --context 0,1600 try every combination of those settings.
 // Cases stay out of the repo when they quote someone's own material.
 export interface SearchCase {
@@ -26,14 +28,18 @@ export interface SearchCase {
 }
 
 const { values } = parseArgs({ options: {
-  db: { type: 'string' }, cases: { type: 'string' }, 'per-source': { type: 'string' }, context: { type: 'string' }, verbose: { type: 'boolean' },
+  db: { type: 'string' }, cases: { type: 'string' }, 'per-source': { type: 'string' }, context: { type: 'string' }, verbose: { type: 'boolean' }, live: { type: 'boolean' },
 } });
-if (!values.db || !values.cases) throw new Error('Usage: npm run eval:search -- --db <file> --cases <file> [--per-source 3,6] [--context 0,1600] [--verbose]');
+if (!values.db || !values.cases) throw new Error('Usage: npm run eval:search -- --db <file> --cases <file> [--per-source 3,6] [--context 0,1600] [--live] [--verbose]');
 const from = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
 const numbers = (list: string | undefined, fallback: number) => (list ? list.split(',').map(Number) : [fallback]);
 const cases = JSON.parse(readFileSync(from(values.cases), 'utf8')) as SearchCase[];
 const backup = backupEmbedder();
 if (!backup) throw new Error('This test needs the backup model: unset BACKUP_EMBEDDINGS.');
+const main = getEmbedder();
+if (values.live && !main.live) throw new Error('--live needs NVIDIA_API_KEY or GEMINI_API_KEY.');
+const searchBy = values.live ? main : backup;
+const floor = values.live ? config.ask.minScore : config.ask.backupMinScore;
 
 const folder = mkdtempSync(join(tmpdir(), 'eval-search-'));
 try {
@@ -46,15 +52,16 @@ try {
     const lists: RetrievalHit[][][] = [];
     for (const c of cases) {
       lists.push(await Promise.all(c.searches.map(query => retrieve(db, {
-        userId: c.user, owners: ['system', 'professor', 'student'], query, embedder: localEmbedder, backup, contextChars,
+        userId: c.user, owners: ['system', 'professor', 'student'], query, embedder: values.live ? main : localEmbedder, backup, contextChars,
         limit: config.ask.passages * config.ask.candidatesPerSlot,
       }))));
     }
-    if (lists.flat(2).some(h => h.scoredBy !== backup.model)) throw new Error('Some searches did not use the backup model: run `npm run recut` or start the app once to fill in its vectors.');
+    const other = lists.flat(2).find(h => h.scoredBy !== searchBy.model);
+    if (other) throw new Error(`A search used ${other.scoredBy}, not ${searchBy.model}: some passages lack its vectors, or it could not be reached.`);
     for (const perSource of numbers(values['per-source'], config.ask.maxPerSource)) {
       let chars = 0;
       const results = cases.map((c, i) => {
-        const sent = pickPassages(lists[i].map(l => l.filter(h => h.score >= config.ask.backupMinScore)), config.ask.passages, perSource);
+        const sent = pickPassages(lists[i].map(l => l.filter(h => h.score >= floor)), config.ask.passages, perSource);
         const textOf = (h: (typeof sent)[number]) => (h.context ?? h.text).replace(/\s+/g, ' ');
         chars += sent.reduce((n, h) => n + textOf(h).length, 0);
         const found = c.needs.map(need => {
@@ -63,7 +70,7 @@ try {
         });
         return { c, sent, document: found.every(f => f.document), facts: found.every(f => f.facts) };
       });
-      console.log(`\ncontext ${contextChars}, ${perSource} per document: ${Math.round(chars / cases.length)} characters sent per question`);
+      console.log(`\n${searchBy.model}, context ${contextChars}, ${perSource} per document: ${Math.round(chars / cases.length)} characters sent per question`);
       for (const group of groups) {
         const of = results.filter(r => r.c.group === group);
         const missed = of.filter(r => !r.facts).map(r => r.c.id).join(', ');
