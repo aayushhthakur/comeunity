@@ -17,6 +17,19 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice | 24 Dec 2026, change 3 |
 | 8. Write | The writer reads the section around each passage that has one | 24 Dec 2026, change 3 |
 
+## Paused: moving Ask's search to NVIDIA's embedding model
+
+**Status on 24 December 2026: waiting on NVIDIA.** Ask keeps working with the backup model on this machine.
+
+| Step | State |
+|---|---|
+| Store course notes by section | Built, in a pull request; stored documents not cut again yet |
+| Give every passage NVIDIA's vector, on a copy of the library | Blocked: 0 of 3,867 done. NVIDIA's service answered `DEGRADED function cannot be invoked` six times out of six |
+| Compare NVIDIA's model with the backup on the 45 real questions | Waiting for the step above |
+| Choose the model, then cut and embed the live library | Waiting for the comparison |
+
+**To pick it up again:** run the embedding on the copy, then the comparison. NVIDIA has to find clearly more answers to be worth depending on a service that can go down.
+
 ## 24 December 2026: course notes are stored by section
 
 **Status: built and tested on a copy of the real library.** Stored documents don't change until `npm run recut` is run.

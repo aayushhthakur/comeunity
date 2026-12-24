@@ -4,7 +4,7 @@ The instructions are the standing rules the writing AI follows for every answer,
 
 Every time the instructions change, their version number changes (`PROMPT_VERSION` in `server/src/ask.ts`). Each answer's log and each exam run records the version, so a change in the exam score can be traced to a change in the rules.
 
-## The rules today (version `ask-v6`)
+## The rules today (version `ask-v7`)
 
 Word for word, as the writing AI receives them:
 
@@ -15,6 +15,8 @@ Word for word, as the writing AI receives them:
 > The professor's course material is what the student's class teaches. When a professor passage answers part of the question, use it and cite it like any other passage; do not announce what it adds.
 > Answer only the question asked. If the passages do not answer it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never say what the passages lack and then go on to other material.
 > Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.
+
+The rules themselves are the same as in `ask-v6`. `ask-v7` adds the section name to a passage's label when it has one, and has not been through the full exam yet.
 
 Two lines are added only when they apply:
 
@@ -51,6 +53,7 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v4` | Answer the question directly first; use only passages that answer it; the professor line is no longer forced; one extra line per kind of question | The exam showed padding with off-topic sources, and a "the professor's material adds…" sentence even when the lecture was off topic |
 | `ask-v5` | 3–6 sentences, address the student as "you", give each point the passages list, use every passage that helps | `ask-v4` overcorrected: answers became too short and dropped sources they needed |
 | `ask-v6` | Answer only the question asked, and decline when related passages don't give what it needs; the how-to line no longer says "the method achieves"; a padded decline is caught in code, and a decline is never replaced by quotes | Near misses (valuation, doubling time) got made-up answers, and 7 answers opened "The method achieves…" |
+| `ask-v7` | Same rules; a passage's label also names its section | Course notes are now stored by section |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 

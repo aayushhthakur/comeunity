@@ -6,7 +6,7 @@ This folder explains, in plain English, everything that goes into an answer from
 |---|---|---|---|
 | 1 | [Instructions](01%20Instructions.md) | The standing rules the AI follows when it writes an answer | Built; being tuned |
 | 2 | [The question](02%20The%20question.md) | How Ask reads the student's question before searching | Built |
-| 3 | [Retrieved facts](03%20Retrieved%20facts.md) | How Ask finds the passages an answer is written from | Built |
+| 3 | [Retrieved facts](03%20Retrieved%20facts.md) | How Ask finds the passages an answer is written from | Built; the move to NVIDIA's search model is [paused](Architecture%20log.md) |
 | 4 | [Tools](04%20Tools.md) | Things the AI could look up or work out on its own | Not started |
 | 5 | [Short-term memory](05%20Short-term%20memory.md) | The last few questions, so follow-ups make sense | Built (version 0.0.4) |
 | 6 | [Long-term memory](06%20Long-term%20memory.md) | What Ask knows about the student over time | Not started |
