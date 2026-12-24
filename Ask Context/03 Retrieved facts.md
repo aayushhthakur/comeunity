@@ -10,14 +10,14 @@ The writing AI only knows what it is handed. This part decides which passages it
 | Your professor | teal label | The professor's course material: lectures, PDFs, slides they upload |
 | Your notes | amber label | What the student saved themselves: articles and videos from the browser extension, and uploaded files |
 
-Every document is cut into passages of a few sentences each, at its own headings first. Ask searches passages, not whole documents, and the writer reads the section around each one found. [Architecture log](Architecture%20log.md) records how this has changed.
+Every document is cut into passages of a few sentences each, by section if it has headings. Ask searches passages, not whole documents. For a document with headings, the writer reads the section around each passage found. [Architecture log](Architecture%20log.md) records how this has changed.
 
 ## How a passage is found: meaning, not just words
 
 Each passage has a **fingerprint of its meaning**: a list of numbers that places it on a map of meanings. A question gets a fingerprint too. Passages whose fingerprints sit close to the question's are the best matches, even when they use different words. "How do I price a new product?" finds a passage about "setting the floor and the ceiling".
 
 - **The main fingerprint model** is NVIDIA's `nemotron-3.5-embed-1b`, an online service.
-- **Each fingerprint includes the document's title and the passage's headings**, so a question naming a document ("Outthink") finds it even when no passage repeats the name. Renaming a document redoes its fingerprints.
+- **Each fingerprint includes the document's title, and the passage's section if it has one**, so a question naming a document ("Outthink") finds it even when no passage repeats the name. Renaming a document redoes its fingerprints.
 - **The backup model** runs on your laptop: `bge-small`, 34 MB, which never sends anything out. If NVIDIA is down or slow (over 5 seconds), Ask uses it instead. Every passage carries both fingerprints, so the switch is instant.
 - **The last resort** is matching shared words, used only if neither fingerprint is available.
 

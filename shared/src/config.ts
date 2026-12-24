@@ -36,7 +36,7 @@ export const config = {
     // minPassage at the end of a section joins the one before it.
     tableFactor: 2,
     minPassage: 100,
-    // A section shorter than this, such as a one-line label, joins the next one.
+    // A section shorter than this joins the next one.
     minSection: 100,
     searchLimit: 8,
   },

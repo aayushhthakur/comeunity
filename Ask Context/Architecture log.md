@@ -6,56 +6,49 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 ## The shape today
 
-| Step | How it works | Changed by |
+| Step | How it works | Last changed |
 |---|---|---|
 | 1. Read the file | Text is taken from the page, file or video captions | – |
-| 2. Cut into passages | At headings and section labels, then paragraphs, lines and sentences | Change 1 |
-| 3. Label | Each passage is embedded with its document title and its headings | Change 2 |
-| 4. Embed | NVIDIA's model, plus a small one on this machine as backup | Change 4 (saves as it goes) |
-| 5. Store | SQLite: text, both vectors, skill tags, headings, place in the document | Change 2 |
+| 2. Cut into passages | Documents with headings: by section. Everything else: even blocks of about 800 characters | 24 Dec 2026, change 1 |
+| 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
+| 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
+| 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
 | 6. Search | The question is embedded and compared with every passage | – |
-| 7. Choose | The best six, at most three from one document | Change 3 (no repeats) |
-| 8. Write | The writer reads the section around each passage | Change 3 |
+| 7. Choose | The best six, at most three from one document, no section twice | 24 Dec 2026, change 3 |
+| 8. Write | The writer reads the section around each passage that has one | 24 Dec 2026, change 3 |
 
-## 24 December 2026: storage that follows the document's structure
+## 24 December 2026: course notes are stored by section
 
-**Status: built, not yet scored on real data.** Stored documents don't change until `npm run recut` is run.
+**Status: built and tested on a copy of the real library.** Stored documents don't change until `npm run recut` is run.
 
-**Why.** A search test on the real library sent the right document for 26 of 27 questions, but everything needed for a full answer for only 20. Every kind of document was cut into blocks of about 800 characters with its line breaks removed, so over 90% of passages after a document's first began mid-sentence, and answers were often split between two passages.
+**Why.** Every kind of document was cut into blocks of about 800 characters with its line breaks removed. Most passages began mid-sentence, and answers were often split between two passages.
 
-### Change 1: cut at headings first, then recursively
+### Change 1: documents with headings are cut by section
 
-| | Before | Now |
+| | Before | Now, for a document with two or more headed sections |
 |---|---|---|
-| Where a cut falls | Near 800 characters, at a sentence end if one was close | At a heading or section label. A longer section is cut at a paragraph, then a line, a sentence, a space |
-| Line breaks | Removed before cutting | Used for cutting |
-| Tables | Cut anywhere | Kept whole up to 1,600 characters, if written with `\|` at both ends |
+| Where a cut falls | Near 800 characters, at a sentence end if one was close | At a heading. A longer section is cut recursively: paragraph, line, sentence, space |
+| Tables | Cut anywhere | Kept whole up to 1,600 characters, when written with bars |
 | Overlap | 120 characters, from mid-sentence | Whole sentences, up to 120 characters |
-| Scraps | Kept | Joined to a neighbour |
 
+- Videos, casebook cases, most PDFs and other documents without headings are cut exactly as before.
 - **Code:** `server/src/lake/chunk.ts`. No new package.
-- **Limits:** a video is one block of text, so it is cut at sentences. Most tables from PDFs have lost their shape and are cut as text.
 
 ### Change 2: passages know their section
 
-| | Before | Now |
-|---|---|---|
-| Embedded with | Document title | Document title and the headings above it |
-| Stored with | Its order in the document | Also its headings, and where it and its section start and end |
-
+- A passage from a document with headings is embedded with its title **and** its headings, and stored with its place in the document.
+- Passages without headings are embedded as before, so their vectors stay valid.
 - **Code:** migration `017_chunk_sections.sql`, `ingest.ts`, `passageInput` in `llm.ts`.
-- Passages without headings are embedded exactly as before, so existing vectors stay valid.
 
 ### Change 3: search small, send big
 
-| | Before | Now |
+| | Before | Now, for a passage with a section |
 |---|---|---|
-| The writer reads | The matching passage | Its whole section, or up to 1,600 characters around the passage |
-| Two matches in one section | Took two of the six places | Take one |
-| The passage's label | Place and document | Also its section, so a "dead ends" section reads as one |
+| The writer reads | The matching passage | Its section, or up to 1,600 characters around the passage |
+| Two matches in one short section | Took two of the six places | Take one |
+| The passage's label | Place and document | Also its section |
 
 - **Code:** `contextOf` in `chunk.ts`, `retrieve.ts`, `pickPassages` and `askPrompt` in `ask.ts` (instructions version `ask-v7`).
-- **Cost:** the writer reads more text per question.
 
 ### Change 4: embedding saves as it goes
 
@@ -65,32 +58,56 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | When it fails | Silent | The reason is printed |
 
 - **Code:** `server/src/lake/reembed.ts`.
-- Search still uses only one model at a time: the backup model, until every passage has the main model's vector.
+- Search still uses one model at a time: the backup model, until every passage has the main model's vector.
 
 ### New commands
 
 | Command | What it does |
 |---|---|
-| `npm run recut` | Saves a copy of the database, then cuts every stored document again. Tags and test questions move to the new passages. Sends nothing out |
+| `npm run recut` | Saves a copy of the database, then cuts stored documents again where the result would differ. Tags and test questions move to the new passages. Sends nothing out |
 | `npm run recut -- <copy.db>` | The same on another file, to try it first |
 | `npm run eval:search -- --db <file> --cases <file>` | Tests search alone on a copy of a real database, on this machine |
 
-**After a recut,** changed passages need new vectors from NVIDIA. The app starts that by itself whenever it runs with a key.
+### Scores
+
+Search only, on a copy of the real library with the backup model. The number is how many questions had a full answer in what was sent to the writer, read by hand.
+
+| | Before | Now |
+|---|---|---|
+| **27 questions the design was tuned on** | 23 | 25 |
+| – Videos (9) | 7 | 7 |
+| – Casebook (13) | 13 | 13 |
+| – Course notes (5) | 3 | 5 |
+| **18 new questions, written before the new version was tried on them** | 15 | 16 |
+| – Videos (6) | 4 | 4 |
+| – Casebook (6) | 6 | 6 |
+| – Course notes (6) | 5 | 6 |
+| Comparisons in one search (6) | 3 | 3 |
+| Comparisons split into two searches (6) | 4 | 4 |
+| Characters sent per question, 27 questions | 3,681 | 4,057 |
+
+**How to read this.** No question got worse. The gain on new questions is one, which could be chance, and allowing the old version four passages per document finds that one too. So the change is safe, and probably but not certainly better.
+
+### Tried and dropped
+
+| Idea | What happened |
+|---|---|
+| Cut everything by structure, casebook labels included | 21 of 27 against 23. A case's opening repeats the question's words and ranks above its answer |
+| Recursive splitting alone, at 800 or 1,200 characters | Fewer broken sentences (64% to 9%), no more answers found |
+| Keyword search merged with meaning search | No more answers found, on the old storage |
+| Four passages per document instead of three | No more full answers with the new storage |
+
+### What it changes in the library
+
+- 39 of 269 documents are cut again: 30 of the 34 course notes and 9 interviewer guides.
+- 354 more passages need NVIDIA's vectors, on top of 3,517 that already lacked them.
+- The app sends passages without vectors to NVIDIA by itself whenever it runs with a key.
 
 **To undo:** close the app, put back the copy that `recut` saved and go back to the earlier version of the code.
 
-### Scores
-
-| Step | Facts sent | Comparison questions | Characters sent per question |
-|---|---|---|---|
-| Before | to be measured | to be measured | to be measured |
-| Change 1 | to be measured | to be measured | to be measured |
-| Change 2 | to be measured | to be measured | to be measured |
-| Change 3 | to be measured | to be measured | to be measured |
-| Higher limit per document | to be measured | to be measured | to be measured |
-
 ### Known gaps
 
-- Videos lose their timestamps and caption language when saved.
-- PDFs lose page numbers, and uploads lose Word headings and slide numbers.
-- Words and meaning are not searched together.
+- Videos lose their timestamps and caption language when saved, and one is stored in Hindi script, so English questions miss it.
+- PDFs lose page numbers, and uploads lose Word headings and slide numbers, so an uploaded Word file is still cut into even blocks.
+- The same video saved twice takes two places in an answer.
+- A few headings in the notes are really sentences or bullets, and become odd section names.
