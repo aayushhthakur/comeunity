@@ -57,7 +57,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | Embedding stored passages again | Nothing saved unless every passage succeeded | Saved every 128 passages; the next run carries on |
 | When it fails | Silent | The reason is printed |
 
-- **Code:** `server/src/lake/reembed.ts`.
+- When NVIDIA reports its own model as down, the run stops after one request and says so, instead of trying passages one by one.
+- **Code:** `server/src/lake/reembed.ts`, `isOutage` in `llm.ts`.
 - Search still uses one model at a time: the backup model, until every passage has the main model's vector.
 
 ### New commands
@@ -87,6 +88,8 @@ Search only, on a copy of the real library with the backup model. The number is 
 | Characters sent per question, 27 questions | 3,681 | 4,057 |
 
 **How to read this.** No question got worse. The gain on new questions is one, which could be chance, and allowing the old version four passages per document finds that one too. So the change is safe, and probably but not certainly better.
+
+**Not measured yet:** NVIDIA's model on this storage. On 24 December its embedding service was down (`DEGRADED function cannot be invoked`), so every score above is the backup model's.
 
 ### Tried and dropped
 

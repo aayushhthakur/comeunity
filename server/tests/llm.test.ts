@@ -117,6 +117,15 @@ describe('NVIDIA NIM', () => {
     await expect(getEmbedder().embed(texts)).rejects.toThrow(/NVIDIA \/embeddings failed: 500/);
   });
 
+  it('stops at once, and says so, when NVIDIA reports its own model down', async () => {
+    noKeys();
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    const fetch = vi.fn(async () => reply({ detail: "Function id 'x': DEGRADED function cannot be invoked" }, false, 400));
+    vi.stubGlobal('fetch', fetch);
+    await expect(getEmbedder().embed(['a', 'b', 'c'])).rejects.toThrow('down on its side');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('reads JSON out of a chat reply and reports a failed call', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');

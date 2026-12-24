@@ -145,6 +145,10 @@ async function nvidia<T>(path: string, body: unknown, { waiting = false, timeout
 export const refusedBy = (model: string) => `refused:${model}`;
 export const isRefusal = (err: unknown) => /\b422\b/.test(String((err as Error)?.message)) && /safety|rejected/i.test(String((err as Error)?.message));
 
+// NVIDIA answers 400 "DEGRADED function cannot be invoked" while one of its models is down.
+// Asking again, or one text at a time, gets the same reply, so the call stops at once.
+export const isOutage = (err: unknown) => /DEGRADED function/i.test(String((err as Error)?.message));
+
 function nvidiaEmbedder(): Embedder {
   const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
   return {
@@ -166,6 +170,7 @@ function nvidiaEmbedder(): Embedder {
           vectors.push(...(together ? await call(batch) : (await Promise.all(batch.map(text => call([text])))).flat()));
           i += batch.length;
         } catch (err) {
+          if (isOutage(err)) throw new Error(`NVIDIA's embedding service is down on its side: ${(err as Error).message}`);
           if (!together) throw err;
           console.error(`Embedding ${batch.length} texts in one request failed, sending them one at a time: ${(err as Error).message}`);
           together = false;
