@@ -75,6 +75,28 @@ describe('casebook scripts', () => {
   });
 });
 
+describe('faults found on real notes', () => {
+  it('does not take a table\'s first row for a heading', () => {
+    expect(splitDocument(`# Topic | Marks\n\n${long('topics', 9)}`)[0].section).toBeNull();
+  });
+
+  it('keeps an exhibit\'s first row with its table', () => {
+    const exhibit = ['  Q3 [exhibit]    | Item | Client |', ...Array.from({ length: 20 }, (_, i) => `                  | Row ${i} | ${i} |`)].join('\n');
+    const holding = splitDocument(`${long('before')}\n${exhibit}\n${long('after')}`, 400, 0).filter(p => /Q3|Row \d/.test(p.text));
+    expect(holding).toHaveLength(1);
+  });
+
+  it('never stores a heading alone', () => {
+    const table = Array.from({ length: 40 }, (_, i) => `| Row ${i} | ${'x'.repeat(20)} |`).join('\n');
+    for (const p of splitDocument(`# Notes\n\n${long('notes')}\n\n## Terms\n${table}`)) expect(p.text.length).toBeGreaterThan(100);
+  });
+
+  it('names both parts when a short section joins the next', () => {
+    const body = `# Case\n\n## Dead ends\nNone.\n\n## Good answer\n${long('it', 9)}`;
+    expect(splitDocument(body)[0].section).toBe('Case › Dead ends / Good answer');
+  });
+});
+
 describe('contextOf', () => {
   it('returns a short section whole', () => {
     const body = `# A\n${long('a', 9)}\n# B\n${long('b', 9)}`;

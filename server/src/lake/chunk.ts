@@ -18,6 +18,8 @@ export interface Passage {
 
 interface Span { start: number; end: number }
 interface Section extends Span { heading: string | null }
+// A section while it is being found: the headings of each part joined into it.
+interface Part extends Span { paths: string[][] }
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*$/;
 // A line that is nothing but bold text is a heading in many exported notes.
@@ -26,27 +28,29 @@ const BOLD = /^(?:\*\*|__)([^*_].{0,98}?)(?:\*\*|__):?$/;
 // or without text after it, as in the casebook scripts.
 const LABEL = /^([A-Z][A-Z0-9 &/-]{3,50})(?: \([^)]*\))?:(?:\s|$)/;
 const FENCE = /^[ \t]*```.*$/gm;
-const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
+// A row ends in a bar and has another; an exhibit's first row may follow its name.
+const TABLE_ROW = /\|.*\|[ \t]*$/;
 const LABEL_LEVEL = 7;
 const MAX_TITLE = 100;
+const MAX_NAMES = 3;
 
 function headingOf(line: string): { level: number; title: string } | null {
   const hash = line.match(HEADING);
   const bold = line.match(BOLD);
   const label = line.match(LABEL);
   const title = (hash ? hash[2].replace(/[*_`]/g, '') : bold ? bold[1].replace(/:$/, '') : label?.[1] ?? '').trim();
-  // A rule ("### ---") is not a heading.
-  if (!/\p{L}/u.test(title)) return null;
+  // A rule ("### ---") is not a heading, nor is a table's first row ("# Topic | Marks").
+  if (!/\p{L}/u.test(title) || title.includes(' | ')) return null;
   return { level: hash ? hash[1].length : LABEL_LEVEL, title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE).trimEnd()}…` : title };
 }
 
 // The document's sections, in order and without gaps. A heading with nothing under it
-// before the next one belongs to the section that follows, and a very short section joins
-// the next one, under the name of the longer of the two.
+// before the next one belongs to the section that follows. A very short section joins the
+// next one, and the two share a name, so a wrong turn is never filed as the right answer.
 export function sectionsOf(body: string): Section[] {
-  const sections: Section[] = [];
+  const sections: Part[] = [];
   const open: { level: number; title: string }[] = [];
-  let current: Section = { start: 0, end: 0, heading: null };
+  let current: Part = { start: 0, end: 0, paths: [] };
   let hasText = false;
   for (let at = 0; at < body.length;) {
     const stop = body.indexOf('\n', at);
@@ -57,12 +61,12 @@ export function sectionsOf(body: string): Section[] {
     if (heading) {
       if (hasText) {
         sections.push({ ...current, end: at });
-        current = { start: at, end: at, heading: null };
+        current = { start: at, end: at, paths: [] };
         hasText = false;
       }
       while (open.length && open.at(-1)!.level >= heading.level) open.pop();
       open.push(heading);
-      current.heading = open.map(h => h.title).join(' › ');
+      current.paths = [open.map(h => h.title)];
       // "TYPE: Profitability" is a label and its text on one line.
       if (LABEL.test(line) && !/:$/.test(line)) hasText = true;
     } else if (line) {
@@ -72,20 +76,27 @@ export function sectionsOf(body: string): Section[] {
   }
   sections.push({ ...current, end: body.length });
 
-  const joined: Section[] = [];
-  let longest = 0;
+  const joined: Part[] = [];
   for (const section of sections) {
     const last = joined.at(-1);
-    const length = section.end - section.start;
     if (last && last.end - last.start < config.lake.minSection) {
       last.end = section.end;
-      if (length > longest) { last.heading = section.heading; longest = length; }
+      last.paths.push(...section.paths);
     } else {
-      joined.push({ ...section });
-      longest = length;
+      joined.push({ ...section, paths: [...section.paths] });
     }
   }
-  return joined;
+  return joined.map(({ start, end, paths }) => ({ start, end, heading: nameOf(paths) }));
+}
+
+// The headings the parts share, then each part's own: "Notes › Dead ends / Good answer".
+function nameOf(paths: string[][]): string | null {
+  if (paths.length < 2) return paths[0]?.join(' › ') ?? null;
+  let shared = 0;
+  while (paths.every(p => p.length > shared + 1 && p[shared] === paths[0][shared])) shared++;
+  const own = [...new Set(paths.map(p => p.slice(shared).join(' › ')))];
+  const names = own.length > MAX_NAMES ? [own[0], '…', own.at(-1)!] : own;
+  return [...paths[0].slice(0, shared), names.join(' / ')].join(' › ');
 }
 
 // Ends of paragraphs, lines, sentences and words, from the biggest break to the smallest.
@@ -150,10 +161,10 @@ function overlapStart(body: string, span: Span, overlap: number): number {
 }
 
 // Line breaks matter only in a table; prose reads as one line, as it is quoted.
-const flat = (text: string) => (text.split('\n').some(line => TABLE_ROW.test(line))
+const tidy = (text: string) => (text.split('\n').some(line => TABLE_ROW.test(line))
   ? text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
   : text.replace(/\s+/g, ' ').trim());
-export const readable = (text: string) => flat(text.replace(FENCE, ''));
+export const readable = (text: string) => tidy(text.replace(FENCE, ''));
 
 export function splitDocument(
   body: string,
@@ -177,6 +188,11 @@ export function splitDocument(
     if (tail && before && readable(body.slice(before.end, tail.end)).length < config.lake.minPassage) {
       before.end = tail.end;
       spans.pop();
+    }
+    // So does one at its start, such as a heading alone: it joins the passage after it.
+    if (spans.length > 1 && readable(body.slice(spans[0].start, spans[0].end)).length < config.lake.minPassage) {
+      spans[1].start = spans[0].start;
+      spans.shift();
     }
     for (const span of spans) {
       const text = readable(body.slice(span.start, span.end));

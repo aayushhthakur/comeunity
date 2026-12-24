@@ -204,6 +204,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
 // The passages sent to the model: the best of each search in turn, never the same passage
 // twice, and at most `ask.maxPerSource` from one document, so one long video can't crowd
 // out the rest.
+const oneLine = (text: string) => text.replace(/\s+/g, ' ');
 export function pickPassages(lists: RetrievalHit[][], slots: number = config.ask.passages, perSource: number = config.ask.maxPerSource): RetrievalHit[] {
   const picked: RetrievalHit[] = [];
   const taken = new Set<number>();
@@ -216,7 +217,7 @@ export function pickPassages(lists: RetrievalHit[][], slots: number = config.ask
       while (next[i] < list.length) {
         const hit = list[next[i]++];
         // The section already sent for another passage may hold this one too.
-        if (picked.some(p => p.sourceId === hit.sourceId && p.context?.includes(hit.text))) continue;
+        if (picked.some(p => p.sourceId === hit.sourceId && p.context && oneLine(p.context).includes(oneLine(hit.text)))) continue;
         if (taken.has(hit.chunkId) || (fromSource.get(hit.sourceId) ?? 0) >= perSource) continue;
         taken.add(hit.chunkId);
         fromSource.set(hit.sourceId, (fromSource.get(hit.sourceId) ?? 0) + 1);
