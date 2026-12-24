@@ -45,6 +45,14 @@ describe('recut', () => {
     expect(db.pragma('foreign_key_check')).toEqual([]);
   });
 
+  it('leaves a document that has no headings exactly as it was', async () => {
+    const { db, source } = await withOldDocument();
+    const rows = () => db.prepare('SELECT * FROM chunks WHERE source_id != ? ORDER BY id').all(source);
+    const before = rows();
+    await recutAll(db, null);
+    expect(rows()).toEqual(before);
+  });
+
   it('changes nothing the second time', async () => {
     const { db } = await withOldDocument();
     await recutAll(db, null);

@@ -2,7 +2,7 @@ import type { DB } from '../db';
 import { localEmbedder, passageInput, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { passageHash } from './cache';
-import { splitDocument } from './chunk';
+import { placeOf, splitDocument } from './chunk';
 import { loadSkills } from './ingest';
 import { localTag, type Tags } from './tag';
 import { toBlob } from './vector';
@@ -15,7 +15,7 @@ interface OldChunk {
 
 // Where each stored passage sits in the document. Passages stored before positions were
 // kept were cut from the text with every run of white space made one space.
-function positions(body: string, chunks: OldChunk[]): ({ start: number; end: number } | null)[] {
+function positions(body: string, chunks: { text: string; place: { start: number; end: number } | null }[]): ({ start: number; end: number } | null)[] {
   const at: number[] = [];
   let flat = '';
   for (let i = 0; i < body.length; i++) {
@@ -26,7 +26,7 @@ function positions(body: string, chunks: OldChunk[]): ({ start: number; end: num
   }
   let from = 0;
   return chunks.map(c => {
-    if (c.start_at !== null && c.end_at !== null) return { start: c.start_at, end: c.end_at };
+    if (c.place) return { start: c.place.start, end: c.place.end };
     const found = flat.indexOf(c.text, from);
     if (found < 0) return null;
     from = found + 1;
@@ -38,20 +38,22 @@ function positions(body: string, chunks: OldChunk[]): ({ start: number; end: num
 // reads, card links and summary are untouched. No model is asked for tags: a new passage
 // takes the strongest tag of each skill from the old passages it overlaps, and a test
 // question moves to the new passage that shares most with its old one. An unchanged
-// passage keeps its vectors. A changed one gets the backup model's fingerprint now and
+// passage keeps its vectors, and a document that would be cut the same way is left alone. A changed one gets the backup model's fingerprint now and
 // waits for `reembed` (or the server's catch-up) to get the main model's.
 export async function recutSource(db: DB, sourceId: number, backup: Embedder | null = backupEmbedder()): Promise<{ before: number; after: number }> {
   const source = db.prepare('SELECT title, body, primary_skill AS skill FROM sources WHERE id = ?').get(sourceId) as { title: string; body: string; skill: string | null };
   const old = db.prepare('SELECT * FROM chunks WHERE source_id = ? ORDER BY ord').all(sourceId) as OldChunk[];
   const passages = splitDocument(source.body);
   const hashes = passages.map(passageHash);
-  const same = old.length === passages.length && old.every((c, i) => c.content_hash === hashes[i] && c.start_at === passages[i].start && c.end_at === passages[i].end);
+  const same = old.length === passages.length && old.every((c, i) => c.content_hash === hashes[i] && c.start_at === (passages[i].place?.start ?? null) && c.end_at === (passages[i].place?.end ?? null));
   if (!old.length || !passages.length || same) return { before: old.length, after: old.length };
 
-  const where = positions(source.body, old);
-  const shared = (i: number, p: { start: number; end: number }) => {
+  const where = positions(source.body, old.map(c => ({ text: c.text, place: c.start_at === null || c.end_at === null ? null : { start: c.start_at, end: c.end_at } })));
+  const now = positions(source.body, passages);
+  const shared = (i: number, n: number) => {
     const o = where[i];
-    return o ? Math.max(0, Math.min(o.end, p.end) - Math.max(o.start, p.start)) : 0;
+    const p = now[n];
+    return o && p ? Math.max(0, Math.min(o.end, p.end) - Math.max(o.start, p.start)) : 0;
   };
   const tagsOf = db.prepare('SELECT skill_id AS skill, relevance FROM chunk_skill_tags WHERE chunk_id = ?');
   const oldTags = old.map(c => tagsOf.all(c.id) as { skill: string; relevance: number }[]);
@@ -78,9 +80,9 @@ export async function recutSource(db: DB, sourceId: number, backup: Embedder | n
         userId, sourceId, lake, i, p.text, hashes[i],
         twin?.embedding ?? toBlob(standIn[i]), twin?.embed_model ?? localEmbedder.model,
         vector ? toBlob(vector) : twin?.backup_embedding ?? null, vector ? backup!.model : twin?.backup_model ?? null,
-        p.section, p.start, p.end, p.sectionStart, p.sectionEnd);
+        p.section, ...placeOf(p));
       const tags: Tags = {};
-      const over = old.map((_, n) => n).filter(n => shared(n, p) > 0);
+      const over = old.map((_, n) => n).filter(n => shared(n, i) > 0);
       for (const n of over) for (const t of oldTags[n]) tags[t.skill] = Math.max(tags[t.skill] ?? 0, t.relevance);
       const chosen = over.length ? tags : localTag(p.text, skills, source.skill ?? undefined);
       for (const [skill, relevance] of Object.entries(chosen)) insertTag.run(userId, lastInsertRowid, skill, relevance);
@@ -88,7 +90,7 @@ export async function recutSource(db: DB, sourceId: number, backup: Embedder | n
     });
     const move = db.prepare('UPDATE questions SET source_chunk_id = ? WHERE source_chunk_id = ?');
     old.forEach((c, n) => {
-      const best = passages.reduce((top, p, i) => (shared(n, p) > shared(n, passages[top]) ? i : top), 0);
+      const best = passages.reduce((top, _, i) => (shared(n, i) > shared(n, top) ? i : top), 0);
       move.run(where[n] ? ids[best] : ids[Math.min(n, ids.length - 1)], c.id);
     });
     const remove = db.prepare('DELETE FROM chunks WHERE id = ?');

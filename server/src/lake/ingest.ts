@@ -2,7 +2,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { localEmbedder, passageInput, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
-import { splitDocument, type Passage } from './chunk';
+import { placeOf, splitDocument, type Passage } from './chunk';
 import { passageHash, type LakeCache } from './cache';
 import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
 import { fromBlob, toBlob } from './vector';
@@ -114,7 +114,7 @@ export async function ingestSource(
       const { lastInsertRowid: chunkId } = insertChunk.run(
         input.userId, sourceId, input.lake, ord, chunk.text, chunk.hash, chunk.vector, chunk.model,
         backupVectors ? toBlob(backupVectors[ord]) : null, backupVectors ? backup!.model : null,
-        chunk.passage.section, chunk.passage.start, chunk.passage.end, chunk.passage.sectionStart, chunk.passage.sectionEnd);
+        chunk.passage.section, ...placeOf(chunk.passage));
       for (const [skillId, relevance] of Object.entries(chunk.tags)) {
         insertTag.run(input.userId, chunkId, skillId, relevance);
       }

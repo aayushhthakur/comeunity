@@ -1,20 +1,22 @@
 import { config } from '@comeunity/shared';
 
-// Cuts a document into passages. Two steps: first at the document's own headings and
-// section labels, so no passage runs across two topics; then, inside a section that is too
-// long, at the biggest natural break that fits: paragraph, line, sentence, space. Every
-// passage knows where it sits in the document, so its section can be read back later.
+// Cuts a document into passages, in one of two ways.
+// A document with headings (course notes) is cut at them first, so no passage runs across
+// two topics, then inside a long section at the biggest natural break that fits: paragraph,
+// line, sentence, space. Its passages know their section, which can be read back later.
+// A document without headings (a video, a casebook script, most PDFs) is cut into even,
+// overlapping blocks. On a real library, cutting those by structure found fewer answers:
+// see "Ask Context/Architecture log.md" before changing it.
 
 export interface Passage {
   text: string;
   // The headings above the passage, outermost first ("Market entry › Barriers"), or null.
   section: string | null;
-  // Where the passage and its section start and end in the document's text.
-  start: number;
-  end: number;
-  sectionStart: number;
-  sectionEnd: number;
+  // Where the passage and its section start and end in the document's text. Null in a
+  // document without headings, whose passages are read as they are.
+  place: Place | null;
 }
+export interface Place { start: number; end: number; sectionStart: number; sectionEnd: number }
 
 interface Span { start: number; end: number }
 interface Section extends Span { heading: string | null }
@@ -22,26 +24,18 @@ interface Section extends Span { heading: string | null }
 interface Part extends Span { paths: string[][] }
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*$/;
-// A line that is nothing but bold text is a heading in many exported notes.
-const BOLD = /^(?:\*\*|__)([^*_].{0,98}?)(?:\*\*|__):?$/;
-// "TRAPS:", "GOOD ANSWER (debrief only):": capitals and a colon at the start of a line, with
-// or without text after it, as in the casebook scripts.
-const LABEL = /^([A-Z][A-Z0-9 &/-]{3,50})(?: \([^)]*\))?:(?:\s|$)/;
-const FENCE = /^[ \t]*```.*$/gm;
 // A row ends in a bar and has another; an exhibit's first row may follow its name.
 const TABLE_ROW = /\|.*\|[ \t]*$/;
-const LABEL_LEVEL = 7;
 const MAX_TITLE = 100;
 const MAX_NAMES = 3;
 
 function headingOf(line: string): { level: number; title: string } | null {
   const hash = line.match(HEADING);
-  const bold = line.match(BOLD);
-  const label = line.match(LABEL);
-  const title = (hash ? hash[2].replace(/[*_`]/g, '') : bold ? bold[1].replace(/:$/, '') : label?.[1] ?? '').trim();
+  if (!hash) return null;
+  const title = hash[2].replace(/[*_`]/g, '').trim();
   // A rule ("### ---") is not a heading, nor is a table's first row ("# Topic | Marks").
   if (!/\p{L}/u.test(title) || title.includes(' | ')) return null;
-  return { level: hash ? hash[1].length : LABEL_LEVEL, title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE).trimEnd()}…` : title };
+  return { level: hash[1].length, title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE).trimEnd()}…` : title };
 }
 
 // The document's sections, in order and without gaps. A heading with nothing under it
@@ -55,7 +49,6 @@ export function sectionsOf(body: string): Section[] {
   for (let at = 0; at < body.length;) {
     const stop = body.indexOf('\n', at);
     const next = stop < 0 ? body.length : stop + 1;
-    // Not trimmed at the front: an indented label belongs to the text around it.
     const line = body.slice(at, stop < 0 ? body.length : stop).trimEnd();
     const heading = headingOf(line);
     if (heading) {
@@ -67,8 +60,6 @@ export function sectionsOf(body: string): Section[] {
       while (open.length && open.at(-1)!.level >= heading.level) open.pop();
       open.push(heading);
       current.paths = [open.map(h => h.title)];
-      // "TYPE: Profitability" is a label and its text on one line.
-      if (LABEL.test(line) && !/:$/.test(line)) hasText = true;
     } else if (line) {
       hasText = true;
     }
@@ -161,18 +152,46 @@ function overlapStart(body: string, span: Span, overlap: number): number {
 }
 
 // Line breaks matter only in a table; prose reads as one line, as it is quoted.
-const tidy = (text: string) => (text.split('\n').some(line => TABLE_ROW.test(line))
+export const readable = (text: string) => (text.split('\n').some(line => TABLE_ROW.test(line))
   ? text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
   : text.replace(/\s+/g, ' ').trim());
-export const readable = (text: string) => tidy(text.replace(FENCE, ''));
+
+// Even blocks of at most `size` characters, each ending at a sentence if one is near and
+// repeating the last `overlap` characters of the block before.
+function evenChunks(
+  text: string,
+  size: number,
+  overlap: number,
+): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < clean.length) {
+    let end = Math.min(start + size, clean.length);
+    if (end < clean.length) {
+      const stop = clean.lastIndexOf('. ', end);
+      if (stop > start + size / 2) end = stop + 1;
+    }
+    chunks.push(clean.slice(start, end).trim());
+    if (end >= clean.length) break;
+    const next = end - overlap;
+    const space = clean.indexOf(' ', next);
+    const resume = space > next && space < end ? space + 1 : next;
+    start = Math.max(start + 1, resume); // always advance, whatever the overlap
+  }
+  return chunks;
+}
 
 export function splitDocument(
   body: string,
   size: number = config.lake.chunkSize,
   overlap: number = config.lake.chunkOverlap,
 ): Passage[] {
+  const sections = sectionsOf(body);
+  if (sections.filter(s => s.heading).length < 2) return evenChunks(body, size, overlap).map(text => ({ text, section: null, place: null }));
   const passages: Passage[] = [];
-  for (const section of sectionsOf(body)) {
+  for (const section of sections) {
     const spans: Span[] = [];
     let last: Span | null = null;
     for (const piece of blocks(body, section, size, size * config.lake.tableFactor)) {
@@ -196,7 +215,7 @@ export function splitDocument(
     }
     for (const span of spans) {
       const text = readable(body.slice(span.start, span.end));
-      if (text) passages.push({ text, section: section.heading, ...span, sectionStart: section.start, sectionEnd: section.end });
+      if (text) passages.push({ text, section: section.heading, place: { ...span, sectionStart: section.start, sectionEnd: section.end } });
     }
   }
   return passages;
@@ -205,9 +224,12 @@ export function splitDocument(
 // Only the passages' text.
 export const chunkText = (text: string, size?: number, overlap?: number): string[] => splitDocument(text, size, overlap).map(p => p.text);
 
+// A passage's place as the four columns it is stored in.
+export const placeOf = ({ place }: Passage) => [place?.start ?? null, place?.end ?? null, place?.sectionStart ?? null, place?.sectionEnd ?? null];
+
 // What the writer reads for a passage: its whole section when that fits in `max`
 // characters, else the part of the section around the passage, cut at sentence ends.
-export function contextOf(body: string, p: Omit<Passage, 'text' | 'section'>, max: number): Span {
+export function contextOf(body: string, p: Place, max: number): Span {
   if (p.sectionEnd - p.sectionStart <= max) return { start: p.sectionStart, end: p.sectionEnd };
   let { start, end } = p;
   const parts = sentences(body, p.sectionStart, p.sectionEnd);
