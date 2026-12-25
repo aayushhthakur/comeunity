@@ -193,9 +193,10 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
 // A figure or formula in the answer that neither the passages nor the question holds may be
 // worked out from them, or may be the model's own knowledge with a source's number put on it.
 const figures = (text: string) => (text.replace(MARKER, ' ').match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(n => n.replace(/,/g, ''));
+const METHOD = /\b(formula|equation|rule of \d+|perpetuity|discount(ed)? (rate|cash)|npv|irr|cagr|divid(e|ed|ing) (it |that |this |them )?by|multipl(y|ied|ying)|minus|\d+ times)\b|[÷×=]/i;
 export function needsCheck(answer: string, question: string, hits: RetrievalHit[]): boolean {
   const given = new Set(figures(`${question} ${hits.map(readBy).join(' ')}`));
-  return /\b(formula|equation|rule of \d+)\b/i.test(answer) || figures(answer).some(n => Number(n) > 10 && !given.has(n));
+  return METHOD.test(answer) || figures(answer).some(n => !given.has(n));
 }
 
 // Asks the model what an answer took from outside the passages. Returns that, or '' when

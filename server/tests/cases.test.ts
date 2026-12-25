@@ -178,6 +178,9 @@ describe('an answer that brings in something no passage states', () => {
     expect(needsCheck('Growing 28 percent is fast [1].', QUESTION, hits)).toBe(false);
     expect(needsCheck('It takes 2.6 years by the rule of 72 [1].', QUESTION, hits)).toBe(true);
     expect(needsCheck('Use the growing perpetuity formula [1].', 'Q', hits)).toBe(true);
+    // Every figure was given, but the sum has to come from somewhere too.
+    expect(needsCheck('Pay the contribution divided by 28 percent [1].', QUESTION, hits)).toBe(true);
+    expect(needsCheck('Pay 9 at most [1].', 'Q', hits)).toBe(true);
   });
 
   it('is kept when the check itself fails', async () => {
