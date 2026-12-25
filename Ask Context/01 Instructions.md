@@ -4,7 +4,7 @@ The instructions are the standing rules the writing AI follows for every answer,
 
 Every time the instructions change, their version number changes (`PROMPT_VERSION` in `server/src/ask.ts`). Each answer's log and each exam run records the version, so a change in the exam score can be traced to a change in the rules.
 
-## The rules today (version `ask-v9.2`)
+## The rules today (version `ask-v9.3`)
 
 Word for word, as the writing AI receives them for every kind of question except a business situation:
 
@@ -31,7 +31,7 @@ For a follow-up, one line is added: *"The question follows on from the earlier c
 **How far to look, in place of the declining rule:**
 
 > The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Only a passage marked "a case" is a case. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-> When there is no case on the student's own product or company, always say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
+> When there is no case on the student's own product or company, always say so in a few words and name the closest you have, in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." Speak of "my library", never of "the passages".
 > Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.
 
 When none of the passages is a case, one line tells the writer so, and to name none.
@@ -83,6 +83,7 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v9` | A business situation is coached: a way of thinking, the closest case's lesson, an offer to open it. The search widens from the product to the problem in general before Ask declines | Ayush's smoke test on 25 Dec: the pickle question was declined, and the Otis answer repeated the case's numbers |
 | `ask-v9.1` | The coaching answer comes as three named parts; ideas only from the passages; says when there is no exact case; offers a case only when it is really similar | A check on demo material: answers ran together, added uncited causes, and offered a jam maker for a gym |
 | `ask-v9.2` | Only a passage marked as a case may be called one; an answer that cites nothing is asked for again, then declined | In the demo exam, answers called a framework's example "the closest case", and an uncited answer was replaced by loosely matching quotes |
+| `ask-v9.3` | The code drops a case lesson that isn't about a case the writer was given, and offers only the case the lesson is about | In the demo exam, one answer made up a biscuit maker, copied from an example in the rules |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 

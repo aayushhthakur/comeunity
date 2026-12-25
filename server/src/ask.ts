@@ -75,7 +75,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v9.2';
+export const PROMPT_VERSION = 'ask-v9.3';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -93,7 +93,7 @@ The student can open the case to read the rest, so never retell it.`,
 } as const;
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
-const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes or practice.
+const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes, practice or mistakes ("What did I get wrong in my practice?" is "explain").
 For a "case" question, ignore what was said about the number of searches and return exactly ${config.ask.caseSearches}, from the closest to the most general, so that a near case is found when there is no exact one:
 1. the same company or product and its problem ("bakery profit falling");
 2. the same kind of business ("food business profitability, restaurant or packaged food maker");
@@ -109,7 +109,7 @@ const DECLINE = `Answer only the question asked. If the passages fully answer on
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
 const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Only a passage marked "a case" is a case. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-When there is no case on the student's own product or company, always say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
+When there is no case on the student's own product or company, always say so in a few words and name the closest you have, in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." Speak of "my library", never of "the passages".
 Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
 
 // A framework's worked example, or the student's own question, is not a case.
@@ -152,7 +152,10 @@ export function recentTurns(db: DB, userId: number): Turn[] {
 async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[], kind: Kind | null) {
   const out = await chat<{ answer?: string; thinking?: unknown; lesson?: unknown; checkFirst?: unknown; openCase?: unknown; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier, kind), fast: true });
   // An answer about a business situation comes in three parts, each its own paragraph.
-  const parts = [out.answer, out.thinking, out.lesson, out.checkFirst];
+  // The lesson stays only if it is about a case the writer was given, so none is made up.
+  const lesson = typeof out.lesson === 'string' ? out.lesson : '';
+  const taught = caseIn(lesson, hits);
+  const parts = [out.answer, out.thinking, taught ? lesson : '', out.checkFirst];
   const answer = parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').map(p => p.trim()).join('\n\n');
   // An empty answer, or one that opens by saying the passages do not answer, is the
   // writer declining; what follows such an opening is padding from other passages.
@@ -181,15 +184,19 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     const kept = [...new Set((run.match(/\d+/g) ?? []).map(n => renumber.get(Number(n))).filter((n): n is number => n !== undefined))].sort((x, y) => x - y);
     return kept.length ? `[${kept.join(', ')}]` : '';
   });
-  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, unfound, declined: false, open: caseToOpen(out.openCase, hits, cited.map(c => c.hit)) };
+  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, unfound, declined: false, open: out.openCase === null ? null : taught?.sourceId ?? null };
 }
 
-// The case the page offers to open: the one the writer names, if it is a case it was given,
-// else the first case the answer cites.
-function caseToOpen(named: unknown, hits: RetrievalHit[], cited: RetrievalHit[]): number | null {
-  const chosen = hits[Number(named) - 1];
-  if (named === null) return null;
-  return (chosen && isCase(chosen.sourceTitle) ? chosen : cited.find(h => isCase(h.sourceTitle)))?.sourceId ?? null;
+// The case a lesson is about: one it cites or, when it cites nothing, one it names. It is
+// also the case the page offers to open, so the offer always matches the answer.
+function caseIn(lesson: string, hits: RetrievalHit[]): RetrievalHit | undefined {
+  const cited = [...lesson.matchAll(MARKER)].flatMap(m => m[1].split(',').map(n => hits[Number(n) - 1]));
+  if (cited.length) return cited.find(h => h && isCase(h.sourceTitle));
+  const said = terms(lesson);
+  return hits.find(h => {
+    const name = [...terms(caseName(h.sourceTitle))];
+    return isCase(h.sourceTitle) && name.filter(w => said.has(w)).length >= Math.min(2, name.length);
+  });
 }
 
 // A first sentence about "the passages" with a "not" in it: "The provided passages do not

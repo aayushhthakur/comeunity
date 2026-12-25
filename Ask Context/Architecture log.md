@@ -33,7 +33,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | After the answer | Sources only | An offer to open the closest case, solution included. Ask is for help; practising gets its own tab |
 
 - **Database:** migration `018_ask_case.sql` stores which case an answer offers.
-- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.2`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.3`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
 - **Cost:** a longer prompt, so more to read for the writing model on these questions.
 - **All kinds of question:** an answer that cites nothing is asked for once more, then declined. Before, loosely matching sentences were quoted in its place.
 - **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.
@@ -47,8 +47,11 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | `ask-v8.2` | 49 | 46 |
 | `ask-v8.3` | 45 | 49 |
 | `ask-v9` | 47 | – |
+| `ask-v9.2` | 44 | 46 |
 
-The same version moves by up to four between runs, so no version is clearly ahead. The demo material has no casebook cases, so it can't show what `ask-v9` adds. Between one and three of the seven questions that should be declined were answered in every run, which is the main thing to fix.
+`ask-v9.2` also made up a case in one answer. `ask-v9.3` stops that in code and hasn't been through the exam yet.
+
+The same version moves by up to four between runs, so no version is clearly ahead. The demo material has no casebook cases, so it can't show what `ask-v9` adds. **Known gap:** the writer sometimes answers from its own knowledge and names a source that doesn't say it. Between one and three of the seven questions that should be declined were answered in every run, which is the main thing to fix.
 
 ## Paused: moving Ask's search to NVIDIA's embedding model
 

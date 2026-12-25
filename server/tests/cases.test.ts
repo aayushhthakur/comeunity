@@ -96,6 +96,16 @@ describe('a question about a business situation', () => {
     expect(askHistory(db, 1)[0].explore).toEqual(result.explore);
   });
 
+  it('drops a lesson about a case the writer was not given, and offers none', async () => {
+    const reply = (lesson: string) => (async () => ({ thinking: 'Look at both sides [1].', lesson, checkFirst: 'Check cost.', citations: [], openCase: 1 })) as any;
+    const invented = await ask(db, 1, QUESTION, { ...embedded, chat: reply('A biscuit maker faced something close.') });
+    expect(invented.answer).not.toContain('biscuit');
+    expect(invented.explore).toBeNull();
+    const named = await ask(db, 1, QUESTION, { ...embedded, chat: reply('A jam maker with falling profit faced something close.') });
+    expect(named.answer).toContain('jam maker');
+    expect(named.explore?.sourceId).toBe(jam);
+  });
+
   it('offers no case when the writer names none, or declines', async () => {
     const none = (async () => ({ answer: 'Look at both sides [1].', citations: [], openCase: null })) as any;
     expect((await ask(db, 1, QUESTION, { ...embedded, chat: none })).explore).toBeNull();
