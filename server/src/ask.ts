@@ -72,7 +72,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v8.2';
+export const PROMPT_VERSION = 'ask-v8.3';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -106,7 +106,7 @@ When the student asks about something they saved or wrote, answer from that mate
 When two passages disagree, say so, give each side with its source, and say what the difference depends on if the passages tell you. Never leave out the side that disagrees with the core curriculum.
 A figure from a case, video or article belongs to that source and its date. Say "in this case" or name the source, give the year if the passage does, and never present it as the company's position today. Copy figures and units exactly. Do not calculate a new figure unless the passages give every input, and then show the sum.
 Never repeat notes meant for a case interviewer, such as "UNLOCKS ON" or "HIDDEN". If a passage marks a figure as illustrative, say so.
-Answer only the question asked. If the passages do not answer it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never say what the passages lack and then go on to other material.${kind ? `
+Answer only the question asked. If the passages fully answer one part of it but not another, answer the part they cover, then say in one last sentence which part the student's material does not cover. If they answer no part of it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never open with what the passages lack and then go on to other material.${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }] }. Each quote is one short sentence copied exactly from that passage.`,
