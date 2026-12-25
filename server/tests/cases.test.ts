@@ -1,0 +1,107 @@
+import { config } from '@comeunity/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ask, askHistory, searchesFor } from '../src/ask';
+import { openDb, type DB } from '../src/db';
+import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
+import { ingestSource, loadSkills } from '../src/lake/ingest';
+import { localEmbedder } from '../src/llm';
+import { resetToDemo, seedAll } from '../src/seed/seed';
+
+const TITLE = 'Casebook CB-T01-001 — Jam Maker, Falling Profit';
+const BODY = `CASE-ID: CB-T01-001
+TYPE: Profitability (cost side)
+INDUSTRY: FMCG (jams)
+OPENING (read verbatim): A jam maker's profit is falling although sales are steady. What is going on?
+FACTS:
+F1: Sales are flat.
+  UNLOCKS ON: asks about revenue
+F2: Fruit wastage has doubled.
+  UNLOCKS ON: asks about raw material
+HIDDEN: F2
+TRAPS: Chasing the price.
+QUANT: Wastage of 20 percent costs 4 a jar.
+GOOD ANSWER (debrief only): Fruit spoils because it is bought in bulk; buy smaller lots more often.
+INTERVIEWER-LED SCRIPT: Ask the candidate for a structure.
+DEBRIEF TAKEAWAYS: Flat revenue points at cost. Follow the material from purchase to sale.`;
+const GUIDE = 'Case interviewer: the scoring rubric';
+
+describe('reading a case', () => {
+  it('knows a case and an interviewer guide by title', () => {
+    expect([TITLE, 'Original practice case 1. PROFITABILITY — Cinema', GUIDE, 'Marketing notes'].map(isCase)).toEqual([true, true, false, false]);
+    expect(isInterviewerGuide(GUIDE)).toBe(true);
+    expect(caseName(TITLE)).toBe('Jam Maker, Falling Profit');
+    expect(caseName('Original practice case 1. PROFITABILITY — Cinema')).toBe('PROFITABILITY — Cinema');
+  });
+
+  it('keeps what the case teaches, not its numbers or the interviewer notes', () => {
+    const essence = caseEssence(BODY, 1800);
+    expect(essence).toContain('profit is falling');
+    expect(essence).toContain('buy smaller lots');
+    expect(essence).toContain('Flat revenue points at cost');
+    expect(essence).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|4 a jar|structure/);
+    expect(caseEssence(BODY, 90).length).toBeLessThan(200);
+    expect(caseSubject(BODY)).toBe('Profitability (cost side), FMCG (jams)');
+    expect(caseEssence('Plain notes.', 1800)).toBe('');
+  });
+});
+
+describe('a question about a business situation', () => {
+  const QUESTION = 'How can I increase profitability of my pickle company?';
+  const SEARCHES = ['pickle company profit falling', 'jam maker profit falling fruit wastage', 'consumer goods profitability', 'revenue side and cost side'];
+  let db: DB;
+  let jam: number;
+  const split = (async () => ({ kind: 'case', searches: SEARCHES })) as any;
+  const embedded = { embedder: localEmbedder, backup: null, split, newTopic: true };
+
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    const add = async (title: string, text: string) => {
+      await ingestSource(db, { userId: config.users.lakeUserId, lake: 'generic', title, type: 'doc', text, createdBy: 'ai', reviewStatus: 'needs_review', capturedAt: '2026-12-25' },
+        { embedder: localEmbedder, skills: loadSkills(db), backup: null });
+      return db.prepare('SELECT id FROM sources WHERE title = ?').pluck().get(title) as number;
+    };
+    jam = await add(TITLE, BODY);
+    await add(GUIDE, 'Score how the candidate looks at jam maker profit falling, fruit wastage, revenue side and cost side. '.repeat(4));
+  });
+
+  it('is searched for from the closest match to the most general, and other kinds are not', async () => {
+    expect((await searchesFor(QUESTION, split)).searches).toEqual(SEARCHES);
+    const other = (async () => ({ kind: 'explain', searches: SEARCHES })) as any;
+    expect((await searchesFor(QUESTION, other)).searches).toHaveLength(config.ask.maxSearches);
+  });
+
+  it('gives the writer what the case teaches, leaves out interviewer guides, and offers the case', async () => {
+    let prompt = '';
+    const chat = (async (input: any) => {
+      prompt = input.user;
+      const n = Number(input.user.match(/\[(\d+)\] \([^\n]*Jam Maker/)[1]);
+      return { answer: `I don't have a pickle case, but a jam maker is close [${n}].`, citations: [], openCase: n };
+    }) as any;
+    const result = await ask(db, 1, QUESTION, { ...embedded, chat });
+    expect(prompt).toContain('a case on Profitability (cost side), FMCG (jams)');
+    expect(prompt).toContain('How it was solved: Fruit spoils');
+    expect(prompt).not.toContain(GUIDE);
+    expect(result.explore).toEqual({ sourceId: jam, title: 'Jam Maker, Falling Profit' });
+    expect(askHistory(db, 1)[0].explore).toEqual(result.explore);
+  });
+
+  it('offers no case when the writer names none, or declines', async () => {
+    const none = (async () => ({ answer: 'Look at both sides [1].', citations: [], openCase: null })) as any;
+    expect((await ask(db, 1, QUESTION, { ...embedded, chat: none })).explore).toBeNull();
+    const declined = (async () => ({ answer: '', citations: [], openCase: 1 })) as any;
+    const result = await ask(db, 1, QUESTION, { ...embedded, chat: declined });
+    expect(result.explore).toBeNull();
+    expect(result.answer).toContain("I don't have enough material");
+  });
+
+  it('opens the case without the interviewer notes, with the solution marked', () => {
+    const view = caseView(db, jam)!;
+    expect(view.sections.map(s => [s.name, s.solution])).toEqual([
+      ['The case', false], ['The facts', false], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
+    expect(JSON.stringify(view)).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|SCRIPT/);
+    expect(view.sections[1].text).toContain('Fruit wastage has doubled');
+    const primer = db.prepare(`SELECT id FROM sources WHERE type = 'primer'`).pluck().get() as number;
+    expect(caseView(db, primer)).toBeNull();
+  });
+});

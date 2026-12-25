@@ -60,3 +60,12 @@ All in `shared/src/config.ts`, under `ask` and `llm`:
 ## Known gaps
 
 - **Search by meaning and words together.** A passage that shares the exact key term but sits a little further away in meaning can still be missed. Two exam questions fail today because the right passage was never found: due diligence red flags, and cutting price to enter a market. Combining word matching with meaning matching is the planned next improvement to this part.
+
+## For a question about a business situation
+
+- Four searches instead of one, and eight passages instead of six, at most two from one document.
+- The first passage from a casebook case brings the case's question, its answer and its lessons with it, up to 1,800 characters. The writer then sees what the case teaches, not only the page of numbers that matched.
+- A case is labelled with its type and industry, so the writer can tell how close it is.
+- The interviewer guides are left out, because they are about running a mock interview.
+
+The code is in `server/src/lake/cases.ts` and `withEssence` in `server/src/ask.ts`.

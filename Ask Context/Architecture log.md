@@ -13,9 +13,29 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
 | 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
 | 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
-| 6. Search | The question is embedded and compared with every passage | – |
-| 7. Choose | The best six, at most three from one document, no section twice | 24 Dec 2026, change 3 |
-| 8. Write | The writer reads the section around each passage that has one | 24 Dec 2026, change 3 |
+| 6. Search | The question is embedded and compared with every passage. A business situation is searched for in four widening steps | 25 Dec 2026 |
+| 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
+| 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 25 December 2026: Ask coaches a business situation, and looks wider before it declines
+
+**Status: built; being tested on a copy of the real library.**
+
+**Why.** In a smoke test, *"How can I increase profitability of my pickle company?"* was declined, because Ask searched once for the exact words and its rules forbid answering from related material. A question about Otis got the case's numbers back instead of a way to think.
+
+| | Before | Now, for a question about a business situation |
+|---|---|---|
+| Searches | One, or one per thing compared | Four: the product, the kind of business, the sector, the problem in general |
+| Passages sent | 6, at most 3 per document | 8, at most 2 per document |
+| What the writer sees of a case | The passage that matched | Also the case's question, answer and lessons |
+| Declines when | The passages don't answer exactly | Not even the general problem is covered |
+| The answer | The cause and its numbers | How to think about it, what the closest case teaches, what to check first |
+| After the answer | Sources only | An offer to open the closest case, with the solution hidden until asked for |
+
+- **Database:** migration `018_ask_case.sql` stores which case an answer offers.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Cost:** a longer prompt, so more to read for the writing model on these questions.
+- **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.
 
 ## Paused: moving Ask's search to NVIDIA's embedding model
 

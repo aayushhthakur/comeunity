@@ -8,6 +8,7 @@ interface Answer {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
   follows?: string | null;
+  explore?: { sourceId: number; title: string } | null;
 }
 
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
@@ -36,6 +37,61 @@ function AnswerText({ item }: { item: Answer }) {
 const kicker = 'font-mono text-xs uppercase tracking-wider text-ink-tertiary';
 const MAX_CHARS = 500;
 
+interface CaseView { title: string; subject: string; sections: { name: string; text: string; solution: boolean }[] }
+
+// Offers a case like the question. It opens in place, with how it was solved kept closed so
+// the student can try it first.
+function ExploreCase({ askId, title }: { askId: number; title: string }) {
+  const [view, setView] = useState<CaseView | null>(null);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const toggle = async () => {
+    if (view) return setOpen(o => !o);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/ask/${askId}/case`);
+      const body = await res.json();
+      if (!res.ok) return toast.error(body.error ?? 'That case could not be opened.');
+      setView(body);
+      setOpen(true);
+    } catch {
+      toast.error('The API is not reachable.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  const section = (s: CaseView['sections'][number]) => (
+    <div key={s.name} className="space-y-xs">
+      <h4 className={kicker}>{s.name}</h4>
+      <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary">{s.text}</p>
+    </div>
+  );
+  const solution = view?.sections.filter(s => s.solution) ?? [];
+  return (
+    <div className="space-y-md rounded-sm border border-teal p-md">
+      <div className="flex flex-wrap items-center justify-between gap-md">
+        <p className="text-sm text-ink-primary">I have a similar case in my library: <span className="font-serif text-md">{title}</span>. Would you like to explore it?</p>
+        <button type="button" onClick={toggle} disabled={loading} aria-expanded={open}
+          className="press shrink-0 rounded-md border border-teal px-md py-xs text-sm text-teal disabled:opacity-50">
+          {loading ? 'Opening…' : open ? 'Close the case' : 'Explore the case'}
+        </button>
+      </div>
+      {open && view && (
+        <div className="space-y-md border-t border-subtle pt-md">
+          {view.subject && <p className="text-xs text-ink-tertiary">{view.subject}</p>}
+          {view.sections.filter(s => !s.solution).map(section)}
+          {solution.length > 0 && (
+            <details className="space-y-md">
+              <summary className="cursor-pointer text-sm text-teal">Show how it was solved</summary>
+              <div className="space-y-md pt-md">{solution.map(section)}</div>
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; onRemove: () => void }) {
   const moved = item.cards.filter(c => c.moved);
   return (
@@ -50,7 +106,8 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
           Remove
         </button>
       </div>
-      <p className={`text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}><AnswerText item={item} /></p>
+      <p className={`whitespace-pre-line text-md leading-relaxed ${item.answeredBy === 'none' ? 'text-ink-tertiary' : 'text-ink-primary'}`}><AnswerText item={item} /></p>
+      {item.explore && <ExploreCase askId={item.id} title={item.explore.title} />}
       {item.citations.length > 0 && (
         <ol className="space-y-sm border-t border-subtle pt-md">
           {item.citations.map(c => (

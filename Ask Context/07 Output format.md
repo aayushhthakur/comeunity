@@ -23,13 +23,14 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 | Situation | What the student gets |
 |---|---|
 | No AI available, or the AI fails twice | A **quoted answer**: the sentences from the passages that best match the question, one per source, marked *"This answer is quoted from the sources, not written."* |
-| Nothing in the material covers the question | *"Nothing in the core curriculum, your professor's material or your own notes covers that yet. Try other words, or capture something on it."* No card moves. |
+| Nothing in the material covers the question | *"I don't have enough material to answer that. Nothing in the core curriculum, your professor's material or your own notes covers it yet. Try other words, or capture something on it."* No card moves. |
 
 ## How it appears on screen
 
 - The question, with *"Follow-up to …"* above it when it was read as one.
 - The answer, with each `[n]` turned into a coloured label naming the source's place: **Core curriculum** (grey), the professor's name (teal), **Your notes** (amber).
 - Under it, each source: its title, a link to the original if it has one, the professor's description of the material, the quoted sentence, and **Read the passage this came from**.
+- For a business situation, an offer: *"I have a similar case in my library: … Would you like to explore it?"* **Explore the case** opens it in place, with the problem and the facts first. How it was solved stays closed until the student asks for it. Notes meant for the interviewer are never shown.
 - Which sprint cards moved to *Ready to verify* because of the sources cited. Only passing a test in the Arena moves a card to *Done*.
 - A **Remove** button to take the answer out of the history.
 

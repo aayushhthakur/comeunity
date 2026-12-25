@@ -106,8 +106,16 @@ export const config = {
     splitTimeoutMs: 8_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
-    // The same for a case or a how-to question.
+    // The same for a how-to question, and for one about a business situation.
     maxSentencesLong: 8,
+    maxSentencesCase: 10,
+    // A question about a business situation is searched for from the closest match outwards
+    // (the product, the kind of business, the sector, the problem in general), with more
+    // passages from more documents. Each case brings its question, answer and lessons along.
+    caseSearches: 4,
+    casePassages: 8,
+    caseMaxPerSource: 2,
+    caseEssenceChars: 1800,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
     // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so

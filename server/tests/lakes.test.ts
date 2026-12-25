@@ -411,10 +411,19 @@ describe('kinds of question', () => {
     expect((db.prepare('SELECT kind FROM ask_contexts WHERE ask_id = ?').get(result.id) as any).kind).toBe('example');
   });
 
-  it('lets a case or how-to answer run longer', () => {
+  it('lets a how-to or case answer run longer', () => {
     const system = (kind: Kind | null) => askPrompt('Q', [], [], kind).system;
-    for (const kind of ['case', 'how-to'] as const) expect(system(kind)).toContain(`3 to ${config.ask.maxSentencesLong} plain`);
+    expect(system('how-to')).toContain(`3 to ${config.ask.maxSentencesLong} plain`);
+    expect(system('case')).toContain(`3 to ${config.ask.maxSentencesCase} plain`);
     for (const kind of ['explain', null] as const) expect(system(kind)).toContain(`3 to ${config.ask.maxSentences} plain`);
+  });
+
+  it('declines a near miss, but answers a business situation from the closest material', () => {
+    const system = (kind: Kind | null) => askPrompt('Q', [], [], kind).system;
+    expect(system('explain')).toContain('passages on a related topic');
+    expect(system('case')).not.toContain('passages on a related topic');
+    expect(system('case')).toContain('Use the closest that truly fits');
+    expect(system('explain')).not.toContain('openCase');
   });
 
   it('gives no kind guidance when the question was not read', async () => {

@@ -1,0 +1,69 @@
+import type { DB } from '../db';
+
+// A casebook case is stored as one document of plain "LABEL:" lines. Some blocks are written
+// for the person playing the interviewer, and a student never sees those.
+const LABELS = [
+  'CASE-ID', 'TYPE', 'RIGOUR', 'INDUSTRY', 'FIRM', 'SOURCE', 'OPENING', 'FACTS', 'HIDDEN', 'CRUX TYPE', 'TRAPS', 'QUANT',
+  'ASSUME-IF-ASKED', 'DEAD ENDS', 'GOOD ANSWER', 'INTERVIEWER-LED SCRIPT', 'PRESSURE POINTS', 'INTERVIEWER MOVES OBSERVED',
+  'TRANSCRIPT PATH', 'SOURCE NOTE', 'DEBRIEF TAKEAWAYS',
+] as const;
+type Label = (typeof LABELS)[number];
+const LINE = new RegExp(`^(${[...LABELS].sort((a, b) => b.length - a.length).join('|')})\\b[^:\\n]*:[ \\t]*(.*)$`);
+// What a fact has to be asked for before the interviewer gives it.
+const INTERVIEWER_LINE = /^\s*(?:[-*•]\s*)?UNLOCKS ON\b/i;
+
+// The title is the only thing that marks a case.
+export const isCase = (title: string) => /^(Casebook CB-|Original practice case)/i.test(title);
+// Notes on how to run a mock interview, not on business.
+export const isInterviewerGuide = (title: string) => /^Case interviewer:/i.test(title);
+// "Casebook CB-A16-015 — Otis Elevators" reads "Otis Elevators".
+export const caseName = (title: string) => title.replace(/^Casebook CB-\S+\s*[—–-]\s*/i, '').replace(/^Original practice case\s*\S*\s*/i, '');
+
+function blocks(body: string): Partial<Record<Label, string>> {
+  const found: Partial<Record<Label, string[]>> = {};
+  let current: Label | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    const start = line.match(LINE);
+    if (start) {
+      current = start[1] as Label;
+      (found[current] ??= []).push(start[2]);
+    } else if (current && !INTERVIEWER_LINE.test(line)) {
+      found[current]!.push(line);
+    }
+  }
+  return Object.fromEntries(Object.entries(found).map(([label, lines]) => [label, lines.join('\n').trim()]));
+}
+
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
+
+// What the case is about and what it teaches: its question, its answer and its lessons,
+// without the pages of numbers in between.
+export function caseEssence(body: string, max: number): string {
+  const b = blocks(body);
+  const parts = ([['The question', b.OPENING], ['How it was solved', b['GOOD ANSWER']], ['Lessons', b['DEBRIEF TAKEAWAYS']]] as const)
+    .filter((p): p is readonly [typeof p[0], string] => Boolean(p[1]));
+  return parts.map(([name, text]) => `${name}: ${cut(text, Math.floor(max / parts.length))}`).join('\n');
+}
+
+// "Profitability (cost side), FMCG (biscuits)": how close the case is to the student's situation.
+export function caseSubject(body: string): string {
+  const b = blocks(body);
+  return [b.TYPE, b.INDUSTRY].filter(Boolean).map(t => t!.split('\n')[0]).join(', ');
+}
+
+export interface CaseView { sourceId: number; title: string; subject: string; sections: { name: string; text: string; solution: boolean }[] }
+
+// The case as a student reads it: the solution is marked, so the page can keep it closed.
+export function caseView(db: DB, sourceId: number): CaseView | null {
+  const source = db.prepare(`SELECT title, body FROM sources WHERE id = ? AND review_status != 'rejected'`).get(sourceId) as { title: string; body: string } | undefined;
+  if (!source || !isCase(source.title)) return null;
+  const b = blocks(source.body);
+  const sections = [
+    { name: 'The case', text: b.OPENING, solution: false },
+    { name: 'The facts', text: b.FACTS, solution: false },
+    { name: 'The numbers', text: b.QUANT, solution: true },
+    { name: 'A good answer', text: b['GOOD ANSWER'], solution: true },
+    { name: 'What to take away', text: b['DEBRIEF TAKEAWAYS'], solution: true },
+  ].filter((s): s is CaseView['sections'][number] => Boolean(s.text));
+  return sections.length ? { sourceId, title: caseName(source.title), subject: caseSubject(source.body), sections } : null;
+}

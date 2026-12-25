@@ -3,6 +3,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { ask, askHistory } from '../ask';
 import { studentId } from '../auth';
+import { caseView } from '../lake/cases';
 
 export function askRoutes(db: DB) {
   const router = Router();
@@ -23,6 +24,14 @@ export function askRoutes(db: DB) {
     } catch (err) {
       next(err);
     }
+  });
+
+  // The case an answer of the student's offered to open, without the interviewer's notes.
+  router.get('/:id/case', (req, res) => {
+    const row = db.prepare('SELECT case_id AS caseId FROM asks WHERE id = ? AND user_id = ?').get(Number(req.params.id), studentId(res)) as { caseId: number | null } | undefined;
+    const view = row?.caseId ? caseView(db, row.caseId) : null;
+    if (!view) return res.status(404).json({ error: 'That case is not available.' });
+    res.json(view);
   });
 
   // Removes one of the student's own past answers from their history, with its log. What

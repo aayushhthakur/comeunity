@@ -41,6 +41,8 @@ export interface RetrievalHit {
   // it: its section, or as much of a long one as fits. The passage itself when neither is stored.
   section: string | null;
   context?: string;
+  // The type and industry of a case, when Ask looks them up.
+  subject?: string;
   score: number;
   // The model the score came from. When some passages are not embedded by the current
   // model yet, every passage is compared offline, by shared words, and this says so.

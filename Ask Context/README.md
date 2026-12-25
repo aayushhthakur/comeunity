@@ -26,8 +26,8 @@ Three more documents cover how Ask is tested:
 2. **The question is read** (part 2). The quick AI model sees the student's recent questions (part 5) and decides three things:
    - Is this a follow-up? Here it is, so it rewrites it as *"Which of the four Ansoff growth options is the riskiest?"*
    - What to search for. A comparison gets one search per thing compared.
-   - What kind of question it is: explain, how-to, compare, example or judgement.
-3. **Passages are found** (part 3). Each search looks through three places: the core curriculum, the professor's course material and the student's own notes. The six best passages are kept, at most three from any one document.
+   - What kind of question it is: explain, how-to, compare, example, judgement or case.
+3. **Passages are found** (part 3). Each search looks through three places: the core curriculum, the professor's course material and the student's own notes. The six best passages are kept, at most three from any one document. A question about a business situation is searched for in widening steps and keeps eight.
 4. **The answer is written** (parts 1 and 7). The writing model gets:
    - the rules;
    - one extra line for this kind of question;
@@ -54,4 +54,4 @@ Three more documents cover how Ask is tested:
 | The exam questions | `server/eval/ask-cases.json` |
 | Running the exam | `npm run eval:ask` (code in `server/src/eval/`) |
 
-This folder describes the code as of version 0.0.7 (instructions version `ask-v7`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.
+This folder describes the code as of version 0.0.7 (instructions version `ask-v9`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.
