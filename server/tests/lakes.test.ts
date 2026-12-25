@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app';
 import { config } from '@comeunity/shared';
-import { ask, askHistory, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
+import { ask, askHistory, askPrompt, type Kind, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
 import { fillBackup, reembed } from '../src/lake/reembed';
 import { ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
@@ -409,6 +409,12 @@ describe('kinds of question', () => {
     expect(seen[0]).toContain(`This question: ${KINDS.example}`);
     expect(seen[0]).not.toContain('say what it adds');
     expect((db.prepare('SELECT kind FROM ask_contexts WHERE ask_id = ?').get(result.id) as any).kind).toBe('example');
+  });
+
+  it('lets a case or how-to answer run longer', () => {
+    const system = (kind: Kind | null) => askPrompt('Q', [], [], kind).system;
+    for (const kind of ['case', 'how-to'] as const) expect(system(kind)).toContain(`3 to ${config.ask.maxSentencesLong} plain`);
+    for (const kind of ['explain', null] as const) expect(system(kind)).toContain(`3 to ${config.ask.maxSentences} plain`);
   });
 
   it('gives no kind guidance when the question was not read', async () => {
