@@ -229,13 +229,18 @@ export function escapeStrayQuotes(json: string): string {
 // `timeoutMs` shortens the wait for a reply a student is waiting on.
 interface ChatInput { system: string; user: string; fast?: boolean; timeoutMs?: number }
 
+// NVIDIA's writing model for every call unless .env names another. It thinks out loud by
+// default, which takes near a minute and can break the JSON, so that is switched off.
+const NVIDIA_WRITER = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+const noThinking = (model: string | null) => (model === NVIDIA_WRITER ? { chat_template_kwargs: { enable_thinking: false } } : {});
+
 // The chat model a call goes to, or null when no LLM key is set.
 export function chatModel(fast = false): string | null {
   const provider = llmProvider();
   if (provider === 'nvidia') {
     return fast
-      ? process.env.NVIDIA_FAST_CHAT_MODEL || 'nvidia/nemotron-3.5-bolt-e4b'
-      : process.env.NVIDIA_CHAT_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+      ? process.env.NVIDIA_FAST_CHAT_MODEL || NVIDIA_WRITER
+      : process.env.NVIDIA_CHAT_MODEL || NVIDIA_WRITER;
   }
   return provider === 'gemini' ? process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash' : null;
 }
@@ -253,6 +258,7 @@ async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean)
       ],
       temperature: config.llm.nvidiaTemperature,
       max_tokens: config.llm.nvidiaMaxTokens,
+      ...noThinking(chatModel(fast)),
     }, { timeoutMs });
     return (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
   }

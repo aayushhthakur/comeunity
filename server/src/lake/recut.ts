@@ -1,3 +1,4 @@
+import { isInterviewerGuide } from './cases';
 import type { DB } from '../db';
 import { localEmbedder, passageInput, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
@@ -100,7 +101,10 @@ export async function recutSource(db: DB, sourceId: number, backup: Embedder | n
 }
 
 export async function recutAll(db: DB, backup: Embedder | null = backupEmbedder(), onSource?: (done: number, total: number) => void) {
-  const ids = db.prepare('SELECT id FROM sources ORDER BY id').pluck().all() as number[];
+  // The interviewer guides stay as they are: cutting them again would drop their vectors and
+  // send their text out once more, and a business question leaves them out anyway.
+  const ids = (db.prepare('SELECT id, title FROM sources ORDER BY id').all() as { id: number; title: string }[])
+    .filter(s => !isInterviewerGuide(s.title)).map(s => s.id);
   let before = 0, after = 0;
   for (const [i, id] of ids.entries()) {
     const cut = await recutSource(db, id, backup);

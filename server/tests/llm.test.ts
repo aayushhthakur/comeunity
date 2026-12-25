@@ -126,6 +126,23 @@ describe('NVIDIA NIM', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('switches off thinking out loud for its default writer, and for no other model', async () => {
+    noKeys();
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.stubEnv('NVIDIA_FAST_CHAT_MODEL', '');
+    vi.stubEnv('NVIDIA_CHAT_MODEL', 'another/model');
+    const bodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return reply({ choices: [{ message: { content: '{}' } }] });
+    }));
+    await chatJSON({ system: 's', user: 'u', fast: true });
+    await chatJSON({ system: 's', user: 'u' });
+    expect(bodies[0].chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(bodies[1].model).toBe('another/model');
+    expect(bodies[1].chat_template_kwargs).toBeUndefined();
+  });
+
   it('reads JSON out of a chat reply and reports a failed call', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');

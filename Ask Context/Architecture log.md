@@ -17,6 +17,20 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 25 December 2026: a writing model that works, and a check on borrowed formulas
+
+| | Before | Now |
+|---|---|---|
+| Model that writes answers and articles | `nemotron-3.5-bolt-e4b`, which stopped replying | `nemotron-3.5-super-vl-120b-a12b`, with thinking out loud switched off |
+| Model that tags uploads | `nemotron-3-ultra-550b-a55b`, not available to this account | The same `super-vl-120b` |
+| An answer with a figure or formula from nowhere | Shown, with a source's number on it | Checked by a second call, written again without it, or declined |
+| `npm run recut` | Cut every document again | Leaves the interviewer guides as they are, so their text isn't sent out again |
+
+- **Undo the model change:** name another model in `.env` (`NVIDIA_CHAT_MODEL`, `NVIDIA_FAST_CHAT_MODEL`).
+- **Cost:** a checked answer takes one more call, and up to two more if it is written again.
+- **Limit:** a borrowed idea with no figure and no word like "formula" isn't checked.
+- **Code:** `llm.ts`, `needsCheck` and `fromOutside` in `ask.ts`, `lake/recut.ts`.
+
 ## 25 December 2026: the first version is Feed, Ask and Library
 
 Students see only those three tabs. The other screens are hidden behind one setting, `features.practice` in `shared/src/config.ts`, and nothing was deleted. Ask's answers no longer mention sprint cards, though cards still move in the background. See the main `README.md`.
@@ -37,7 +51,7 @@ Students see only those three tabs. The other screens are hidden behind one sett
 | After the answer | Sources only | An offer to open the closest case, solution included. Ask is for help; practising gets its own tab |
 
 - **Database:** migration `018_ask_case.sql` stores which case an answer offers.
-- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.3`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.4`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
 - **Cost:** a longer prompt, so more to read for the writing model on these questions.
 - **All kinds of question:** an answer that cites nothing is asked for once more, then declined. Before, loosely matching sentences were quoted in its place.
 - **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.

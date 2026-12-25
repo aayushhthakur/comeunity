@@ -107,6 +107,8 @@ export const config = {
     // many characters. 0 sends only the passage.
     contextChars: 1600,
     splitTimeoutMs: 12_000,
+    // How long to wait for the check of an answer that holds a figure or formula from nowhere.
+    checkTimeoutMs: 15_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
     // The same for a how-to question, and for one about a business situation.

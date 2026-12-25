@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, searchesFor } from '../src/ask';
+import { ask, askHistory, askPrompt, needsCheck, searchesFor } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -142,5 +142,49 @@ describe('an answer with no source', () => {
 
   it('names no case when none was found', () => {
     expect(askPrompt('Q', [], [], 'case').system).toContain('None of the passages is a case');
+  });
+});
+
+describe('an answer that brings in something no passage states', () => {
+  const QUESTION = 'How many years does a market growing 28 percent a year take to double?';
+  let db: DB;
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+  });
+  // Writes from the rule of 72 until told not to; the check says whether it did.
+  const run = (second: string) => {
+    const users: string[] = [];
+    const chat = (async ({ system, user }: any) => {
+      if (system.startsWith('You check an answer')) return { supported: !/72/.test(user.split('Answer: ')[1].split('\n')[0]), outside: 'the rule of 72' };
+      users.push(user);
+      return { answer: users.length === 1 ? 'Divide 72 by the growth rate: about 2.6 years [1].' : second, citations: [] };
+    }) as any;
+    return ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true }).then(result => ({ result, users }));
+  };
+
+  it('is written again without it, and declined when it cannot be', async () => {
+    const stubborn = await run('By the rule of 72 it is 2.6 years [1].');
+    expect(stubborn.users[1]).toContain('the rule of 72');
+    expect(stubborn.result.answeredBy).toBe('none');
+    expect(stubborn.result.citations).toEqual([]);
+    const fixed = await run('Growth has four sources [1].');
+    expect(fixed.result.answer).toContain('four sources');
+  });
+
+  it('checks only a figure or formula that is not in the passages or the question', () => {
+    const hits = [{ text: 'A plan needs 1,300 of synergy.' }] as any;
+    expect(needsCheck('It needs 1300 [12].', 'Q', hits)).toBe(false);
+    expect(needsCheck('Growing 28 percent is fast [1].', QUESTION, hits)).toBe(false);
+    expect(needsCheck('It takes 2.6 years by the rule of 72 [1].', QUESTION, hits)).toBe(true);
+    expect(needsCheck('Use the growing perpetuity formula [1].', 'Q', hits)).toBe(true);
+  });
+
+  it('is kept when the check itself fails', async () => {
+    const chat = (async ({ system }: any) => {
+      if (system.startsWith('You check an answer')) throw new Error('timed out');
+      return { answer: 'It takes 99 years [1].', citations: [] };
+    }) as any;
+    expect((await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true })).answer).toContain('99');
   });
 });

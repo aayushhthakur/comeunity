@@ -4,7 +4,7 @@ The instructions are the standing rules the writing AI follows for every answer,
 
 Every time the instructions change, their version number changes (`PROMPT_VERSION` in `server/src/ask.ts`). Each answer's log and each exam run records the version, so a change in the exam score can be traced to a change in the rules.
 
-## The rules today (version `ask-v9.3`)
+## The rules today (version `ask-v9.4`)
 
 Word for word, as the writing AI receives them for every kind of question except a business situation:
 
@@ -84,6 +84,7 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v9.1` | The coaching answer comes as three named parts; ideas only from the passages; says when there is no exact case; offers a case only when it is really similar | A check on demo material: answers ran together, added uncited causes, and offered a jam maker for a gym |
 | `ask-v9.2` | Only a passage marked as a case may be called one; an answer that cites nothing is asked for again, then declined | In the demo exam, answers called a framework's example "the closest case", and an uncited answer was replaced by loosely matching quotes |
 | `ask-v9.3` | The code drops a case lesson that isn't about a case the writer was given, and offers only the case the lesson is about | In the demo exam, one answer made up a biscuit maker, copied from an example in the rules |
+| `ask-v9.4` | An answer with a figure or formula found in neither the passages nor the question is checked; if it relies on something no passage states, it is written again without it, then declined | Answers used the rule of 72 or a valuation formula and credited it to a source that doesn't contain it |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 
