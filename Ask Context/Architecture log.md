@@ -26,6 +26,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | An answer with a figure or formula from nowhere | Shown, with a source's number on it | Checked by a second call, written again without it, or declined |
 | `npm run recut` | Cut every document again | Leaves the interviewer guides as they are, so their text isn't sent out again |
 
+**Demo exam on `ask-v9.4`: 45 and 48 of 62.** All 7 questions it should decline were declined in both runs, for the first time, and nothing was wrongly declined. Of 66 answers to core, case and comparison questions, 8 were checked and 3 written again. Two of those three were false alarms and one was debatable, and all three answers were still good. The rest of the scores are within the normal swing. An answer takes just under 6 seconds on average, 17 at worst.
+
 - **Undo the model change:** name another model in `.env` (`NVIDIA_CHAT_MODEL`, `NVIDIA_FAST_CHAT_MODEL`).
 - **Cost:** a checked answer takes one more call, and up to two more if it is written again.
 - **Limit:** a borrowed idea with no figure and no word like "formula" isn't checked.
