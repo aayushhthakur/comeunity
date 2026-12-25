@@ -396,6 +396,7 @@ describe('questions about several things', () => {
 describe('kinds of question', () => {
   it('reads the kind of question, and ignores a kind it does not know', async () => {
     expect((await searchesFor('Q', (async () => ({ kind: 'compare', searches: ['a', 'b'] })) as any)).kind).toBe('compare');
+    expect((await searchesFor('Q', (async () => ({ kind: 'case', searches: ['a'] })) as any)).kind).toBe('case');
     expect((await searchesFor('Q', (async () => ({ kind: 'poem', searches: ['a'] })) as any)).kind).toBeNull();
     expect((await searchesFor('Q', null)).kind).toBeNull();
   });

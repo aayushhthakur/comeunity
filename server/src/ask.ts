@@ -72,7 +72,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v7';
+export const PROMPT_VERSION = 'ask-v8.1';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -81,11 +81,12 @@ export const KINDS = {
   'how-to': 'It asks how to do something. Open with a sentence that names the approach and what it gets you, in the subject\'s own words (never "The method"), then give the steps in order.',
   compare: 'It asks about two or more things together. Say what the passages say about each, citing each, then say plainly where they agree and where they differ.',
   example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
+  case: 'It asks about a specific company\'s or client\'s situation. Open with the cause or recommendation that decides the case. Then give the evidence for it, with its numbers and units, and say what the company should do if the passages say. Leave out findings that did not change the outcome.',
   judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
 } as const;
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
-const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example) or "judgement" (whether or when to do something).`;
+const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example) "judgement" (whether or when to do something) or "case" (why something happened to a specific company or client, or what that company or client should do; this comes before the other kinds, except "compare").`;
 
 // The earlier questions and answers, oldest first, as the models see them.
 const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n');
@@ -97,6 +98,9 @@ Write to the student as "you", in 3 to ${config.ask.maxSentences} plain sentence
 Draw on every passage that helps answer the question, from each document that does. Leave out passages that do not bear on it, and never add a sentence only to mention a source.
 After each claim, put the number of the passage it came from in square brackets, like [2]. A claim from two passages gets both, like [2][3]. Each passage is marked with where it is from and the document it comes from; never attribute what one document says to another document's subject.
 The professor's course material is what the student's class teaches. When a professor passage answers part of the question, use it and cite it like any other passage; do not announce what it adds.
+When the student asks about something they saved or wrote, answer from that material first. Bring in other material only if it answers part of the question their own does not.
+When two passages disagree, say so, give each side with its source, and say what the difference depends on if the passages tell you. Never leave out the side that disagrees with the core curriculum.
+A figure from a case, video or article belongs to that source and its date. Say "in this case" or name the source, give the year if the passage does, and never present it as the company's position today. Copy figures and units exactly. Do not calculate a new figure unless the passages give every input, and then show the sum.
 Answer only the question asked. If the passages do not answer it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never say what the passages lack and then go on to other material.${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
