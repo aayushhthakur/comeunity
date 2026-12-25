@@ -30,7 +30,7 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 - The question, with *"Follow-up to …"* above it when it was read as one.
 - The answer, with each `[n]` turned into a coloured label naming the source's place: **Core curriculum** (grey), the professor's name (teal), **Your notes** (amber).
 - Under it, each source: its title, a link to the original if it has one, the professor's description of the material, the quoted sentence, and **Read the passage this came from**.
-- For a business situation, an offer: *"I have a similar case in my library: … Would you like to explore it?"* **Explore the case** opens it in place, with the problem and the facts first. How it was solved stays closed until the student asks for it. Facts the candidate has to find count as part of the solution. Notes meant for the interviewer are left out. A case's passage isn't shown under the sources, because it could give the answer away.
+- For a business situation, an offer: *"I have a similar case in my library: … Would you like to explore it?"* **Explore the case** opens it in place, from the problem and the facts to how it was solved. Notes meant for the interviewer are left out. A case's raw passage isn't shown under the sources, because it can hold those notes.
 - Which sprint cards moved to *Ready to verify* because of the sources cited. Only passing a test in the Arena moves a card to *Done*.
 - A **Remove** button to take the answer out of the history.
 

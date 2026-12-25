@@ -91,7 +91,7 @@ describe('a question about a business situation', () => {
     expect(prompt).not.toContain(GUIDE);
     expect(result.explore).toEqual({ sourceId: jam, title: 'Jam Maker, Falling Profit' });
     expect(result.answer.split('\n\n')).toHaveLength(3);
-    // The solution is not shown under the sources either.
+    // The raw passage can hold interviewer notes, so it is not shown under the sources.
     expect(result.citations[0].passage).toBeUndefined();
     expect(askHistory(db, 1)[0].explore).toEqual(result.explore);
   });
@@ -108,7 +108,7 @@ describe('a question about a business situation', () => {
   it('opens the case without the interviewer notes, with the solution marked', () => {
     const view = caseView(db, jam)!;
     expect(view.sections.map(s => [s.name, s.solution])).toEqual([
-      ['The case', false], ['The facts', false], ['What you had to find', true], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
+      ['The case', false], ['The facts', false], ['What the case turned on', true], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
     expect(JSON.stringify(view)).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|SCRIPT|structuring|candidate|\[scope\]|\[trap\]/);
     expect(view.sections[1].text).toBe('• Sales are flat.\n• It sells in two cities.\n• A rival cut its price.');
     expect(view.sections[2].text).toBe('• Fruit wastage has doubled.\n  from 10 to 20 percent');

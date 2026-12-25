@@ -39,8 +39,8 @@ const MAX_CHARS = 500;
 
 interface CaseView { title: string; subject: string; sections: { name: string; text: string; solution: boolean }[] }
 
-// Offers a case like the question. It opens in place, with how it was solved kept closed so
-// the student can try it first.
+// Offers a case like the question. It opens in place, solution included: Ask is for help,
+// and practising a case belongs elsewhere.
 function ExploreCase({ askId, title }: { askId: number; title: string }) {
   const [view, setView] = useState<CaseView | null>(null);
   const [open, setOpen] = useState(false);
@@ -66,7 +66,6 @@ function ExploreCase({ askId, title }: { askId: number; title: string }) {
       <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary">{s.text}</p>
     </div>
   );
-  const solution = view?.sections.filter(s => s.solution) ?? [];
   return (
     <div className="space-y-md rounded-sm border border-teal p-md">
       <div className="flex flex-wrap items-center justify-between gap-md">
@@ -79,13 +78,7 @@ function ExploreCase({ askId, title }: { askId: number; title: string }) {
       {open && view && (
         <div className="space-y-md border-t border-subtle pt-md">
           {view.subject && <p className="text-xs text-ink-tertiary">{view.subject}</p>}
-          {view.sections.filter(s => !s.solution).map(section)}
-          {solution.length > 0 && (
-            <details className="space-y-md">
-              <summary className="cursor-pointer text-sm text-teal">Show how it was solved</summary>
-              <div className="space-y-md pt-md">{solution.map(section)}</div>
-            </details>
-          )}
+          {view.sections.map(section)}
         </div>
       )}
     </div>

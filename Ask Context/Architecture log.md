@@ -30,7 +30,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | What the writer sees of a case | The passage that matched | Also the case's question, answer and lessons |
 | Declines when | The passages don't answer exactly | Not even the general problem is covered |
 | The answer | The cause and its numbers | How to think about it, what the closest case teaches, what to check first |
-| After the answer | Sources only | An offer to open the closest case, with the solution hidden until asked for |
+| After the answer | Sources only | An offer to open the closest case, solution included. Ask is for help; practising gets its own tab |
 
 - **Database:** migration `018_ask_case.sql` stores which case an answer offers.
 - **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.2`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.

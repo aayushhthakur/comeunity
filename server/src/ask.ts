@@ -372,7 +372,7 @@ export async function ask(
   if (answeredBy === 'none') result = { answer: NOTHING, cited: [], open: null };
 
   const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote),
-    // A case is read by opening it, which leaves out the solution and the interviewer's notes.
+    // A case is read by opening it, which leaves out the interviewer's notes.
     ...(isCase(c.hit.sourceTitle) ? {} : { passage: readBy(c.hit) }) }));
   const askedAt = now(db, userId).toISOString();
   const sourceIds = [...new Set(citations.map(c => c.sourceId))];

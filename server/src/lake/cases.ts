@@ -86,7 +86,7 @@ function readFacts(text = '', hidden = ''): { given: string; found: string } {
 
 export interface CaseView { sourceId: number; title: string; subject: string; sections: { name: string; text: string; solution: boolean }[] }
 
-// The case as a student reads it: the solution is marked, so the page can keep it closed.
+// The case as a student reads it: the solution is marked, so a page for practice can keep it closed.
 export function caseView(db: DB, sourceId: number): CaseView | null {
   const source = db.prepare(`SELECT title, body FROM sources WHERE id = ? AND review_status != 'rejected'`).get(sourceId) as { title: string; body: string } | undefined;
   if (!source || !isCase(source.title)) return null;
@@ -95,7 +95,7 @@ export function caseView(db: DB, sourceId: number): CaseView | null {
   const sections = [
     { name: 'The case', text: b.OPENING, solution: false },
     { name: 'The facts', text: facts.given, solution: false },
-    { name: 'What you had to find', text: facts.found, solution: true },
+    { name: 'What the case turned on', text: facts.found, solution: true },
     { name: 'The numbers', text: b.QUANT, solution: true },
     { name: 'A good answer', text: b['GOOD ANSWER'], solution: true },
     { name: 'What to take away', text: b['DEBRIEF TAKEAWAYS'], solution: true },
