@@ -121,7 +121,9 @@ async function send(text) {
 function showSaved({ source, duplicate, skills, cards = [] }) {
   const name = id => skills.find(s => s.id === id)?.name ?? id;
   const top = source.tags.slice(0, 3).map(t => `${name(t.skillId)} ${t.relevance.toFixed(2)}`).join(', ');
-  const moved = cards.filter(c => c.moved).map(c => c.title);
+  // The sprint board is hidden in the first version (features.practice in shared/src/config.ts).
+  const practice = false;
+  const moved = cards.filter(c => practice && c.moved).map(c => c.title);
   el('status').textContent = duplicate
     ? 'Already in your Library.'
     : `${source.aligned ? 'Aligned' : 'Not aligned to a skill yet'}${top ? `: ${top}` : ''}.${moved.length ? ` Ready to verify: ${moved.join(', ')}.` : ''}`;

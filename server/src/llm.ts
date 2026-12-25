@@ -20,8 +20,11 @@ export interface Embedder {
   embed(texts: string[], kind?: EmbedKind): Promise<number[][]>;
 }
 
-// What an embedder is given for one stored passage.
-export const passageInput = (embedder: Embedder, title: string, text: string) => (embedder.titled ? `${title}\n${text}` : text);
+// What an embedder is given for one stored passage: its document's title, the headings it
+// sits under, if any, and its text. A passage without headings is given as before, so
+// adding sections did not make vectors that were already stored out of date.
+export const passageInput = (embedder: Embedder, title: string, text: string, section: string | null = null) =>
+  (embedder.titled ? [title, section, text].filter(Boolean).join('\n') : text);
 
 const STOP = new Set('a an and are as at be by for from has have in is it its of on or that the this to was were will with you your'.split(' '));
 
@@ -142,6 +145,10 @@ async function nvidia<T>(path: string, body: unknown, { waiting = false, timeout
 export const refusedBy = (model: string) => `refused:${model}`;
 export const isRefusal = (err: unknown) => /\b422\b/.test(String((err as Error)?.message)) && /safety|rejected/i.test(String((err as Error)?.message));
 
+// NVIDIA answers 400 "DEGRADED function cannot be invoked" while one of its models is down.
+// Asking again, or one text at a time, gets the same reply, so the call stops at once.
+export const isOutage = (err: unknown) => /DEGRADED function/i.test(String((err as Error)?.message));
+
 function nvidiaEmbedder(): Embedder {
   const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
   return {
@@ -163,6 +170,7 @@ function nvidiaEmbedder(): Embedder {
           vectors.push(...(together ? await call(batch) : (await Promise.all(batch.map(text => call([text])))).flat()));
           i += batch.length;
         } catch (err) {
+          if (isOutage(err)) throw new Error(`NVIDIA's embedding service is down on its side: ${(err as Error).message}`);
           if (!together) throw err;
           console.error(`Embedding ${batch.length} texts in one request failed, sending them one at a time: ${(err as Error).message}`);
           together = false;
@@ -221,13 +229,18 @@ export function escapeStrayQuotes(json: string): string {
 // `timeoutMs` shortens the wait for a reply a student is waiting on.
 interface ChatInput { system: string; user: string; fast?: boolean; timeoutMs?: number }
 
+// NVIDIA's writing model for every call unless .env names another. It thinks out loud by
+// default, which takes near a minute and can break the JSON, so that is switched off.
+const NVIDIA_WRITER = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+const noThinking = (model: string | null) => (model === NVIDIA_WRITER ? { chat_template_kwargs: { enable_thinking: false } } : {});
+
 // The chat model a call goes to, or null when no LLM key is set.
 export function chatModel(fast = false): string | null {
   const provider = llmProvider();
   if (provider === 'nvidia') {
     return fast
-      ? process.env.NVIDIA_FAST_CHAT_MODEL || 'nvidia/nemotron-3.5-bolt-e4b'
-      : process.env.NVIDIA_CHAT_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+      ? process.env.NVIDIA_FAST_CHAT_MODEL || NVIDIA_WRITER
+      : process.env.NVIDIA_CHAT_MODEL || NVIDIA_WRITER;
   }
   return provider === 'gemini' ? process.env.GEMINI_CHAT_MODEL || 'gemini-2.5-flash' : null;
 }
@@ -245,6 +258,7 @@ async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean)
       ],
       temperature: config.llm.nvidiaTemperature,
       max_tokens: config.llm.nvidiaMaxTokens,
+      ...noThinking(chatModel(fast)),
     }, { timeoutMs });
     return (res.choices[0]?.message.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
   }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app';
 import { config } from '@comeunity/shared';
-import { ask, askHistory, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
+import { ask, askHistory, askPrompt, type Kind, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
 import { fillBackup, reembed } from '../src/lake/reembed';
 import { ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
@@ -396,6 +396,7 @@ describe('questions about several things', () => {
 describe('kinds of question', () => {
   it('reads the kind of question, and ignores a kind it does not know', async () => {
     expect((await searchesFor('Q', (async () => ({ kind: 'compare', searches: ['a', 'b'] })) as any)).kind).toBe('compare');
+    expect((await searchesFor('Q', (async () => ({ kind: 'case', searches: ['a'] })) as any)).kind).toBe('case');
     expect((await searchesFor('Q', (async () => ({ kind: 'poem', searches: ['a'] })) as any)).kind).toBeNull();
     expect((await searchesFor('Q', null)).kind).toBeNull();
   });
@@ -408,6 +409,21 @@ describe('kinds of question', () => {
     expect(seen[0]).toContain(`This question: ${KINDS.example}`);
     expect(seen[0]).not.toContain('say what it adds');
     expect((db.prepare('SELECT kind FROM ask_contexts WHERE ask_id = ?').get(result.id) as any).kind).toBe('example');
+  });
+
+  it('lets a how-to or case answer run longer', () => {
+    const system = (kind: Kind | null) => askPrompt('Q', [], [], kind).system;
+    expect(system('how-to')).toContain(`3 to ${config.ask.maxSentencesLong} plain`);
+    expect(system('case')).toContain(`3 to ${config.ask.maxSentencesCase} plain`);
+    for (const kind of ['explain', null] as const) expect(system(kind)).toContain(`3 to ${config.ask.maxSentences} plain`);
+  });
+
+  it('declines a near miss, but answers a business situation from the closest material', () => {
+    const system = (kind: Kind | null) => askPrompt('Q', [], [], kind).system;
+    expect(system('explain')).toContain('passages on a related topic');
+    expect(system('case')).not.toContain('passages on a related topic');
+    expect(system('case')).toContain('Use the closest that truly fits');
+    expect(system('explain')).not.toContain('openCase');
   });
 
   it('gives no kind guidance when the question was not read', async () => {

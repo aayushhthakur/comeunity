@@ -1,0 +1,193 @@
+import { config } from '@comeunity/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ask, askHistory, askPrompt, needsCheck, searchesFor } from '../src/ask';
+import { openDb, type DB } from '../src/db';
+import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
+import { ingestSource, loadSkills } from '../src/lake/ingest';
+import { localEmbedder } from '../src/llm';
+import { resetToDemo, seedAll } from '../src/seed/seed';
+
+const TITLE = 'Casebook CB-T01-001 — Jam Maker, Falling Profit';
+const BODY = `CASE-ID: CB-T01-001
+TYPE: Profitability (cost side)
+INDUSTRY: FMCG (jams)
+OPENING (read verbatim): A jam maker's profit is falling although sales are steady. What is going on?
+FACTS:
+  F1 [scope]: Sales are flat.
+      UNLOCKS ON: asks about revenue
+        or starts structuring
+  F2 [hidden]: Fruit wastage has doubled.
+      UNLOCKS ON: asks about raw material
+      DETAIL: "how much?" → from 10 to 20 percent
+  F3 [scope]: It sells in two cities.
+      DETAIL: ask the candidate to list them
+        and then wait
+  F4 [trap]: A rival cut its price.
+HIDDEN: F2
+TRAPS: Chasing the price.
+QUANT: Wastage of 20 percent costs 4 a jar.
+GOOD ANSWER (debrief only): Fruit spoils because it is bought in bulk; buy smaller lots more often.
+INTERVIEWER-LED SCRIPT: Ask the candidate for a structure.
+DEBRIEF TAKEAWAYS: Flat revenue points at cost. Follow the material from purchase to sale.
+\`\`\``;
+const GUIDE = 'Case interviewer: the scoring rubric';
+
+describe('reading a case', () => {
+  it('knows a case and an interviewer guide by title', () => {
+    expect([TITLE, 'Original practice case 1. PROFITABILITY — Cinema', GUIDE, 'Marketing notes'].map(isCase)).toEqual([true, true, false, false]);
+    expect(isInterviewerGuide(GUIDE)).toBe(true);
+    expect(caseName(TITLE)).toBe('Jam Maker, Falling Profit');
+    expect(caseName('Original practice case 1. PROFITABILITY — Cinema')).toBe('PROFITABILITY — Cinema');
+  });
+
+  it('keeps what the case teaches, not its numbers or the interviewer notes', () => {
+    const essence = caseEssence(BODY, 1800);
+    expect(essence).toContain('profit is falling');
+    expect(essence).toContain('buy smaller lots');
+    expect(essence).toContain('Flat revenue points at cost');
+    expect(essence).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|4 a jar|structure/);
+    expect(caseEssence(BODY, 90).length).toBeLessThan(200);
+    expect(caseSubject(BODY)).toBe('Profitability (cost side), FMCG (jams)');
+    expect(caseEssence('Plain notes.', 1800)).toBe('');
+  });
+});
+
+describe('a question about a business situation', () => {
+  const QUESTION = 'How can I increase profitability of my pickle company?';
+  const SEARCHES = ['pickle company profit falling', 'jam maker profit falling fruit wastage', 'consumer goods profitability', 'revenue side and cost side'];
+  let db: DB;
+  let jam: number;
+  const split = (async () => ({ kind: 'case', searches: SEARCHES })) as any;
+  const embedded = { embedder: localEmbedder, backup: null, split, newTopic: true };
+
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    const add = async (title: string, text: string) => {
+      await ingestSource(db, { userId: config.users.lakeUserId, lake: 'generic', title, type: 'doc', text, createdBy: 'ai', reviewStatus: 'needs_review', capturedAt: '2026-12-25' },
+        { embedder: localEmbedder, skills: loadSkills(db), backup: null });
+      return db.prepare('SELECT id FROM sources WHERE title = ?').pluck().get(title) as number;
+    };
+    jam = await add(TITLE, BODY);
+    await add(GUIDE, 'Score how the candidate looks at jam maker profit falling, fruit wastage, revenue side and cost side. '.repeat(4));
+  });
+
+  it('is searched for from the closest match to the most general, and other kinds are not', async () => {
+    expect((await searchesFor(QUESTION, split)).searches).toEqual(SEARCHES);
+    const other = (async () => ({ kind: 'explain', searches: SEARCHES })) as any;
+    expect((await searchesFor(QUESTION, other)).searches).toHaveLength(config.ask.maxSearches);
+  });
+
+  it('gives the writer what the case teaches, leaves out interviewer guides, and offers the case', async () => {
+    let prompt = '';
+    const chat = (async (input: any) => {
+      prompt = input.user;
+      const n = Number(input.user.match(/\[(\d+)\] \([^\n]*Jam Maker/)[1]);
+      return { thinking: 'Look at revenue, then cost.', lesson: `I don't have a pickle case, but a jam maker is close [${n}].`, checkFirst: 'Check wastage first.', citations: [], openCase: n };
+    }) as any;
+    const result = await ask(db, 1, QUESTION, { ...embedded, chat });
+    expect(prompt).toContain('a case on Profitability (cost side), FMCG (jams)');
+    expect(prompt).toContain('How it was solved: Fruit spoils');
+    expect(prompt).not.toContain(GUIDE);
+    expect(result.explore).toEqual({ sourceId: jam, title: 'Jam Maker, Falling Profit' });
+    expect(result.answer.split('\n\n')).toHaveLength(3);
+    // The raw passage can hold interviewer notes, so it is not shown under the sources.
+    expect(result.citations[0].passage).toBeUndefined();
+    expect(askHistory(db, 1)[0].explore).toEqual(result.explore);
+  });
+
+  it('drops a lesson about a case the writer was not given, and offers none', async () => {
+    const reply = (lesson: string) => (async () => ({ thinking: 'Look at both sides [1].', lesson, checkFirst: 'Check cost.', citations: [], openCase: 1 })) as any;
+    const invented = await ask(db, 1, QUESTION, { ...embedded, chat: reply('A biscuit maker faced something close.') });
+    expect(invented.answer).not.toContain('biscuit');
+    expect(invented.explore).toBeNull();
+    const named = await ask(db, 1, QUESTION, { ...embedded, chat: reply('A jam maker with falling profit faced something close.') });
+    expect(named.answer).toContain('jam maker');
+    expect(named.explore?.sourceId).toBe(jam);
+  });
+
+  it('offers no case when the writer names none, or declines', async () => {
+    const none = (async () => ({ answer: 'Look at both sides [1].', citations: [], openCase: null })) as any;
+    expect((await ask(db, 1, QUESTION, { ...embedded, chat: none })).explore).toBeNull();
+    const declined = (async () => ({ answer: '', citations: [], openCase: 1 })) as any;
+    const result = await ask(db, 1, QUESTION, { ...embedded, chat: declined });
+    expect(result.explore).toBeNull();
+    expect(result.answer).toContain("I don't have enough material");
+  });
+
+  it('opens the case without the interviewer notes, with the solution marked', () => {
+    const view = caseView(db, jam)!;
+    expect(view.sections.map(s => [s.name, s.solution])).toEqual([
+      ['The case', false], ['The facts', false], ['What the case turned on', true], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
+    expect(JSON.stringify(view)).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|SCRIPT|structuring|candidate|\[scope\]|\[trap\]/);
+    expect(view.sections[1].text).toBe('• Sales are flat.\n• It sells in two cities.\n• A rival cut its price.');
+    expect(view.sections[2].text).toBe('• Fruit wastage has doubled.\n  from 10 to 20 percent');
+    expect(view.sections.at(-1)!.text).not.toContain('`');
+    const primer = db.prepare(`SELECT id FROM sources WHERE type = 'primer'`).pluck().get() as number;
+    expect(caseView(db, primer)).toBeNull();
+  });
+});
+
+describe('an answer with no source', () => {
+  it('is asked for again, then declined rather than replaced by loose quotes', async () => {
+    const db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    let calls = 0;
+    const own = (async () => { calls++; return { answer: 'By the rule of 72, about three years.', citations: [] }; }) as any;
+    const result = await ask(db, 1, 'What does price elasticity tell me?', { embedder: localEmbedder, backup: null, chat: own, split: null, newTopic: true });
+    expect(calls).toBe(config.ask.writerAttempts);
+    expect(result.answeredBy).toBe('none');
+    expect(result.citations).toEqual([]);
+  });
+
+  it('names no case when none was found', () => {
+    expect(askPrompt('Q', [], [], 'case').system).toContain('None of the passages is a case');
+  });
+});
+
+describe('an answer that brings in something no passage states', () => {
+  const QUESTION = 'How many years does a market growing 28 percent a year take to double?';
+  let db: DB;
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+  });
+  // Writes from the rule of 72 until told not to; the check says whether it did.
+  const run = (second: string) => {
+    const users: string[] = [];
+    const chat = (async ({ system, user }: any) => {
+      if (system.startsWith('You check an answer')) return { supported: !/72/.test(user.split('Answer: ')[1].split('\n')[0]), outside: 'the rule of 72' };
+      users.push(user);
+      return { answer: users.length === 1 ? 'Divide 72 by the growth rate: about 2.6 years [1].' : second, citations: [] };
+    }) as any;
+    return ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true }).then(result => ({ result, users }));
+  };
+
+  it('is written again without it, and declined when it cannot be', async () => {
+    const stubborn = await run('By the rule of 72 it is 2.6 years [1].');
+    expect(stubborn.users[1]).toContain('the rule of 72');
+    expect(stubborn.result.answeredBy).toBe('none');
+    expect(stubborn.result.citations).toEqual([]);
+    const fixed = await run('Growth has four sources [1].');
+    expect(fixed.result.answer).toContain('four sources');
+  });
+
+  it('checks only a figure or formula that is not in the passages or the question', () => {
+    const hits = [{ text: 'A plan needs 1,300 of synergy.' }] as any;
+    expect(needsCheck('It needs 1300 [12].', 'Q', hits)).toBe(false);
+    expect(needsCheck('Growing 28 percent is fast [1].', QUESTION, hits)).toBe(false);
+    expect(needsCheck('It takes 2.6 years by the rule of 72 [1].', QUESTION, hits)).toBe(true);
+    expect(needsCheck('Use the growing perpetuity formula [1].', 'Q', hits)).toBe(true);
+    // Every figure was given, but the sum has to come from somewhere too.
+    expect(needsCheck('Pay the contribution divided by 28 percent [1].', QUESTION, hits)).toBe(true);
+    expect(needsCheck('Pay 9 at most [1].', 'Q', hits)).toBe(true);
+  });
+
+  it('is kept when the check itself fails', async () => {
+    const chat = (async ({ system }: any) => {
+      if (system.startsWith('You check an answer')) throw new Error('timed out');
+      return { answer: 'It takes 99 years [1].', citations: [] };
+    }) as any;
+    expect((await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true })).answer).toContain('99');
+  });
+});

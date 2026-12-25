@@ -18,6 +18,9 @@ export function contentHash(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
+// A passage's cache key. Its headings are embedded with it, so they are part of the key.
+export const passageHash = ({ text, section }: { text: string; section: string | null }) => contentHash(section ? `${section}\n${text}` : text);
+
 export function loadCache(path: string): LakeCache {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 }

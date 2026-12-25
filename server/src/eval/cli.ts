@@ -57,14 +57,14 @@ if (mode.startsWith('live')) {
   // { content hash: { model, vector as base64 } }
   const kept: Record<string, { model: string; vector: string }> = existsSync(VECTORS) ? JSON.parse(readFileSync(VECTORS, 'utf8')) : {};
   const reuse = db.prepare('UPDATE chunks SET embedding = ?, embed_model = ? WHERE id = ?');
-  for (const c of db.prepare('SELECT id, text FROM chunks').all() as { id: number; text: string }[]) {
-    const hit = kept[contentHash(c.text)];
+  for (const c of db.prepare('SELECT id, content_hash AS hash FROM chunks').all() as { id: number; hash: string }[]) {
+    const hit = kept[c.hash];
     if (hit?.model === embedder.model) reuse.run(Buffer.from(hit.vector, 'base64'), embedder.model, c.id);
   }
   const { updated } = await reembed(db, embedder);
   if (updated) {
-    for (const c of db.prepare('SELECT text, embedding FROM chunks').all() as { text: string; embedding: Buffer }[]) {
-      kept[contentHash(c.text)] = { model: embedder.model, vector: c.embedding.toString('base64') };
+    for (const c of db.prepare('SELECT content_hash AS hash, embedding FROM chunks').all() as { hash: string; embedding: Buffer }[]) {
+      kept[c.hash] = { model: embedder.model, vector: c.embedding.toString('base64') };
     }
     mkdirSync(RUNS, { recursive: true });
     writeFileSync(VECTORS, JSON.stringify(kept));

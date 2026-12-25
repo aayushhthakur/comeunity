@@ -23,6 +23,21 @@ describe('reembed', () => {
     expect((await reembed(db, other)).updated).toBe(0);
   });
 
+  it('keeps what it finished when a later batch fails, and carries on from there', async () => {
+    const db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null });
+    const { id, body } = db.prepare('SELECT id, body FROM sources LIMIT 1').get() as { id: number; body: string };
+    const copy = db.prepare(`INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model) VALUES (0, ?, 'generic', ?, ?, ?, x'', 'none')`);
+    for (let i = 0; i < 200; i++) copy.run(id, 1000 + i, body.slice(0, 200), `h${i}`);
+    let calls = 0;
+    const flaky: Embedder = { model: 'live-model', live: true, embed: async texts => { if (++calls === 2) throw new Error('Too Many Requests'); return texts.map(() => [1, 0]); } };
+    await expect(reembed(db, flaky)).rejects.toThrow('Too Many Requests');
+    const left = db.prepare(`SELECT COUNT(*) FROM chunks WHERE embed_model != 'live-model'`).pluck().get() as number;
+    const total = db.prepare('SELECT COUNT(*) FROM chunks').pluck().get() as number;
+    expect(left).toBeLessThan(total);
+    expect((await reembed(db, flaky)).updated).toBe(left);
+  });
+
   it('embeds a passage together with its document title, for a titled model', async () => {
     const db = openDb(':memory:');
     await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });

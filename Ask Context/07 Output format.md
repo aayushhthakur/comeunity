@@ -16,20 +16,22 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 1. **Every source number must point to a passage that was sent.** Anything else is dropped.
 2. **Every quote must appear word for word in its passage.** If it doesn't, the passage's first sentence is shown instead. A student never sees a quote the source doesn't contain.
 3. **Sources are renumbered** in the order the answer uses them, one number per document, so two passages from the same note both show as `[1]`.
-4. **An answer that cites nothing doesn't count.** Ask falls back to the quoted answer below.
+4. **An answer that cites nothing doesn't count.** Ask asks once more, then says it doesn't have enough material.
+5. **A figure or formula must come from somewhere.** If the answer holds one that is in neither the passages nor the question, or works out a sum, a second quick AI call checks whether the passages support it. If not, Ask writes the answer again without it, or says it doesn't have enough material.
 
 ## When the AI can't write an answer
 
 | Situation | What the student gets |
 |---|---|
 | No AI available, or the AI fails twice | A **quoted answer**: the sentences from the passages that best match the question, one per source, marked *"This answer is quoted from the sources, not written."* |
-| Nothing in the material covers the question | *"Nothing in the core curriculum, your professor's material or your own notes covers that yet. Try other words, or capture something on it."* No card moves. |
+| Nothing in the material covers the question | *"I don't have enough material to answer that. Nothing in the core curriculum, your professor's material or your own notes covers it yet. Try other words, or capture something on it."* No card moves. |
 
 ## How it appears on screen
 
 - The question, with *"Follow-up to …"* above it when it was read as one.
 - The answer, with each `[n]` turned into a coloured label naming the source's place: **Core curriculum** (grey), the professor's name (teal), **Your notes** (amber).
 - Under it, each source: its title, a link to the original if it has one, the professor's description of the material, the quoted sentence, and **Read the passage this came from**.
+- For a business situation, an offer: *"I have a similar case in my library: … Would you like to explore it?"* **Explore the case** opens it in place, from the problem and the facts to how it was solved. Notes meant for the interviewer are left out. A case's raw passage isn't shown under the sources, because it can hold those notes.
 - Which sprint cards moved to *Ready to verify* because of the sources cited. Only passing a test in the Arena moves a card to *Done*.
 - A **Remove** button to take the answer out of the history.
 

@@ -1,0 +1,185 @@
+# Architecture log
+
+Every change to how Ask stores, finds and uses material, newest first. Each entry says what it was before, what it is now, why, what the test showed and how to undo it. Add an entry in the same pull request as the change.
+
+Scores and questions that come from someone's own notes are kept out of this repository; only totals are recorded here.
+
+## The shape today
+
+| Step | How it works | Last changed |
+|---|---|---|
+| 1. Read the file | Text is taken from the page, file or video captions | – |
+| 2. Cut into passages | Documents with headings: by section. Everything else: even blocks of about 800 characters | 24 Dec 2026, change 1 |
+| 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
+| 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
+| 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
+| 6. Search | The question is embedded and compared with every passage. A business situation is searched for in four widening steps | 25 Dec 2026 |
+| 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
+| 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 25 December 2026: a writing model that works, and a check on borrowed formulas
+
+| | Before | Now |
+|---|---|---|
+| Model that writes answers and articles | `nemotron-3.5-bolt-e4b`, which stopped replying | `nemotron-3.5-super-vl-120b-a12b`, with thinking out loud switched off |
+| Model that tags uploads | `nemotron-3-ultra-550b-a55b`, not available to this account | The same `super-vl-120b` |
+| An answer with a figure or formula from nowhere | Shown, with a source's number on it | Checked by a second call, written again without it, or declined |
+| `npm run recut` | Cut every document again | Leaves the interviewer guides as they are, so their text isn't sent out again |
+
+**Demo exam on `ask-v9.4`: 45 and 48 of 62.** All 7 questions it should decline were declined in both runs, for the first time, and nothing was wrongly declined. Of 66 answers to core, case and comparison questions, 8 were checked and 3 written again. Two of those three were false alarms and one was debatable, and all three answers were still good. The rest of the scores are within the normal swing. An answer takes just under 6 seconds on average, 17 at worst.
+
+- **Undo the model change:** name another model in `.env` (`NVIDIA_CHAT_MODEL`, `NVIDIA_FAST_CHAT_MODEL`).
+- **Cost:** a checked answer takes one more call, and up to two more if it is written again.
+- **Limit:** a borrowed idea with no figure and no word like "formula" isn't checked.
+- **Code:** `llm.ts`, `needsCheck` and `fromOutside` in `ask.ts`, `lake/recut.ts`.
+
+## 25 December 2026: the first version is Feed, Ask and Library
+
+Students see only those three tabs. The other screens are hidden behind one setting, `features.practice` in `shared/src/config.ts`, and nothing was deleted. Ask's answers no longer mention sprint cards, though cards still move in the background. See the main `README.md`.
+
+## 25 December 2026: Ask coaches a business situation, and looks wider before it declines
+
+**Status: built; being tested on a copy of the real library.**
+
+**Why.** In a smoke test, *"How can I increase profitability of my pickle company?"* was declined, because Ask searched once for the exact words and its rules forbid answering from related material. A question about Otis got the case's numbers back instead of a way to think.
+
+| | Before | Now, for a question about a business situation |
+|---|---|---|
+| Searches | One, or one per thing compared | Four: the product, the kind of business, the sector, the problem in general |
+| Passages sent | 6, at most 3 per document | 8, at most 2 per document |
+| What the writer sees of a case | The passage that matched | Also the case's question, answer and lessons |
+| Declines when | The passages don't answer exactly | Not even the general problem is covered |
+| The answer | The cause and its numbers | How to think about it, what the closest case teaches, what to check first |
+| After the answer | Sources only | An offer to open the closest case, solution included. Ask is for help; practising gets its own tab |
+
+- **Database:** migration `018_ask_case.sql` stores which case an answer offers.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.4`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Cost:** a longer prompt, so more to read for the writing model on these questions.
+- **All kinds of question:** an answer that cites nothing is asked for once more, then declined. Before, loosely matching sentences were quoted in its place.
+- **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.
+
+**Demo exam, 62 questions**, with a stand-in writing model (`nemotron-3.5-super-vl-120b-a12b`), because the usual one was not replying. These scores don't compare with earlier runs.
+
+| Version | Run 1 | Run 2 |
+|---|---|---|
+| `ask-v7` | 45 | 47 |
+| `ask-v8.1` | 46 | 47 |
+| `ask-v8.2` | 49 | 46 |
+| `ask-v8.3` | 45 | 49 |
+| `ask-v9` | 47 | – |
+| `ask-v9.2` | 44 | 46 |
+
+`ask-v9.2` also made up a case in one answer. `ask-v9.3` stops that in code and hasn't been through the exam yet.
+
+The same version moves by up to four between runs, so no version is clearly ahead. The demo material has no casebook cases, so it can't show what `ask-v9` adds. **Known gap:** the writer sometimes answers from its own knowledge and names a source that doesn't say it. Between one and three of the seven questions that should be declined were answered in every run, which is the main thing to fix.
+
+## Paused: moving Ask's search to NVIDIA's embedding model
+
+**Status on 24 December 2026: waiting on NVIDIA.** Ask keeps working with the backup model on this machine.
+
+| Step | State |
+|---|---|
+| Store course notes by section | Built, in a pull request; stored documents not cut again yet |
+| Give every passage NVIDIA's vector, on a copy of the library | Blocked: 0 of 3,867 done. NVIDIA's service answered `DEGRADED function cannot be invoked` six times out of six |
+| Compare NVIDIA's model with the backup on the 45 real questions | Waiting for the step above |
+| Choose the model, then cut and embed the live library | Waiting for the comparison |
+
+**To pick it up again:** run the embedding on the copy, then the comparison. NVIDIA has to find clearly more answers to be worth depending on a service that can go down.
+
+## 24 December 2026: course notes are stored by section
+
+**Status: built and tested on a copy of the real library.** Stored documents don't change until `npm run recut` is run.
+
+**Why.** Every kind of document was cut into blocks of about 800 characters with its line breaks removed. Most passages began mid-sentence, and answers were often split between two passages.
+
+### Change 1: documents with headings are cut by section
+
+| | Before | Now, for a document with two or more headed sections |
+|---|---|---|
+| Where a cut falls | Near 800 characters, at a sentence end if one was close | At a heading. A longer section is cut recursively: paragraph, line, sentence, space |
+| Tables | Cut anywhere | Kept whole up to 1,600 characters, when written with bars |
+| Overlap | 120 characters, from mid-sentence | Whole sentences, up to 120 characters |
+
+- Videos, casebook cases, most PDFs and other documents without headings are cut exactly as before.
+- **Code:** `server/src/lake/chunk.ts`. No new package.
+
+### Change 2: passages know their section
+
+- A passage from a document with headings is embedded with its title **and** its headings, and stored with its place in the document.
+- Passages without headings are embedded as before, so their vectors stay valid.
+- **Code:** migration `017_chunk_sections.sql`, `ingest.ts`, `passageInput` in `llm.ts`.
+
+### Change 3: search small, send big
+
+| | Before | Now, for a passage with a section |
+|---|---|---|
+| The writer reads | The matching passage | Its section, or up to 1,600 characters around the passage |
+| Two matches in one short section | Took two of the six places | Take one |
+| The passage's label | Place and document | Also its section |
+
+- **Code:** `contextOf` in `chunk.ts`, `retrieve.ts`, `pickPassages` and `askPrompt` in `ask.ts` (instructions version `ask-v7`).
+
+### Change 4: embedding saves as it goes
+
+| | Before | Now |
+|---|---|---|
+| Embedding stored passages again | Nothing saved unless every passage succeeded | Saved every 128 passages; the next run carries on |
+| When it fails | Silent | The reason is printed |
+
+- When NVIDIA reports its own model as down, the run stops after one request and says so, instead of trying passages one by one.
+- **Code:** `server/src/lake/reembed.ts`, `isOutage` in `llm.ts`.
+- Search still uses one model at a time: the backup model, until every passage has the main model's vector.
+
+### New commands
+
+| Command | What it does |
+|---|---|
+| `npm run recut` | Saves a copy of the database, then cuts stored documents again where the result would differ. Tags and test questions move to the new passages. Sends nothing out |
+| `npm run recut -- <copy.db>` | The same on another file, to try it first |
+| `npm run eval:search -- --db <file> --cases <file>` | Tests search alone on a copy of a real database, on this machine. `--live` uses NVIDIA's model, and sends it the questions |
+
+### Scores
+
+Search only, on a copy of the real library with the backup model. The number is how many questions had a full answer in what was sent to the writer, read by hand.
+
+| | Before | Now |
+|---|---|---|
+| **27 questions the design was tuned on** | 23 | 25 |
+| – Videos (9) | 7 | 7 |
+| – Casebook (13) | 13 | 13 |
+| – Course notes (5) | 3 | 5 |
+| **18 new questions, written before the new version was tried on them** | 15 | 16 |
+| – Videos (6) | 4 | 4 |
+| – Casebook (6) | 6 | 6 |
+| – Course notes (6) | 5 | 6 |
+| Comparisons in one search (6) | 3 | 3 |
+| Comparisons split into two searches (6) | 4 | 4 |
+| Characters sent per question, 27 questions | 3,681 | 4,057 |
+
+**How to read this.** No question got worse. The gain on new questions is one, which could be chance, and allowing the old version four passages per document finds that one too. So the change is safe, and probably but not certainly better.
+
+**Not measured yet:** NVIDIA's model on this storage. On 24 December its embedding service was down (`DEGRADED function cannot be invoked`), so every score above is the backup model's.
+
+### Tried and dropped
+
+| Idea | What happened |
+|---|---|
+| Cut everything by structure, casebook labels included | 21 of 27 against 23. A case's opening repeats the question's words and ranks above its answer |
+| Recursive splitting alone, at 800 or 1,200 characters | Fewer broken sentences (64% to 9%), no more answers found |
+| Keyword search merged with meaning search | No more answers found, on the old storage |
+| Four passages per document instead of three | No more full answers with the new storage |
+
+### What it changes in the library
+
+- 39 of 269 documents are cut again: 30 of the 34 course notes and 9 interviewer guides.
+- 354 more passages need NVIDIA's vectors, on top of 3,517 that already lacked them.
+- The app sends passages without vectors to NVIDIA by itself whenever it runs with a key.
+
+**To undo:** close the app, put back the copy that `recut` saved and go back to the earlier version of the code.
+
+### Known gaps
+
+- Videos lose their timestamps and caption language when saved, and one is stored in Hindi script, so English questions miss it.
+- PDFs lose page numbers, and uploads lose Word headings and slide numbers, so an uploaded Word file is still cut into even blocks.
+- The same video saved twice takes two places in an answer.
+- A few headings in the notes are really sentences or bullets, and become odd section names.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { config } from '@comeunity/shared';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ChevronRight, GraduationCap, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
@@ -185,7 +186,7 @@ const FIGURES = [
 ];
 
 const ROLES: { role: Role; icon: LucideIcon; name: string; line: string }[] = [
-  { role: 'student', icon: UserRound, name: 'Student', line: 'Keep what you study, ask questions, and get tested on what you can actually do.' },
+  { role: 'student', icon: UserRound, name: 'Student', line: config.features.practice ? 'Keep what you study, ask questions, and get tested on what you can actually do.' : 'Keep what you study, and ask questions about it.' },
   { role: 'professor', icon: GraduationCap, name: 'Professor', line: 'Add your course material. Answers that use it cite it under your name.' },
   { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core curriculum and the question bank before they reach the batch.' },
 ];
@@ -239,7 +240,7 @@ export default function Home({ user, onContinue, onChoose }: Props) {
             {user
               ? <button type="button" onClick={onContinue} className={solid} style={{ background: INK }}>Continue as {user.name} <ChevronRight size={14} /></button>
               : <a href="#who" className={solid} style={{ background: INK }}>Come in <ChevronRight size={14} /></a>}
-            <Link to="/welcome" className={ghost} style={{ background: 'rgba(255,255,255,0.15)' }}>How it works <ChevronRight size={14} /></Link>
+            {config.features.practice && <Link to="/welcome" className={ghost} style={{ background: 'rgba(255,255,255,0.15)' }}>How it works <ChevronRight size={14} /></Link>}
           </motion.div>
         </div>
         <p className="absolute bottom-10 left-6 z-10 flex gap-8 text-xs uppercase tracking-[0.4em] sm:left-10" style={{ color: DIM }}>
@@ -250,7 +251,7 @@ export default function Home({ user, onContinue, onChoose }: Props) {
       <section className="mx-auto max-w-6xl px-6 py-32 sm:px-10">
         <p className="max-w-4xl text-[clamp(1.5rem,3.2vw,2.5rem)] font-light leading-[1.2] tracking-[-0.02em]">
           ComeUnity turns a batch into a study group that never loses its notes: what the professor taught,
-          what each student found, and what everyone has to know, <span style={{ color: DIM }}>kept in one place and tested, not just read.</span>
+          what each student found, and what everyone has to know, <span style={{ color: DIM }}>{config.features.practice ? 'kept in one place and tested, not just read.' : 'kept in one place, ready to ask.'}</span>
         </p>
       </section>
 

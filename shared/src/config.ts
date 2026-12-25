@@ -2,6 +2,9 @@
 // without touching engine code.
 
 export const config = {
+  // The first version is Feed, Ask and Library. This brings back the rest for students: Sprint
+  // board, Arena, Brain games, Progress, Graph, Batch, the demo clock and the pitch page.
+  features: { practice: false as boolean },
   server: {
     port: 4100,
   },
@@ -32,6 +35,12 @@ export const config = {
     importParallel: 3,
     chunkSize: 800,
     chunkOverlap: 120,
+    // A table stays in one passage up to this many times chunkSize. A passage shorter than
+    // minPassage at the end of a section joins the one before it.
+    tableFactor: 2,
+    minPassage: 100,
+    // A section shorter than this joins the next one.
+    minSection: 100,
     searchLimit: 8,
   },
   tagging: {
@@ -94,9 +103,24 @@ export const config = {
     maxSearches: 3,
     candidatesPerSlot: 3,
     maxPerSource: 3,
-    splitTimeoutMs: 8_000,
+    // Search matches on a short passage; the writer reads the section around it, up to this
+    // many characters. 0 sends only the passage.
+    contextChars: 1600,
+    splitTimeoutMs: 12_000,
+    // How long to wait for the check of an answer that holds a figure or formula from nowhere.
+    checkTimeoutMs: 15_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
+    // The same for a how-to question, and for one about a business situation.
+    maxSentencesLong: 8,
+    maxSentencesCase: 10,
+    // A question about a business situation is searched for from the closest match outwards
+    // (the product, the kind of business, the sector, the problem in general), with more
+    // passages from more documents. Each case brings its question, answer and lessons along.
+    caseSearches: 4,
+    casePassages: 8,
+    caseMaxPerSource: 2,
+    caseEssenceChars: 1800,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
     // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so
@@ -181,6 +205,8 @@ export const config = {
     // NVIDIA NIM. Its free endpoints are slower and stricter than Gemini's.
     requestTimeoutMs: 60_000,
     nvidiaEmbedBatch: 32,
+    // Passages embedded between saves when stored passages are embedded again.
+    reembedBatch: 128,
     // A rate-limited or overloaded reply is tried again this many times, waiting
     // busyRetryMs, then twice that, and so on.
     busyRetries: 3,
