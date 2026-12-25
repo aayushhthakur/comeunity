@@ -82,7 +82,7 @@ export default function LibraryPage() {
         });
         const body = await res.json();
         if (!res.ok) { set('failed', body.error ?? 'The file was not saved.'); continue; }
-        const moved = (body.cards as { title: string; moved: boolean }[]).filter(c => c.moved).map(c => c.title);
+        const moved = (body.cards as { title: string; moved: boolean }[]).filter(c => config.features.practice && c.moved).map(c => c.title);
         set(body.duplicate ? 'duplicate' : 'saved', body.duplicate
           ? 'Already on your shelf.'
           : `${body.source.aligned ? 'Aligned' : 'Saved, not aligned to a skill'}.${moved.length ? ` Ready to verify: ${moved.join(', ')}.` : ''}`, moved.length > 0);

@@ -17,6 +17,10 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 25 December 2026: the first version is Feed, Ask and Library
+
+Students see only those three tabs. The other screens are hidden behind one setting, `features.practice` in `shared/src/config.ts`, and nothing was deleted. Ask's answers no longer mention sprint cards, though cards still move in the background. See the main `README.md`.
+
 ## 25 December 2026: Ask coaches a business situation, and looks wider before it declines
 
 **Status: built; being tested on a copy of the real library.**

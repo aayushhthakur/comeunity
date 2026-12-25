@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { config } from '@comeunity/shared';
 
 type Lake = 'generic' | 'professor' | 'personal';
 interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null; about?: string | null }
@@ -125,7 +126,7 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
           ))}
         </ol>
       )}
-      {item.answeredBy !== 'none' && (
+      {config.features.practice && item.answeredBy !== 'none' && (
         <p className="text-sm text-ink-secondary">
           {moved.length > 0
             ? <>Moved to Ready to verify: {moved.map(c => c.title).join('; ')}. Pass the test in the <Link to="/arena" className="underline">Arena</Link> to mark {moved.length === 1 ? 'it' : 'them'} Done.</>
@@ -187,7 +188,7 @@ export default function AskPage() {
       setQuestion('');
       setNewTopic(false);
       const moved = (body as Answer).cards.filter(c => c.moved);
-      if (moved.length) {
+      if (config.features.practice && moved.length) {
         toast.success('Moved to Ready to verify', {
           description: moved.map(c => c.title).join('; '),
           action: { label: 'Open the board', onClick: () => navigate('/sprint') },
@@ -206,8 +207,8 @@ export default function AskPage() {
         <h1 className="font-serif text-3xl">Ask</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
           Answers are prepared from three places: the core curriculum, your professor's material and your own notes.
-          Each answer names its sources and quotes a line from each. A source cited in an answer can move a sprint
-          card to Ready to verify. Only a test moves it to Done.
+          Each answer names its sources and quotes a line from each.
+          {config.features.practice && ' A source cited in an answer can move a sprint card to Ready to verify. Only a test moves it to Done.'}
         </p>
       </header>
 

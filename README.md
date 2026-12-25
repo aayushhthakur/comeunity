@@ -213,6 +213,18 @@ vocabulary rather than meaning, and a keyword tagger. Results are stored in
 `npm run seed:reset` replaces them with the provider's embeddings and tags, and you should
 commit the updated cache.
 
+## The first version: Feed, Ask and Library
+
+A student sees three tabs. The Sprint board, Arena, Brain games, Progress, Graph and Batch
+tabs, the demo clock and the pitch page (`/welcome`) are hidden, their addresses go to the
+feed, and Feed, Ask, Library and the extension no longer mention them. The feed lists
+captures only. Nothing was deleted: the code, the API routes and the stored data stay, and
+sprint cards still move in the background when a source they cover is saved or cited.
+
+To bring everything back, set `features.practice` to `true` in `shared/src/config.ts`, and
+`practice` in `showSaved` in `extension/popup.js`. The sections below on those screens
+describe the app with it on. The admin still has the Batch tab.
+
 ## Sprint board and feed
 
 - **Match:** a capture that is aligned on a card's skill is linked to the card and moves

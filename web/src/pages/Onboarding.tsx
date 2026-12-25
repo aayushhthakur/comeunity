@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { config } from '@comeunity/shared';
 
 type GoalType = 'course' | 'exam' | 'role';
 interface Student { name: string; interests: string[]; goal: { type: GoalType; title: string; skillIds: string[] } | null }
@@ -152,7 +153,7 @@ export default function OnboardingPage({ onDone }: { onDone?: () => void }) {
               <li key={s.skillId} className="text-base text-ink-secondary">{skillName(s.skillId)} <span className="font-mono text-xs text-ink-tertiary">{s.passages}</span></li>
             ))}
           </ul>
-          <p className="text-sm text-ink-tertiary">The shared material is not listed. It reaches you through answers in Ask and questions in the Arena.</p>
+          <p className="text-sm text-ink-tertiary">The shared material is not listed. It reaches you through answers in Ask{config.features.practice && ' and questions in the Arena'}.</p>
         </div>
       )}
     </section>

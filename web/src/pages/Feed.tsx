@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { config } from '@comeunity/shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import BohoScene, { DriftPhoto, Sprig } from '@/components/BohoScene';
@@ -24,6 +25,7 @@ const KIND_LABEL: Record<Item['kind'], string> = { capture: 'Your capture', card
 // ruled columns below. A capture carries one lead photo; the type does the rest.
 // How many stories sit beside the lead before the rest drop into the columns below.
 const BRIEFS = 3;
+const { practice } = config.features;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const smallCaps = 'font-sans text-[11px] font-semibold uppercase tracking-[0.14em]';
@@ -40,7 +42,10 @@ export default function FeedPage() {
   const [fullText, setFullText] = useState(false);
 
   const load = useCallback(() => {
-    fetch('/api/feed').then(r => r.json()).then(res => { setFeed(res); setError(''); }).catch(() => setError('The API is not reachable.'));
+    fetch('/api/feed').then(r => r.json()).then((res: Feed) => {
+      setFeed(practice ? res : { ...res, items: res.items.filter(i => i.kind === 'capture') });
+      setError('');
+    }).catch(() => setError('The API is not reachable.'));
   }, []);
   useEffect(load, [load]);
 
@@ -143,7 +148,7 @@ export default function FeedPage() {
       <div className={cn(smallCaps, 'flex flex-wrap items-center justify-between gap-sm border-b pb-sm font-medium')}>
         <span>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
         <span>{feed.goal ? `Edition for: ${feed.goal.title}` : 'Your edition'}</span>
-        <span>{count('capture')} captured · {count('card')} cards passed · {count('arena')} Arena days</span>
+        <span>{count('capture')} captured{practice && ` · ${count('card')} cards passed · ${count('arena')} Arena days`}</span>
       </div>
 
       <header className="pt-lg">
@@ -156,11 +161,15 @@ export default function FeedPage() {
         <div aria-hidden className="block-print mt-md" />
         <div className="mx-auto max-w-2xl py-lg text-center">
           <p className="font-body text-[16px] italic text-muted-foreground">
-            A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.
+            {practice
+              ? 'A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.'
+              : 'What you have captured, written up for you to read.'}
           </p>
-          <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
-            Learning apps track what you consumed. ComeUnity tracks what you can actually do.
-          </p>
+          {practice && (
+            <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
+              Learning apps track what you consumed. ComeUnity tracks what you can actually do.
+            </p>
+          )}
         </div>
       </header>
 
@@ -176,14 +185,14 @@ export default function FeedPage() {
       {!lead && (
         <div className="mx-auto max-w-xl space-y-md py-3xl">
           <p className="font-body text-[17px] italic text-muted-foreground">
-            Nothing to report yet. Send something with the extension, or answer a set in the Arena.
+            Nothing to report yet. Send something with the extension, or {practice ? 'answer a set in the Arena' : 'upload a file to your library'}.
           </p>
           <div className="flex flex-wrap gap-lg">
             {skill !== 'all'
               ? <button onClick={() => setSkill('all')} className={link}>Back to the front page</button>
               : <>
                 <button onClick={() => navigate('/library')} className={link}>Add to your library →</button>
-                <button onClick={() => navigate('/arena')} className={link}>Answer today's Arena set →</button>
+                {practice && <button onClick={() => navigate('/arena')} className={link}>Answer today's Arena set →</button>}
               </>}
           </div>
         </div>
@@ -231,11 +240,11 @@ export default function FeedPage() {
                 <Relevance item={opened.item} max={4} />
               </SheetHeader>
               {opened.item.image && <Photo image={opened.item.image} />}
-              <p className="border-l-2 pl-md font-body text-[14px] italic leading-relaxed text-muted-foreground">
+              {practice && <p className="border-l-2 pl-md font-body text-[14px] italic leading-relaxed text-muted-foreground">
                 {opened.item.cards.length
                   ? <>Linked to {opened.item.cards.map(c => `${c.title} (${STATUS_LABEL[c.status] ?? c.status})`).join(', ')}.</>
                   : 'This capture is not linked to a sprint card.'}
-              </p>
+              </p>}
               {!opened.source && (
                 <p className="font-body text-[17px] italic leading-[1.65] text-muted-foreground">
                   Preparing the article… The first time a capture is opened this takes about twenty seconds.

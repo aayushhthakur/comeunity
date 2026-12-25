@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Toaster } from 'sonner';
+import { config } from '@comeunity/shared';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Settings2, Library, Rss, Database, ShieldCheck, Columns, Swords, Gamepad2, BarChart3, Network, Users, MessageCircle, GraduationCap } from 'lucide-react';
 import AnimatedTabs from './ported/stratedge/components/AnimatedTabs';
@@ -23,6 +24,10 @@ import SignInPage from './pages/SignIn';
 import Home, { type Role } from './pages/Home';
 import { AuthProvider, useAuth } from './auth';
 
+// Everything but Feed, Ask and Library is hidden from students in the first version.
+const { practice } = config.features;
+const PRACTICE = practice ? ['student'] : [];
+
 // Brain games and Progress are still the ported StratEdge pages on stub data. Every other screen is wired to the API.
 // `roles` lists who sees a tab. The generic lake is the admin's alone, and the professor
 // lake its professor's: a student reaches both only through Ask and the Arena.
@@ -31,15 +36,15 @@ const TABS = [
   { id: '/', label: 'Feed', icon: Rss, roles: ['student'] },
   { id: '/ask', label: 'Ask', icon: MessageCircle, roles: ['student'] },
   { id: '/library', label: 'Library', icon: Library, roles: ['student'] },
-  { id: '/sprint', label: 'Sprint board', icon: Columns, roles: ['student'] },
-  { id: '/arena', label: 'Arena', icon: Swords, roles: ['student'] },
+  { id: '/sprint', label: 'Sprint board', icon: Columns, roles: PRACTICE },
+  { id: '/arena', label: 'Arena', icon: Swords, roles: PRACTICE },
   { id: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
   { id: '/lake', label: 'Lake', icon: Database, roles: ['admin'] },
   { id: '/professor', label: 'Course material', icon: GraduationCap, roles: ['professor'] },
-  { id: '/games', label: 'Brain games', icon: Gamepad2, roles: ['student'] },
-  { id: '/progress', label: 'Progress', icon: BarChart3, roles: ['student'] },
-  { id: '/graph', label: 'Graph', icon: Network, roles: ['student'] },
-  { id: '/batch', label: 'Batch', icon: Users, roles: ['student', 'admin'] },
+  { id: '/games', label: 'Brain games', icon: Gamepad2, roles: PRACTICE },
+  { id: '/progress', label: 'Progress', icon: BarChart3, roles: PRACTICE },
+  { id: '/graph', label: 'Graph', icon: Network, roles: PRACTICE },
+  { id: '/batch', label: 'Batch', icon: Users, roles: [...PRACTICE, 'admin'] },
 ];
 
 function Shell() {
@@ -103,7 +108,7 @@ function Shell() {
       <header className="sticky top-0 z-20 flex flex-wrap items-center gap-lg border-b border-subtle bg-canvas/90 px-xl py-md backdrop-blur">
         <span className="font-serif text-xl">ComeUnity</span>
         <AnimatedTabs items={tabs} value={active} onChange={(id: string) => navigate(id)} ariaLabel="Sections" />
-        {isStudent && <DayControl refreshKey={refreshKey} onAdvance={refresh} />}
+        {isStudent && practice && <DayControl refreshKey={refreshKey} onAdvance={refresh} />}
         {account}
       </header>
       <main className="mx-auto max-w-content px-xl py-xl">
@@ -125,14 +130,18 @@ function Shell() {
             <Route path="/preferences" element={<OnboardingPage />} />
             <Route path="/ask" element={<AskPage />} />
             <Route path="/library" element={<LibraryPage />} />
-            <Route path="/sprint" element={<SprintPage />} />
-            <Route path="/arena" element={<ArenaPage />} />
-            <Route path="/games" element={<BrainGames />} />
-            <Route path="/games/:gameId" element={<BrainGames />} />
-            <Route path="/progress" element={<ProgressTracker />} />
-            <Route path="/graph" element={<GraphPage />} />
-            <Route path="/batch" element={<BatchPage />} />
-            {/* /admin, /lake and the old /feed land here too. */}
+            {practice && (
+              <>
+                <Route path="/sprint" element={<SprintPage />} />
+                <Route path="/arena" element={<ArenaPage />} />
+                <Route path="/games" element={<BrainGames />} />
+                <Route path="/games/:gameId" element={<BrainGames />} />
+                <Route path="/progress" element={<ProgressTracker />} />
+                <Route path="/graph" element={<GraphPage />} />
+                <Route path="/batch" element={<BatchPage />} />
+              </>
+            )}
+            {/* /admin, /lake, the old /feed and hidden screens land here too. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
@@ -147,7 +156,7 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/welcome" element={<Landing />} />
+            {practice && <Route path="/welcome" element={<Landing />} />}
             <Route path="/*" element={<Shell />} />
           </Routes>
         </BrowserRouter>

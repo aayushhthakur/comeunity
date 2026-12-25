@@ -2,6 +2,9 @@
 // without touching engine code.
 
 export const config = {
+  // The first version is Feed, Ask and Library. This brings back the rest for students: Sprint
+  // board, Arena, Brain games, Progress, Graph, Batch, the demo clock and the pitch page.
+  features: { practice: false as boolean },
   server: {
     port: 4100,
   },
