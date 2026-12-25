@@ -16,7 +16,7 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 1. **Every source number must point to a passage that was sent.** Anything else is dropped.
 2. **Every quote must appear word for word in its passage.** If it doesn't, the passage's first sentence is shown instead. A student never sees a quote the source doesn't contain.
 3. **Sources are renumbered** in the order the answer uses them, one number per document, so two passages from the same note both show as `[1]`.
-4. **An answer that cites nothing doesn't count.** Ask falls back to the quoted answer below.
+4. **An answer that cites nothing doesn't count.** Ask asks once more, then says it doesn't have enough material.
 
 ## When the AI can't write an answer
 

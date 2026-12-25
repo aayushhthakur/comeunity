@@ -33,9 +33,22 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | After the answer | Sources only | An offer to open the closest case, with the solution hidden until asked for |
 
 - **Database:** migration `018_ask_case.sql` stores which case an answer offers.
-- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.1`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.2`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
 - **Cost:** a longer prompt, so more to read for the writing model on these questions.
+- **All kinds of question:** an answer that cites nothing is asked for once more, then declined. Before, loosely matching sentences were quoted in its place.
 - **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.
+
+**Demo exam, 62 questions**, with a stand-in writing model (`nemotron-3.5-super-vl-120b-a12b`), because the usual one was not replying. These scores don't compare with earlier runs.
+
+| Version | Run 1 | Run 2 |
+|---|---|---|
+| `ask-v7` | 45 | 47 |
+| `ask-v8.1` | 46 | 47 |
+| `ask-v8.2` | 49 | 46 |
+| `ask-v8.3` | 45 | 49 |
+| `ask-v9` | 47 | – |
+
+The same version moves by up to four between runs, so no version is clearly ahead. The demo material has no casebook cases, so it can't show what `ask-v9` adds. Between one and three of the seven questions that should be declined were answered in every run, which is the main thing to fix.
 
 ## Paused: moving Ask's search to NVIDIA's embedding model
 

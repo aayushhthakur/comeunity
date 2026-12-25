@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, searchesFor } from '../src/ask';
+import { ask, askHistory, askPrompt, searchesFor } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -115,5 +115,22 @@ describe('a question about a business situation', () => {
     expect(view.sections.at(-1)!.text).not.toContain('`');
     const primer = db.prepare(`SELECT id FROM sources WHERE type = 'primer'`).pluck().get() as number;
     expect(caseView(db, primer)).toBeNull();
+  });
+});
+
+describe('an answer with no source', () => {
+  it('is asked for again, then declined rather than replaced by loose quotes', async () => {
+    const db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+    let calls = 0;
+    const own = (async () => { calls++; return { answer: 'By the rule of 72, about three years.', citations: [] }; }) as any;
+    const result = await ask(db, 1, 'What does price elasticity tell me?', { embedder: localEmbedder, backup: null, chat: own, split: null, newTopic: true });
+    expect(calls).toBe(config.ask.writerAttempts);
+    expect(result.answeredBy).toBe('none');
+    expect(result.citations).toEqual([]);
+  });
+
+  it('names no case when none was found', () => {
+    expect(askPrompt('Q', [], [], 'case').system).toContain('None of the passages is a case');
   });
 });

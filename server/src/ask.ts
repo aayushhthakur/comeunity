@@ -75,7 +75,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v9.1';
+export const PROMPT_VERSION = 'ask-v9.2';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -86,14 +86,14 @@ export const KINDS = {
   example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
   case: `It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts.
 "thinking": how to think about it. Name the sides to look at, such as revenue and costs, and break each into what could be behind the problem or what could improve it, whichever the student asked for, as ideas to check ("this could be…", "or it could be…"). Every idea is one the passages give, put in terms of this business; never add a cause or an ingredient of your own. Cite the framework or case each idea comes from.
-"lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. If no case is on the student's own product or company, begin by saying so. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, say that and leave cases out.
+"lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. If no case is on the student's own product or company, begin by saying so. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, leave this part empty.
 "checkFirst": one sentence on what to check first, and why.
 The student can open the case to read the rest, so never retell it.`,
   judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
 } as const;
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
-const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case".
+const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes or practice.
 For a "case" question, ignore what was said about the number of searches and return exactly ${config.ask.caseSearches}, from the closest to the most general, so that a near case is found when there is no exact one:
 1. the same company or product and its problem ("bakery profit falling");
 2. the same kind of business ("food business profitability, restaurant or packaged food maker");
@@ -108,9 +108,12 @@ const DECLINE = `Answer only the question asked. If the passages fully answer on
 
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
-const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
+const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Only a passage marked "a case" is a case. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
 When there is no case on the student's own product or company, always say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
 Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
+
+// A framework's worked example, or the student's own question, is not a case.
+const NO_CASE = '\nNone of the passages is a case. Leave "lesson" empty, name no case, and set "openCase" to null.';
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
@@ -125,11 +128,11 @@ When the student asks about something they saved or wrote, answer from that mate
 When two passages disagree, say so, give each side with its source, and say what the difference depends on if the passages tell you. Never leave out the side that disagrees with the core curriculum.
 A figure from a case, video or article belongs to that source and its date. Say "in this case" or name the source, give the year if the passage does, and never present it as the company's position today. Copy figures and units exactly. Do not calculate a new figure unless the passages give every input, and then show the sum.
 Never repeat notes meant for a case interviewer, such as "UNLOCKS ON" or "HIDDEN". If a passage marks a figure as illustrative, say so.
-${kind === 'case' ? WIDEN : DECLINE}${kind ? `
+${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_CASE) : DECLINE}${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { ${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
-    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject ? `, a case on ${h.subject}` : ''}) ${readBy(h)}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
 
@@ -153,13 +156,14 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
   const answer = parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').map(p => p.trim()).join('\n\n');
   // An empty answer, or one that opens by saying the passages do not answer, is the
   // writer declining; what follows such an opening is padding from other passages.
-  if (!answer || declines(answer)) return { answer: '', cited: [], declined: true, open: null };
+  if (!answer || declines(answer)) return { answer: '', cited: [], unfound: 0, declined: true, open: null };
   const quotes = new Map((out.citations ?? []).map(c => [Number(c.passage), typeof c.quote === 'string' ? c.quote.trim() : '']));
   // Every passage the answer points at is listed, whether or not the model also listed it:
   // first the numbers in the answer, in order, then any the model listed without using.
   const used = [...answer.matchAll(MARKER)].flatMap(m => m[1].split(',').map(Number));
   // Passage numbers are renumbered in the order the answer cites them, one per source.
   const cited: { hit: RetrievalHit; quote: string }[] = [];
+  let unfound = 0;
   const renumber = new Map<number, number>();
   for (const passage of [...used, ...quotes.keys()]) {
     const hit = hits[passage - 1];
@@ -168,6 +172,7 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     if (same >= 0) { renumber.set(passage, same + 1); continue; }
     // A quote the passage does not contain is replaced by the passage's opening.
     const quote = quotes.get(passage);
+    if (quote && !oneLine(readBy(hit)).includes(oneLine(quote))) unfound++;
     cited.push({ hit, quote: quote && readBy(hit).includes(quote) ? quote : (sentencesOf(hit.text)[0] ?? hit.text) });
     renumber.set(passage, cited.length);
   }
@@ -176,7 +181,7 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     const kept = [...new Set((run.match(/\d+/g) ?? []).map(n => renumber.get(Number(n))).filter((n): n is number => n !== undefined))].sort((x, y) => x - y);
     return kept.length ? `[${kept.join(', ')}]` : '';
   });
-  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, declined: false, open: caseToOpen(out.openCase, hits, cited.map(c => c.hit)) };
+  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, unfound, declined: false, open: caseToOpen(out.openCase, hits, cited.map(c => c.hit)) };
 }
 
 // The case the page offers to open: the one the writer names, if it is a case it was given,
@@ -345,7 +350,14 @@ export async function ask(
         declined = written.declined;
         if (declined) notes.push('The model found the passages do not answer the question.');
         else if (result.answer && result.cited.length) answeredBy = 'gemini';
-        else notes.push('The answer cited no passage.');
+        else {
+          // Without a source it is the model's own knowledge. It is asked once more, then
+          // declined: quoting loosely matching sentences instead would not answer either.
+          notes.push('The answer cited no passage.');
+          declined = attempt === config.ask.writerAttempts;
+          if (!declined) continue;
+        }
+        if (written.unfound) notes.push(`${written.unfound} of ${written.cited.length} quotes are not in their passages.`);
         break;
       } catch (err) {
         notes.push((err as Error).message);
