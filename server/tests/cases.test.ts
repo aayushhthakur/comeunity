@@ -13,16 +13,23 @@ TYPE: Profitability (cost side)
 INDUSTRY: FMCG (jams)
 OPENING (read verbatim): A jam maker's profit is falling although sales are steady. What is going on?
 FACTS:
-F1: Sales are flat.
-  UNLOCKS ON: asks about revenue
-F2: Fruit wastage has doubled.
-  UNLOCKS ON: asks about raw material
+  F1 [scope]: Sales are flat.
+      UNLOCKS ON: asks about revenue
+        or starts structuring
+  F2 [hidden]: Fruit wastage has doubled.
+      UNLOCKS ON: asks about raw material
+      DETAIL: "how much?" → from 10 to 20 percent
+  F3 [scope]: It sells in two cities.
+      DETAIL: ask the candidate to list them
+        and then wait
+  F4 [trap]: A rival cut its price.
 HIDDEN: F2
 TRAPS: Chasing the price.
 QUANT: Wastage of 20 percent costs 4 a jar.
 GOOD ANSWER (debrief only): Fruit spoils because it is bought in bulk; buy smaller lots more often.
 INTERVIEWER-LED SCRIPT: Ask the candidate for a structure.
-DEBRIEF TAKEAWAYS: Flat revenue points at cost. Follow the material from purchase to sale.`;
+DEBRIEF TAKEAWAYS: Flat revenue points at cost. Follow the material from purchase to sale.
+\`\`\``;
 const GUIDE = 'Case interviewer: the scoring rubric';
 
 describe('reading a case', () => {
@@ -76,13 +83,16 @@ describe('a question about a business situation', () => {
     const chat = (async (input: any) => {
       prompt = input.user;
       const n = Number(input.user.match(/\[(\d+)\] \([^\n]*Jam Maker/)[1]);
-      return { answer: `I don't have a pickle case, but a jam maker is close [${n}].`, citations: [], openCase: n };
+      return { thinking: 'Look at revenue, then cost.', lesson: `I don't have a pickle case, but a jam maker is close [${n}].`, checkFirst: 'Check wastage first.', citations: [], openCase: n };
     }) as any;
     const result = await ask(db, 1, QUESTION, { ...embedded, chat });
     expect(prompt).toContain('a case on Profitability (cost side), FMCG (jams)');
     expect(prompt).toContain('How it was solved: Fruit spoils');
     expect(prompt).not.toContain(GUIDE);
     expect(result.explore).toEqual({ sourceId: jam, title: 'Jam Maker, Falling Profit' });
+    expect(result.answer.split('\n\n')).toHaveLength(3);
+    // The solution is not shown under the sources either.
+    expect(result.citations[0].passage).toBeUndefined();
     expect(askHistory(db, 1)[0].explore).toEqual(result.explore);
   });
 
@@ -98,9 +108,11 @@ describe('a question about a business situation', () => {
   it('opens the case without the interviewer notes, with the solution marked', () => {
     const view = caseView(db, jam)!;
     expect(view.sections.map(s => [s.name, s.solution])).toEqual([
-      ['The case', false], ['The facts', false], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
-    expect(JSON.stringify(view)).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|SCRIPT/);
-    expect(view.sections[1].text).toContain('Fruit wastage has doubled');
+      ['The case', false], ['The facts', false], ['What you had to find', true], ['The numbers', true], ['A good answer', true], ['What to take away', true]]);
+    expect(JSON.stringify(view)).not.toMatch(/UNLOCKS|HIDDEN|TRAPS|SCRIPT|structuring|candidate|\[scope\]|\[trap\]/);
+    expect(view.sections[1].text).toBe('• Sales are flat.\n• It sells in two cities.\n• A rival cut its price.');
+    expect(view.sections[2].text).toBe('• Fruit wastage has doubled.\n  from 10 to 20 percent');
+    expect(view.sections.at(-1)!.text).not.toContain('`');
     const primer = db.prepare(`SELECT id FROM sources WHERE type = 'primer'`).pluck().get() as number;
     expect(caseView(db, primer)).toBeNull();
   });

@@ -9,9 +9,6 @@ const LABELS = [
 ] as const;
 type Label = (typeof LABELS)[number];
 const LINE = new RegExp(`^(${[...LABELS].sort((a, b) => b.length - a.length).join('|')})\\b[^:\\n]*:[ \\t]*(.*)$`);
-// What a fact has to be asked for before the interviewer gives it.
-const INTERVIEWER_LINE = /^\s*(?:[-*•]\s*)?UNLOCKS ON\b/i;
-
 // The title is the only thing that marks a case.
 export const isCase = (title: string) => /^(Casebook CB-|Original practice case)/i.test(title);
 // Notes on how to run a mock interview, not on business.
@@ -27,7 +24,7 @@ function blocks(body: string): Partial<Record<Label, string>> {
     if (start) {
       current = start[1] as Label;
       (found[current] ??= []).push(start[2]);
-    } else if (current && !INTERVIEWER_LINE.test(line)) {
+    } else if (current && !/^\s*```/.test(line)) {
       found[current]!.push(line);
     }
   }
@@ -51,6 +48,42 @@ export function caseSubject(body: string): string {
   return [b.TYPE, b.INDUSTRY].filter(Boolean).map(t => t!.split('\n')[0]).join(', ');
 }
 
+const indent = (line: string) => line.length - line.trimStart().length;
+
+// The facts, split into the ones a student starts with and the ones a candidate has to find.
+// Each fact is "F3 [hidden]: …", often followed by an "UNLOCKS ON:" note to the interviewer,
+// which can run over several lines, and a "DETAIL:" line with more of the fact.
+function readFacts(text = '', hidden = ''): { given: string; found: string } {
+  const named = new Set(hidden.match(/\bF\d+\b/g) ?? []);
+  const given: string[] = [];
+  const found: string[] = [];
+  let to = given;
+  let noteIndent: number | null = null;
+  for (const line of text.split('\n')) {
+    const fact = line.match(/^\s*(?:[-*•]\s*)?(F\d+)\b\s*((?:\[[^\]]*\]\s*)*)[:.—–-]?\s*(.*)$/);
+    const note = /^\s*(?:[-*•]\s*)?UNLOCKS ON\b/i.test(line);
+    const detail = line.match(/^\s*(?:[-*•]\s*)?DETAIL\b[^:]*:\s*(.*)$/i);
+    if (fact) {
+      noteIndent = null;
+      to = /hidden/i.test(fact[2]) || named.has(fact[1]) ? found : given;
+      if (fact[3]) to.push(`• ${fact[3].replace(/\s*UNLOCKS ON\b.*$/i, '')}`);
+    } else if (note) {
+      noteIndent = indent(line);
+    } else if (detail) {
+      noteIndent = null;
+      // "price or volume?" → volume: only what follows the arrow is the fact.
+      const said = detail[1].replace(/^\s*["“][^"”]*["”]\s*(?:→|->)\s*/, '');
+      if (said && !/\b(interviewer|candidate)\b/i.test(said)) to.push(`  ${said}`);
+      // The rest of a line meant for the interviewer goes with it.
+      else noteIndent = indent(line);
+    } else if (line.trim() && (noteIndent === null || indent(line) < noteIndent)) {
+      noteIndent = null;
+      if (!/\binterviewer\b/i.test(line)) to.push(line.trimEnd());
+    }
+  }
+  return { given: given.join('\n').trim(), found: found.join('\n').trim() };
+}
+
 export interface CaseView { sourceId: number; title: string; subject: string; sections: { name: string; text: string; solution: boolean }[] }
 
 // The case as a student reads it: the solution is marked, so the page can keep it closed.
@@ -58,9 +91,11 @@ export function caseView(db: DB, sourceId: number): CaseView | null {
   const source = db.prepare(`SELECT title, body FROM sources WHERE id = ? AND review_status != 'rejected'`).get(sourceId) as { title: string; body: string } | undefined;
   if (!source || !isCase(source.title)) return null;
   const b = blocks(source.body);
+  const facts = readFacts(b.FACTS, b.HIDDEN);
   const sections = [
     { name: 'The case', text: b.OPENING, solution: false },
-    { name: 'The facts', text: b.FACTS, solution: false },
+    { name: 'The facts', text: facts.given, solution: false },
+    { name: 'What you had to find', text: facts.found, solution: true },
     { name: 'The numbers', text: b.QUANT, solution: true },
     { name: 'A good answer', text: b['GOOD ANSWER'], solution: true },
     { name: 'What to take away', text: b['DEBRIEF TAKEAWAYS'], solution: true },

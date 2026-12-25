@@ -4,7 +4,7 @@ The instructions are the standing rules the writing AI follows for every answer,
 
 Every time the instructions change, their version number changes (`PROMPT_VERSION` in `server/src/ask.ts`). Each answer's log and each exam run records the version, so a change in the exam score can be traced to a change in the rules.
 
-## The rules today (version `ask-v9`)
+## The rules today (version `ask-v9.1`)
 
 Word for word, as the writing AI receives them for every kind of question except a business situation:
 
@@ -31,15 +31,15 @@ For a follow-up, one line is added: *"The question follows on from the earlier c
 **How far to look, in place of the declining rule:**
 
 > The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-> When there is no case on the student's own product or company, say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
-> Return an empty answer only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.
+> When there is no case on the student's own product or company, always say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
+> Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.
 
 **How to answer:**
 
-> It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts with a blank line between them.
-> First, how to think about it: name the sides to look at, such as revenue and costs, and break each into what could be behind the problem, as ideas to check ("this could be…", "or it could be…"), fitted to this business. Take the sides and ideas from the passages, and cite the framework or case they come from.
-> Second, what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. Give the idea, not the workings: at most two figures, and only if the point is lost without them.
-> Third, one sentence on what to check first, and why.
+> It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts.
+> "thinking": how to think about it. Name the sides to look at, such as revenue and costs, and break each into what could be behind the problem or what could improve it, whichever the student asked for, as ideas to check ("this could be…", "or it could be…"). Every idea is one the passages give, put in terms of this business; never add a cause or an ingredient of your own. Cite the framework or case each idea comes from.
+> "lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. If no case is on the student's own product or company, begin by saying so. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, say that and leave cases out.
+> "checkFirst": one sentence on what to check first, and why.
 > The student can open the case to read the rest, so never retell it.
 
 The answer may run to 10 sentences, in three short parts. How the search widens is in [The question](02%20The%20question.md).
@@ -79,6 +79,7 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v8.2` | Passages are not orders; answer in the question's language; length by kind; no interviewer notes | Gaps found by reading the rules against the real library |
 | `ask-v8.3` | Answer the part that is covered and name the part that is not | Half the material for a comparison often reached the writer |
 | `ask-v9` | A business situation is coached: a way of thinking, the closest case's lesson, an offer to open it. The search widens from the product to the problem in general before Ask declines | Ayush's smoke test on 25 Dec: the pickle question was declined, and the Otis answer repeated the case's numbers |
+| `ask-v9.1` | The coaching answer comes as three named parts; ideas only from the passages; says when there is no exact case; offers a case only when it is really similar | A check on demo material: answers ran together, added uncited causes, and offered a jam maker for a gym |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 

@@ -103,7 +103,7 @@ export const config = {
     // Search matches on a short passage; the writer reads the section around it, up to this
     // many characters. 0 sends only the passage.
     contextChars: 1600,
-    splitTimeoutMs: 8_000,
+    splitTimeoutMs: 12_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
     // The same for a how-to question, and for one about a business situation.

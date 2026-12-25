@@ -75,7 +75,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v9';
+export const PROMPT_VERSION = 'ask-v9.1';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -84,10 +84,10 @@ export const KINDS = {
   'how-to': 'It asks how to do something. Open with a sentence that names the approach and what it gets you, in the subject\'s own words (never "The method"), then give the steps in order.',
   compare: 'It asks about two or more things together. Say what the passages say about each, citing each, then say plainly where they agree and where they differ.',
   example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
-  case: `It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts with a blank line between them.
-First, how to think about it: name the sides to look at, such as revenue and costs, and break each into what could be behind the problem, as ideas to check ("this could be…", "or it could be…"), fitted to this business. Take the sides and ideas from the passages, and cite the framework or case they come from.
-Second, what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. Give the idea, not the workings: at most two figures, and only if the point is lost without them.
-Third, one sentence on what to check first, and why.
+  case: `It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts.
+"thinking": how to think about it. Name the sides to look at, such as revenue and costs, and break each into what could be behind the problem or what could improve it, whichever the student asked for, as ideas to check ("this could be…", "or it could be…"). Every idea is one the passages give, put in terms of this business; never add a cause or an ingredient of your own. Cite the framework or case each idea comes from.
+"lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. If no case is on the student's own product or company, begin by saying so. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, say that and leave cases out.
+"checkFirst": one sentence on what to check first, and why.
 The student can open the case to read the rest, so never retell it.`,
   judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
 } as const;
@@ -109,8 +109,8 @@ const DECLINE = `Answer only the question asked. If the passages fully answer on
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
 const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-When there is no case on the student's own product or company, say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
-Return an empty answer only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
+When there is no case on the student's own product or company, always say so in a few words and name the closest you have, such as "I don't have a case on a bakery, but a biscuit maker faced something close." Speak of "my library", never of "the passages".
+Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
@@ -128,7 +128,7 @@ Never repeat notes meant for a case interviewer, such as "UNLOCKS ON" or "HIDDEN
 ${kind === 'case' ? WIDEN : DECLINE}${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
-Return JSON: { "answer": string, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null when none is about a similar business or problem.' : ''}`,
+Return JSON: { ${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
     user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject ? `, a case on ${h.subject}` : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
@@ -147,8 +147,10 @@ export function recentTurns(db: DB, userId: number): Turn[] {
 }
 
 async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[], kind: Kind | null) {
-  const out = await chat<{ answer?: string; openCase?: unknown; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier, kind), fast: true });
-  const answer = typeof out.answer === 'string' ? out.answer.trim() : '';
+  const out = await chat<{ answer?: string; thinking?: unknown; lesson?: unknown; checkFirst?: unknown; openCase?: unknown; citations?: { passage?: number; quote?: string }[] }>({ ...askPrompt(question, hits, earlier, kind), fast: true });
+  // An answer about a business situation comes in three parts, each its own paragraph.
+  const parts = [out.answer, out.thinking, out.lesson, out.checkFirst];
+  const answer = parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').map(p => p.trim()).join('\n\n');
   // An empty answer, or one that opens by saying the passages do not answer, is the
   // writer declining; what follows such an opening is padding from other passages.
   if (!answer || declines(answer)) return { answer: '', cited: [], declined: true, open: null };
@@ -215,7 +217,7 @@ Return JSON: { "followUp": boolean, "question": string, "kind": string, "searche
 // own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
 // writes the searches and says what kind of question it is; if it fails or is slow, the
 // question itself is the one search, of no particular kind.
-export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null }> {
+export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null; failed?: string }> {
   const asked = { searches: [question], followUp: false, question, kind: null };
   if (!split) return asked;
   try {
@@ -233,8 +235,8 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     // A follow-up rewritten to stand on its own, which the writer answers.
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
     return { searches: [...new Set(searches)].slice(0, kind === 'case' ? config.ask.caseSearches : config.ask.maxSearches), followUp, question: rewritten, kind };
-  } catch {
-    return asked;
+  } catch (err) {
+    return { ...asked, failed: (err as Error).message };
   }
 }
 
@@ -302,7 +304,7 @@ export async function ask(
   // The student's recent questions, unless they started a new topic. Only a question the
   // quick model reads as a follow-up is searched for and answered with them.
   const recent = chat && split && !deps.newTopic ? recentTurns(db, userId) : [];
-  const reading = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question, kind: null };
+  const reading: Awaited<ReturnType<typeof searchesFor>> = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question, kind: null };
   const { searches } = reading;
   const earlier = reading.followUp ? recent : [];
   // When the embedding model can't be reached, or has not embedded every passage yet,
@@ -316,6 +318,7 @@ export async function ask(
   })));
   const scoredBy = lists.flat()[0]?.scoredBy ?? embedder.model;
   const notes: string[] = scoredBy !== embedder.model && fellBack.size ? [`Searched with ${scoredBy}: ${[...fellBack].join('; ')}.`] : [];
+  if (reading.failed) notes.push(`The question was not sorted: ${reading.failed}`);
   // Each meaning model has its own floor; shared words are no measure of meaning, so none.
   const floor = scoredBy === embedder.model && embedder.live ? config.ask.minScore
     : scoredBy === backup?.model ? config.ask.backupMinScore : null;
@@ -356,7 +359,9 @@ export async function ask(
   }
   if (answeredBy === 'none') result = { answer: NOTHING, cited: [], open: null };
 
-  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote), passage: readBy(c.hit) }));
+  const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote),
+    // A case is read by opening it, which leaves out the solution and the interviewer's notes.
+    ...(isCase(c.hit.sourceTitle) ? {} : { passage: readBy(c.hit) }) }));
   const askedAt = now(db, userId).toISOString();
   const sourceIds = [...new Set(citations.map(c => c.sourceId))];
   const cardTitle = db.prepare('SELECT title FROM sprint_cards WHERE id = ?');

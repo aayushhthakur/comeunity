@@ -33,7 +33,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | After the answer | Sources only | An offer to open the closest case, with the solution hidden until asked for |
 
 - **Database:** migration `018_ask_case.sql` stores which case an answer offers.
-- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+- **Code:** `server/src/lake/cases.ts` (new), `ask.ts` (instructions `ask-v9.1`), `routes/ask.ts`, `web/src/pages/Ask.tsx`.
 - **Cost:** a longer prompt, so more to read for the writing model on these questions.
 - **Limit:** only casebook and practice cases can be opened. They are recognised by their titles.
 

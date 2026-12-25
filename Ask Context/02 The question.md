@@ -52,7 +52,7 @@ The kind adds guidance to the writer's instructions (see [Instructions](01%20Ins
 
 ## When the quick AI fails
 
-If the quick AI is slow (over 8 seconds) or busy, Ask doesn't wait. It searches with the question exactly as asked, treats it as a new topic and adds no kind line. The student still gets an answer, though a follow-up may then be answered less well.
+If the quick AI is slow (over 12 seconds) or busy, Ask doesn't wait. It searches with the question exactly as asked, treats it as a new topic and adds no kind line. The student still gets an answer, though a follow-up may then be answered less well.
 
 ## The instructions the quick AI gets
 
@@ -79,5 +79,5 @@ All in `shared/src/config.ts`, under `ask`:
 | Setting | Value | Meaning |
 |---|---|---|
 | `maxSearches` | 3 | Most searches one question is split into |
-| `splitTimeoutMs` | 8000 | How long Ask waits for the quick AI, in milliseconds |
+| `splitTimeoutMs` | 12 s | How long Ask waits for the quick AI, in milliseconds |
 | `maxQuestionChars` | 500 | Longest question a student can ask |
