@@ -4,7 +4,7 @@ import { sentencesOf, type Chat } from './arena/generate';
 import { now } from './clock';
 import { chatJSON, chatModel, getEmbedder, llmConfigured, tokenize, type Embedder } from './llm';
 import { backupEmbedder } from './lake/backup';
-import { caseEssence, caseName, caseSubject, isCase, isInterviewerGuide } from './lake/cases';
+import { caseEssence, caseName, closestCase, caseSubject, isCase, isInterviewerGuide } from './lake/cases';
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
@@ -78,7 +78,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v9.6';
+export const PROMPT_VERSION = 'ask-v10';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -116,7 +116,7 @@ When there is no case on the student's own product or company, always say so in 
 Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
 
 // A framework's worked example, or the student's own question, is not a case.
-const NO_CASE = '\nNone of the passages is a case. Leave "lesson" empty, name no case, and set "openCase" to null.';
+const NO_CASE = '\nNone of the passages is a case close to the question. Leave "lesson" empty, name no case, and set "openCase" to null.';
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
@@ -135,7 +135,7 @@ ${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_C
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { ${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
-    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}) ${readBy(h)}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
 
@@ -292,11 +292,11 @@ Return JSON: { "ideas": string[] }.`,
 // also the case the page offers to open, so the offer always matches the answer.
 function caseIn(lesson: string, hits: RetrievalHit[]): RetrievalHit | undefined {
   const cited = [...lesson.matchAll(MARKER)].flatMap(m => m[1].split(',').map(n => hits[Number(n) - 1]));
-  if (cited.length) return cited.find(h => h && isCase(h.sourceTitle));
+  if (cited.length) return cited.find(h => h && isCase(h.sourceTitle) && h.subject !== undefined);
   const said = terms(lesson);
   return hits.find(h => {
     const name = [...terms(caseName(h.sourceTitle))];
-    return isCase(h.sourceTitle) && name.filter(w => said.has(w)).length >= Math.min(2, name.length);
+    return isCase(h.sourceTitle) && h.subject !== undefined && name.filter(w => said.has(w)).length >= Math.min(2, name.length);
   });
 }
 
@@ -337,7 +337,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const out = await split<{ searches?: unknown; followUp?: unknown; question?: unknown; kind?: unknown }>({
       system: earlier.length ? SPLIT_FOLLOW_UP : SPLIT,
       user: earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\nNew question: ${question}` : question,
-      fast: true, timeoutMs: config.ask.splitTimeoutMs,
+      fast: true, steady: true, timeoutMs: config.ask.splitTimeoutMs,
     });
     const searches = (Array.isArray(out?.searches) ? out.searches : [])
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
@@ -384,17 +384,33 @@ export function pickPassages(lists: RetrievalHit[][], slots: number = config.ask
 
 // A question about a situation is answered from what a case teaches, so its first passage
 // brings the case's question, answer and lessons with it, whichever part of it was found.
-function withEssence(db: DB, hits: RetrievalHit[], onCase: boolean): RetrievalHit[] {
-  if (!onCase) return hits;
-  const bodyOf = db.prepare('SELECT body FROM sources WHERE id = ?').pluck();
+// Once the closest case is picked, only that one counts as a case, and it comes first, even
+// when the search missed it. `near` is null when no case is close, undefined when none was
+// picked: then every case found is given as one, and the writer chooses.
+function withEssence(db: DB, hits: RetrievalHit[], onCase: boolean, near?: number | null): RetrievalHit[] {
+  if (!onCase || near === null) return hits;
+  const sourceOf = db.prepare('SELECT body FROM sources WHERE id = ?').pluck();
   const seen = new Set<number>();
+  if (near !== undefined) {
+    const own = hits.filter(h => h.sourceId === near);
+    const first = own.length ? own : openingOf(db, near, hits);
+    hits = [...first, ...hits.filter(h => h.sourceId !== near)].slice(0, Math.max(hits.length, 1));
+  }
   return hits.map(hit => {
-    if (!isCase(hit.sourceTitle)) return hit;
-    const body = bodyOf.get(hit.sourceId) as string;
+    if (!isCase(hit.sourceTitle) || (near !== undefined && hit.sourceId !== near)) return hit;
+    const body = sourceOf.get(hit.sourceId) as string;
     const essence = seen.has(hit.sourceId) ? '' : caseEssence(body, config.ask.caseEssenceChars);
     seen.add(hit.sourceId);
     return { ...hit, subject: caseSubject(body), context: essence ? `${essence}\n\n${readBy(hit)}` : hit.context };
   });
+}
+
+// The first passage of a case the search did not bring back.
+function openingOf(db: DB, sourceId: number, hits: RetrievalHit[]): RetrievalHit[] {
+  const row = db.prepare(`
+    SELECT c.id AS chunkId, c.source_id AS sourceId, s.title AS sourceTitle, c.lake, c.text, c.section
+    FROM chunks c JOIN sources s ON s.id = c.source_id WHERE c.source_id = ? ORDER BY c.ord LIMIT 1`).get(sourceId) as Omit<RetrievalHit, 'score' | 'scoredBy' | 'tags'> | undefined;
+  return row ? [{ ...row, score: 0, scoredBy: hits[0]?.scoredBy ?? '', tags: [] }] : [];
 }
 
 // Looked up when an answer is read, so a case that was removed is no longer offered.
@@ -438,7 +454,12 @@ export async function ask(
   const onCase = reading.kind === 'case';
   const kept = lists.map(list => list.filter(h => (floor === null || h.score >= floor) && !(onCase && isInterviewerGuide(h.sourceTitle))));
   // Without the model the answer is quoted, one sentence per source, from every candidate.
-  const hits = chat ? withEssence(db, onCase ? pickPassages(kept, config.ask.casePassages, config.ask.caseMaxPerSource) : pickPassages(kept), onCase) : kept[0];
+  // The question itself and the search for the same kind of business, which each miss what
+  // the other catches. Without the model on this machine the writer chooses, as before.
+  const near = onCase && chat && backup
+    ? await closestCase(db, [reading.question, searches[1] ?? searches[0]], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
+    : undefined;
+  const hits = chat ? withEssence(db, onCase ? pickPassages(kept, config.ask.casePassages, config.ask.caseMaxPerSource) : pickPassages(kept), onCase, near) : kept[0];
   // Every passage retrieval returned, best score first, for the log.
   const found = [...new Map(lists.flat().sort((a, b) => a.score - b.score).map(h => [h.chunkId, h])).values()].sort((a, b) => b.score - a.score);
   const retrieved = Date.now();
@@ -486,6 +507,7 @@ export async function ask(
       }
     }
   }
+  if (near && answeredBy === 'gemini') result = { ...result, open: near };
   // Only beside an answer the material gave: what it does not cover is still declined.
   let ideas: string[] | null = null;
   if (deps.ideas && chat && answeredBy === 'gemini') {

@@ -115,6 +115,42 @@ describe('a question about a business situation', () => {
     expect(result.answer).toContain("I don't have enough material");
   });
 
+  describe('with the model on this machine', () => {
+    // Scores texts by the food words they share, so a jam maker is near and a cinema is not.
+    const WORDS = ['pickle', 'jam', 'profit', 'cinema', 'law'];
+    const near = { pickle: 'jam' } as Record<string, string>;
+    const backup = {
+      model: 'near', live: true,
+      embed: async (texts: string[]) => texts.map(t => {
+        const low = t.toLowerCase();
+        return [...WORDS.map(w => (low.includes(w) || Object.entries(near).some(([k, v]) => v === w && low.includes(k)) ? 1 : 0)), 0.01];
+      }),
+    };
+    const writer = (lesson = '') => {
+      const prompts: any[] = [];
+      const chat = (async (input: any) => { prompts.push(input); return { thinking: 'Look at both sides [1].', lesson, checkFirst: 'Check cost.', citations: [], openCase: null }; }) as any;
+      return { prompts, chat };
+    };
+
+    it('gives and offers the closest case, whatever the searches found and the writer says', async () => {
+      const { prompts, chat } = writer();
+      const lost = (async () => ({ kind: 'case', searches: ['pickle profit', 'pickle profit maker', 'zorp', 'blick'] })) as any;
+      const result = await ask(db, 1, QUESTION, { ...embedded, backup, split: lost, chat });
+      expect(result.explore?.sourceId).toBe(jam);
+      expect(prompts[0].user).toMatch(/\[1\] \([^\n]*Jam Maker[^\n]*a case on/);
+    });
+
+    it('offers none when no case is close, and gives the writer none as close', async () => {
+      const { prompts, chat } = writer('A jam maker with falling profit faced something close.');
+      const law = (async () => ({ kind: 'case', searches: ['law firm', 'law', 'jam maker profit falling fruit wastage'] })) as any;
+      const result = await ask(db, 1, 'How do I grow my law firm?', { ...embedded, backup, split: law, chat });
+      expect(result.explore).toBeNull();
+      expect(result.answer).not.toContain('jam maker');
+      expect(prompts[0].system).toContain('None of the passages is a case close');
+      expect(prompts[0].user).not.toContain('a case on');
+    });
+  });
+
   it('opens the case without the interviewer notes, with the solution marked', () => {
     const view = caseView(db, jam)!;
     expect(view.sections.map(s => [s.name, s.solution])).toEqual([

@@ -127,6 +127,10 @@ export const config = {
     casePassages: 8,
     caseMaxPerSource: 2,
     caseEssenceChars: 1800,
+    // A case scoring below this against the question, by its name, type and industry, is not
+    // called close or offered. Set for backup.model on 36 question wordings: close cases
+    // scored 0.67 and up, the best of the wrong ones 0.65.
+    caseMinScore: 0.66,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
     // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so

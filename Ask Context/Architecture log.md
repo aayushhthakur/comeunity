@@ -17,6 +17,24 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: the same question gets the same similar case
+
+**Why.** Asked the same pickle question three times, Ask offered a biscuit maker, a cinema chain and a grocery store. It words its own searches a little differently each time, and passages about profit in general look alike whatever the business.
+
+| | Before | Now |
+|---|---|---|
+| Who picks the similar case | The writer, from whatever the searches found | The code: the case whose name, type and industry are closest to the question and to the search for the same kind of business |
+| When no case is close | Up to the writer | None is offered below a score of 0.66 (`ask.caseMinScore`) |
+| What the writer is told | Every case found is a case | Only the picked one is a close case, and it comes first. Others may give ideas, but aren't called close |
+| Wording of the searches | Could vary each time | Asked for at temperature 0, so it varies less |
+
+**Tested on this machine, sending nothing out:** 36 wordings of business questions against the 184 real cases. A close case came first in 9 of 10 pickle wordings, against 1 of 10 when judged by passages. All 12 other real-library wordings with a matching case got a close one.
+
+- **Limit:** the gap between close and wrong is thin. The lowest close case scored 0.666 and the best wrong one 0.652, apart from one restaurant question that would get the biscuit maker at 0.679.
+- **Limit:** it uses the small model on this machine even when NVIDIA's is back, because 0.66 means nothing for another model. Without it, the writer chooses as before.
+- **Undo:** pass `undefined` as `near` in `ask.ts`.
+- **Code:** `closestCase` in `lake/cases.ts`, `withEssence` in `ask.ts` (instructions `ask-v10`).
+
 ## 26 December 2026: a rewritten answer is refused only for a real borrowing
 
 **Why.** In one demo exam run, a market-sizing answer was refused because it said to "multiply" factors its passage lists. The check objected twice in a row, both times wrongly.

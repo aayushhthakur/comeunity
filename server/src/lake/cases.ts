@@ -1,4 +1,7 @@
+import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import type { Embedder } from '../llm';
+import { cosine } from './vector';
 
 // A casebook case is stored as one document of plain "LABEL:" lines. Some blocks are written
 // for the person playing the interviewer, and a student never sees those.
@@ -101,4 +104,28 @@ export function caseView(db: DB, sourceId: number): CaseView | null {
     { name: 'What to take away', text: b['DEBRIEF TAKEAWAYS'], solution: true },
   ].filter((s): s is CaseView['sections'][number] => Boolean(s.text));
   return sections.length ? { sourceId, title: caseName(source.title), subject: caseSubject(source.body), sections } : null;
+}
+
+// Each case's name, type and industry as a vector, kept until the server stops.
+const labels = new WeakMap<DB, Map<string, number[]>>();
+
+// The case closest to a business question, or null when none is close enough. The same
+// question must get the same case, so the code picks it and not the writer. Passages that
+// talk about profit in general look alike whatever the business, so a case is judged by its
+// name, type and industry. Always with the model on this machine: ask.caseMinScore means
+// nothing for another one.
+export async function closestCase(db: DB, wordings: string[], backup: Embedder): Promise<number | null> {
+  const rows = (db.prepare(`SELECT id, title, body FROM sources WHERE lake = 'generic' AND review_status != 'rejected' ORDER BY id`)
+    .all() as { id: number; title: string; body: string }[]).filter(r => isCase(r.title))
+    .map(r => ({ id: r.id, label: [caseName(r.title), caseSubject(r.body)].filter(Boolean).join('. ') }));
+  if (!rows.length) return null;
+  const known = labels.get(db) ?? new Map<string, number[]>();
+  labels.set(db, known);
+  const fresh = [...new Set(rows.map(r => r.label))].filter(l => !known.has(l));
+  if (fresh.length) (await backup.embed(fresh)).forEach((v, i) => known.set(fresh[i], v));
+  const asked = await backup.embed(wordings, 'query');
+  const best = rows
+    .map(r => ({ id: r.id, score: asked.reduce((sum, v) => sum + cosine(v, known.get(r.label)!), 0) / asked.length }))
+    .reduce((top, r) => (r.score > top.score ? r : top));
+  return best.score >= config.ask.caseMinScore ? best.id : null;
 }
