@@ -277,6 +277,7 @@ describe('an answer that brings in something no passage states', () => {
     expect(onlyWantsMore('Profit fell 20 percent. How can I improve it?')).toBe(false);
     expect(onlyWantsMore('We are losing money. How do we grow?')).toBe(false);
     expect(onlyWantsMore('Why is profit down?')).toBe(false);
+    expect(onlyWantsMore('My profit is stuck. How do I increase it?')).toBe(false);
     const hit = { lake: 'generic', sourceTitle: 'Tree', text: 'Profit is revenue minus cost.' } as any;
     const told = (q: string, earlier: any[] = [], kind: any = 'case') => askPrompt(q, [hit], earlier, kind).user.includes('has not said that anything fell');
     expect(told('How can I increase the profit of my jam company?')).toBe(true);

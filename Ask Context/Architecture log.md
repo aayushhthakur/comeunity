@@ -17,6 +17,23 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: asking for more profit isn't read as a fall in profit
+
+**Why.** Asked how to increase a pickle company's profit, Ask answered about "your profit decline". The closest cases are mostly about a fall, and the writer passed that on to the student.
+
+| | Before | Now |
+|---|---|---|
+| The student asks how to increase, improve or grow something, and says nothing went wrong | The writer decides what the situation is | The code tells the writer that nothing was said to have fallen, and to write about what could raise it |
+| The student says it fell, is stuck or is losing money | Treated as a fall | The same |
+
+**Tested with the writing model on demo material and invented cases,** three questions, 4 times each: the student was told that something of theirs fell in 10 of 12 answers before and 0 of 12 after. A question about a real fall was still treated as one, 4 of 4.
+
+**Demo exam: 51 and 48 of 62,** about the same as before, with nothing wrongly declined. No exam question asks how to do better, so the exam doesn't test this change.
+
+- **Limit:** it goes by a list of English words. In another language, or with a word not on the list, Ask behaves as before or may miss that something went wrong.
+- **Undo:** remove `ONLY_MORE` from `askPrompt` in `ask.ts`.
+- **Code:** `onlyWantsMore` in `ask.ts` (instructions `ask-v11`).
+
 ## 26 December 2026: students can rate an answer
 
 Each answer has **Liked this answer?** and **Not helpful**. The second can take one reason: something is wrong, didn't answer my question, too general, or the case didn't fit.
