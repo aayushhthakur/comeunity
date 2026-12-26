@@ -227,7 +227,8 @@ export function escapeStrayQuotes(json: string): string {
 }
 
 // `timeoutMs` shortens the wait for a reply a student is waiting on.
-interface ChatInput { system: string; user: string; fast?: boolean; timeoutMs?: number }
+// `steady` asks for the same reply to the same words, as far as the model allows.
+interface ChatInput { system: string; user: string; fast?: boolean; timeoutMs?: number; steady?: boolean }
 
 // NVIDIA's writing model for every call unless .env names another. It thinks out loud by
 // default, which takes near a minute and can break the JSON, so that is switched off.
@@ -246,7 +247,7 @@ export function chatModel(fast = false): string | null {
 }
 
 // One chat call, returning the reply's text with any reasoning block removed.
-async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean): Promise<string> {
+async function chat({ system, user, fast, timeoutMs, steady }: ChatInput, json: boolean): Promise<string> {
   const provider = llmProvider();
   if (!provider) throw new Error('No LLM key is set');
   if (provider === 'nvidia') {
@@ -256,7 +257,7 @@ async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean)
         { role: 'system', content: json ? `${system}\n\nReply with one valid JSON value and nothing else.` : system },
         { role: 'user', content: user },
       ],
-      temperature: config.llm.nvidiaTemperature,
+      temperature: steady ? 0 : config.llm.nvidiaTemperature,
       max_tokens: config.llm.nvidiaMaxTokens,
       ...noThinking(chatModel(fast)),
     }, { timeoutMs });
@@ -265,7 +266,7 @@ async function chat({ system, user, fast, timeoutMs }: ChatInput, json: boolean)
   const res = await gemini().models.generateContent({
     model: chatModel(fast)!,
     contents: user,
-    config: { systemInstruction: system, ...(json && { responseMimeType: 'application/json' }) },
+    config: { systemInstruction: system, ...(steady && { temperature: 0 }), ...(json && { responseMimeType: 'application/json' }) },
   });
   return res.text ?? '';
 }

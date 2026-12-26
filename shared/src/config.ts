@@ -111,6 +111,10 @@ export const config = {
     splitTimeoutMs: 12_000,
     // How long to wait for the check of an answer that holds a figure or formula from nowhere.
     checkTimeoutMs: 15_000,
+    // Most general ideas shown beside an answer when the student asks for them, and how long
+    // to wait for them.
+    maxIdeas: 4,
+    ideasTimeoutMs: 15_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
     // The same for a how-to question, and for one about a business situation.
@@ -123,6 +127,10 @@ export const config = {
     casePassages: 8,
     caseMaxPerSource: 2,
     caseEssenceChars: 1800,
+    // A case scoring below this against the question, by its name, type and industry, is not
+    // called close or offered. Set for backup.model on 36 question wordings: close cases
+    // scored 0.67 and up, the best of the wrong ones 0.65.
+    caseMinScore: 0.66,
     // Tries of the writer when its reply is not valid JSON, before the answer is quoted instead.
     writerAttempts: 2,
     // Ask remembers the student's last memoryTurns questions from the past memoryMinutes, so

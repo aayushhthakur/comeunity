@@ -54,4 +54,4 @@ Three more documents cover how Ask is tested:
 | The exam questions | `server/eval/ask-cases.json` |
 | Running the exam | `npm run eval:ask` (code in `server/src/eval/`) |
 
-This folder describes the code as of version 0.0.7 (instructions version `ask-v9.5`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.
+This folder describes the code as of version 0.0.7 (instructions version `ask-v10`). When the code changes, these documents should change with it. The exam questions document is generated from the exam file.

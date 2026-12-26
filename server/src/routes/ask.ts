@@ -19,8 +19,8 @@ export function askRoutes(db: DB) {
       if (question.length > config.ask.maxQuestionChars) {
         return res.status(400).json({ error: `Keep the question under ${config.ask.maxQuestionChars} characters.` });
       }
-      // A new topic is asked without the student's earlier questions.
-      res.status(201).json(await ask(db, studentId(res), question, { newTopic: req.body?.newTopic === true }));
+      // A new topic is asked without the student's earlier questions. General ideas come only when asked for.
+      res.status(201).json(await ask(db, studentId(res), question, { newTopic: req.body?.newTopic === true, ideas: req.body?.ideas === true }));
     } catch (err) {
       next(err);
     }

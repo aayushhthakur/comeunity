@@ -17,6 +17,67 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: the same question gets the same similar case
+
+**Why.** Asked the same pickle question three times, Ask offered a biscuit maker, a cinema chain and a grocery store. It words its own searches a little differently each time, and passages about profit in general look alike whatever the business.
+
+| | Before | Now |
+|---|---|---|
+| Who picks the similar case | The writer, from whatever the searches found | The code: the case whose name, type and industry are closest to the question and to the search for the same kind of business |
+| When no case is close | Up to the writer | None is offered below a score of 0.66 (`ask.caseMinScore`) |
+| What the writer is told | Every case found is a case | Only the picked one is a close case, and it comes first. Others may give ideas, but aren't called close |
+| Wording of the searches | Could vary each time | Asked for at temperature 0, so it varies less |
+
+**Tested on this machine, sending nothing out:** 36 wordings of business questions against the 184 real cases. A close case came first in 9 of 10 pickle wordings, against 1 of 10 when judged by passages. All 12 other real-library wordings with a matching case got a close one.
+
+**Tested with the writing model, on demo material plus three invented cases:** five business questions, 4 times each, got the same case every time. Two with no close case were offered none. The demo exam scored 47 and 49 of 62, about the same as before. In 4 of the 20 answers the writer gave the case's facts to the student ("since your sales are steady"). Forbidding it in the instructions didn't help (4 of 20 again), so the code now cuts such a clause when the student said nothing of the kind.
+
+- **When no case is close,** the code adds "I don't have a case close to this in my library."
+- **Temperature 0 isn't enough by itself:** the searches still vary a little. The case stays the same because the choice tolerates it.
+- **Limit:** only facts about something being steady or flat are cut. "Since your costs are rising" would get through.
+- **Also fixed:** the check once accepted a quote about dividing by churn as proof of dividing by the required return, and a made-up valuation got through. The code now compares what is divided by what.
+- **Limit:** with no gym or courier case in the real library, a gym question can be offered a jewellery shop and a courier a steel maker. The answer says it has no case on the student's business. A higher cut-off would lose pickle.
+- **Also fixed:** "divided by churn" now counts as given when a passage "divides … by churn", which had wrongly refused a churn question. "Five times" now counts as a figure.
+- **Limit:** the gap between close and wrong is thin. The lowest close case scored 0.666 and the best wrong one 0.652, apart from one restaurant question that would get the biscuit maker at 0.679.
+- **Limit:** it uses the small model on this machine even when NVIDIA's is back, because 0.66 means nothing for another model. Without it, the writer chooses as before.
+- **Undo:** pass `undefined` as `near` in `ask.ts`.
+- **Code:** `closestCase` in `lake/cases.ts`, `withEssence` in `ask.ts` (instructions `ask-v10`).
+
+## 26 December 2026: a rewritten answer is refused only for a real borrowing
+
+**Why.** In one demo exam run, a market-sizing answer was refused because it said to "multiply" factors its passage lists. The check objected twice in a row, both times wrongly.
+
+| | Before | Now |
+|---|---|---|
+| The check objects to the rewritten answer too | The answer is refused | A method nothing Ask was given names, such as "perpetuity" or "divided by": refused. A figure from nowhere: only its sentence is removed. Neither: shown |
+
+**Demo exam on `ask-v9.6`: 50 and 48 of 62**, about the same as before (47, 49 and 44 on `ask-v9.5`). Nothing was wrongly declined. Four test questions were asked 6 times each: the two that should be answered always were, and the two that should be declined always were.
+
+- **Not gone:** outside the exam, one churn question was still wrongly refused 1 time in 5, on this version and the next. The entry above fixes the cause.
+- **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
+- **Examples aren't cut,** because the rest leans on the figures: one with a figure from nowhere is refused.
+- **Limit:** a correct figure the writer worked out itself can be removed too, so an answer may lose its worked example.
+- **Undo:** in `ask.ts`, set `declined` to true in place of the call to `withoutBorrowed`.
+- **Code:** `withoutBorrowed` and `newTo` in `ask.ts` (instructions `ask-v9.6`).
+
+## 26 December 2026: a button for general ideas
+
+| | Before | Now |
+|---|---|---|
+| Ideas from outside the three libraries | Not allowed, though some answers credited them to a source | Only when the student turns on **General ideas**, in a box of their own with no source numbers |
+| AI calls for one answer | – | One more when the button is on |
+
+- **The library answer can't change.** The ideas are asked for after it is finished, in a separate call that gets the question and the answer, not the passages.
+- **No formulas or new figures.** The code drops any idea that holds a formula, or a figure in neither the question nor the answer.
+- **Not for every question.** A question about what something means, or for an example, gets none.
+- **The boundary stays.** If the material doesn't answer the question, Ask still declines, with the button on or off.
+- **Database:** migration `019_ask_ideas.sql` stores the ideas beside the answer, so they show in the history.
+- **Tested on demo questions:** a declined question never got ideas. Of 71 ideas, 6 clashed with the question or the answer. The instructions were tightened after that test. The ideas add about 2 seconds, 9 at worst.
+- **Limit:** follow-ups don't see earlier general ideas, so "tell me more about the second idea" won't work.
+- **Limit:** an idea that names a company or states a fact in words is only discouraged by the instructions. The code can't spot it.
+- **Undo:** remove the button from `web/src/pages/Ask.tsx`. The column can stay.
+- **Code:** `generalIdeas` in `ask.ts`, `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+
 ## 26 December 2026: the made-up answer check stops refusing good answers
 
 **Why.** On 20 questions put to the real library twice, the check wrongly refused 5 of the 34 answers Ask should have given. It objected 12 times: 10 were wrong, 2 debatable. Each time, the method it was asked about was already in the sources. The demo exam had shown no wrong refusals.

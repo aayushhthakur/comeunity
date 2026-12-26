@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn } from '../src/ask';
+import { ask, askHistory, askPrompt, businessOf, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -115,6 +115,43 @@ describe('a question about a business situation', () => {
     expect(result.answer).toContain("I don't have enough material");
   });
 
+  describe('with the model on this machine', () => {
+    // Scores texts by the food words they share, so a jam maker is near and a cinema is not.
+    const WORDS = ['pickle', 'jam', 'profit', 'cinema', 'law'];
+    const near = { pickle: 'jam' } as Record<string, string>;
+    const backup = {
+      model: 'near', live: true,
+      embed: async (texts: string[]) => texts.map(t => {
+        const low = t.toLowerCase();
+        return [...WORDS.map(w => (low.includes(w) || Object.entries(near).some(([k, v]) => v === w && low.includes(k)) ? 1 : 0)), 0.01];
+      }),
+    };
+    const writer = (lesson = '') => {
+      const prompts: any[] = [];
+      const chat = (async (input: any) => { prompts.push(input); return { thinking: 'Look at both sides [1].', lesson, checkFirst: 'Check cost.', citations: [], openCase: null }; }) as any;
+      return { prompts, chat };
+    };
+
+    it('gives and offers the closest case, whatever the searches found and the writer says', async () => {
+      const { prompts, chat } = writer();
+      const lost = (async () => ({ kind: 'case', searches: ['pickle profit', 'pickle profit maker', 'zorp', 'blick'] })) as any;
+      const result = await ask(db, 1, QUESTION, { ...embedded, backup, split: lost, chat });
+      expect(result.explore?.sourceId).toBe(jam);
+      expect(prompts[0].user).toMatch(/\[1\] \([^\n]*Jam Maker[^\n]*a case on/);
+    });
+
+    it('offers none when no case is close, and gives the writer none as close', async () => {
+      const { prompts, chat } = writer('A jam maker with falling profit faced something close.');
+      const law = (async () => ({ kind: 'case', searches: ['law firm', 'law', 'jam maker profit falling fruit wastage'] })) as any;
+      const result = await ask(db, 1, 'How do I grow my law firm?', { ...embedded, backup, split: law, chat });
+      expect(result.explore).toBeNull();
+      expect(result.answer).not.toContain('jam maker');
+      expect(result.answer).toMatch(/I don't have a case close to this in my library\.$/);
+      expect(prompts[0].system).toContain('None of the passages is a case close');
+      expect(prompts[0].user).not.toContain('a case on');
+    });
+  });
+
   it('opens the case without the interviewer notes, with the solution marked', () => {
     const view = caseView(db, jam)!;
     expect(view.sections.map(s => [s.name, s.solution])).toEqual([
@@ -192,6 +229,36 @@ describe('an answer that brings in something no passage states', () => {
     expect(needsCheck('The fee was 240 [1].', 'Q', hits, [{ id: 1, question: 'Why?', answer: 'It lost 240 [1].' }])).toBe(false);
   });
 
+  it('knows a division by what it divides by, and a count in words as a figure', () => {
+    const churn = [{ sourceTitle: 'Lifetime value', text: 'A simple version divides annual contribution per customer by annual churn.' }] as any;
+    expect(needsCheck('Lifetime value is contribution divided by annual churn [1].', 'Q', churn)).toBe(false);
+    expect(needsCheck('Pay the contribution divided by the required return [1].', 'Q', churn)).toBe(true);
+    expect(needsCheck('Contribution divided by churn makes it worth five times that [1].', 'Q', churn)).toBe(true);
+  });
+
+  it('objects to a division by something else, even when the checker quotes a real one', async () => {
+    const real = 'divides annual contribution per customer by annual churn';
+    const chat = (async ({ system }: any) => system.startsWith('You check where')
+      ? { items: [{ item: 'lifetime value', quote: real }] } : { answer: 'The value is 77 of contribution divided by the zorp return [1].', citations: [] }) as any;
+    const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });
+    expect(result.answeredBy).toBe('none');
+  });
+
+  it('judges a case by the kind of business, not the problem', () => {
+    expect(businessOf('food sauce company profitability falling despite revenue growth')).toBe('food sauce company profitability');
+    expect(businessOf('food business profitability, restaurant or packaged food maker')).toContain('restaurant');
+  });
+
+  it('cuts a clause that gives the student a fact from the case', () => {
+    const said = 'How can I increase profit?';
+    expect(withoutAssumed('Look around. Since your sales are steady, look at cost [1].', said)).toBe('Look around. Look at cost [1].');
+    expect(withoutAssumed('Look around [1].\n\nBecause fuel prices are flat, check routes.', said)).toBe('Look around [1].\n\nCheck routes.');
+    const kept = 'Since sales in that case were steady, cost was the cause.';
+    expect(withoutAssumed(kept, said)).toBe(kept);
+    expect(withoutAssumed('Since your sales are steady, look at cost.', 'My sales are flat. Why is profit down?')).toContain('Since your sales');
+    expect(withoutAssumed('Since costs matter, check them.', said)).toBe('Since costs matter, check them.');
+  });
+
   it('does not take the checker at its word when the passages state the method', () => {
     const texts = ['Q', 'Profit is revenue minus cost.\nVolume grew 28 percent.'];
     expect(statedIn('profit = revenue minus cost', texts)).toBe(true);
@@ -201,6 +268,28 @@ describe('an answer that brings in something no passage states', () => {
     expect(statedIn('growing perpetuity formula', texts)).toBe(false);
     expect(statedIn('volume divided by 28 percent', texts)).toBe(false);
     expect(statedIn('', texts)).toBe(false);
+  });
+
+  it('throws an answer away only for a borrowed method, and drops a sentence with a figure from nowhere', async () => {
+    const sizing = [{ sourceTitle: 'Sizing', text: 'Count salons, chairs and hours open.' }] as any;
+    const steps = 'Multiply salons by chairs by hours open [1].';
+    expect(withoutBorrowed(steps, 'Q', sizing)).toBe(steps);
+    expect(withoutBorrowed('Use the growing perpetuity formula [1].', 'Q', sizing)).toBe('');
+    const fund = 'A fund wants 20 percent a year from a company growing 10 percent. What is the most it should pay?';
+    expect(withoutBorrowed('Pay five times the contribution: divide the annual contribution by the difference between the return and the growth rate (20% minus 10%) [1].', fund, sizing)).toBe('');
+    const breakEven = [{ sourceTitle: 'Break-even', text: 'Break-even volume equals fixed cost divided by contribution per unit. With 6 million and 30 per unit it is 200,000 units.' }] as any;
+    const rule = 'Break-even volume doubles, because it equals fixed cost divided by contribution per unit [1].';
+    expect(withoutBorrowed(`${rule} If fixed cost doubles to 12 million, it becomes 400,000 units [1].\n\nCheck demand first [1].`, 'What if fixed cost doubles?', breakEven)).toBe(`${rule}\n\nCheck demand first [1].`);
+    expect(withoutBorrowed('It becomes 400,000 units [1].', 'Q', breakEven)).toBe('');
+    // The writer can list its sources without marking them in the text.
+    const bare = (text: string) => text.replace(/ \[1\]/g, '');
+    expect(withoutBorrowed(bare(`${rule} It becomes 400,000 units [1].`), 'Q', breakEven)).toBe(bare(rule));
+    expect(withoutBorrowed(bare('It becomes 400,000 units [1].'), 'Q', breakEven)).toBe('');
+    expect(withoutBorrowed(`${rule} It becomes 400,000 units [1].`, 'Q', breakEven, [], 'example')).toBe('');
+    const chat = (async ({ system }: any) => system.startsWith('You check where')
+      ? { items: [{ item: 'multiply by an unheard-of factor', quote: '' }] } : { answer: 'Multiply the zorp by the blick [1].', citations: [] }) as any;
+    const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });
+    expect(result.answer).toContain('zorp');
   });
 
   it('keeps an answer whose method the checker missed', async () => {
@@ -221,5 +310,65 @@ describe('an answer that brings in something no passage states', () => {
       return { answer: 'It takes 99 years [1].', citations: [] };
     }) as any;
     expect((await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true })).answer).toContain('99');
+  });
+});
+
+describe('general ideas', () => {
+  let db: DB;
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+  });
+  const LIBRARY = { answer: 'Growth has four sources [1].', citations: [] };
+  const run = (ideas: boolean, reply: any, library: any = LIBRARY) => {
+    const prompts: string[] = [];
+    const chat = (async ({ system, user }: any) => {
+      prompts.push(`${system}\n${user}`);
+      if (!system.includes('ideas from general thinking')) return library;
+      if (reply instanceof Error) throw reply;
+      return reply;
+    }) as any;
+    return ask(db, 1, 'How does a company grow?', { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true, ideas }).then(result => ({ result, prompts }));
+  };
+
+  it('come only when asked for, and leave the answer as it is', async () => {
+    const off = await run(false, { ideas: ['Consider who your buyers will be.'] });
+    const on = await run(true, { ideas: ['Consider who your buyers will be [1].'] });
+    expect(off.result.ideas).toBeNull();
+    expect(off.prompts).toHaveLength(1);
+    expect(on.prompts[0]).toBe(off.prompts[0]);
+    expect([on.result.answer, on.result.citations]).toEqual([off.result.answer, off.result.citations]);
+    expect(on.result.ideas).toEqual(['Consider who your buyers will be.']);
+    expect(askHistory(db, 1)[0].ideas).toEqual(on.result.ideas);
+    expect(askHistory(db, 1)[1].ideas).toBeNull();
+  });
+
+  it('drop figures and formulas, and stop at the limit', async () => {
+    const many = Array.from('abcdef', c => `Consider option ${c}.`);
+    const { result } = await run(true, { ideas: ['Margins are usually 20 percent.', 'Use the perpetuity formula.', 'It may cost more than the study material suggests.', 7, '', ...many] });
+    expect(result.ideas).toEqual(many.slice(0, config.ask.maxIdeas));
+  });
+
+  it('keep a figure the student gave, and are not asked for on a definition', async () => {
+    const calls: string[] = [];
+    const chat = (async ({ system }: any) => { calls.push(system); return system.includes('ideas from general thinking') ? { ideas: ['Consider whether 30 percent is credible.', 'Consider 40 percent.'] } : LIBRARY; }) as any;
+    const go = (kind: string) => ask(db, 1, 'Can we win 30 percent of the market?', { embedder: localEmbedder, backup: null, chat, split: (async () => ({ searches: ['market share'], kind })) as any, newTopic: true, ideas: true });
+    expect((await go('judgement')).ideas).toEqual(['Consider whether 30 percent is credible.']);
+    calls.length = 0;
+    expect((await go('explain')).ideas).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('never stand in for an answer the material does not give', async () => {
+    const { result, prompts } = await run(true, { ideas: ['Consider it.'] }, { answer: '', citations: [] });
+    expect(result.answeredBy).toBe('none');
+    expect(result.ideas).toBeNull();
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('do not cost the student the answer when they fail', async () => {
+    const { result } = await run(true, new Error('timed out'));
+    expect(result.answer).toContain('four sources');
+    expect(result.ideas).toEqual([]);
   });
 });
