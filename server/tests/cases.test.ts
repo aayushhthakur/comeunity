@@ -214,6 +214,11 @@ describe('an answer that brings in something no passage states', () => {
     const rule = 'Break-even volume doubles, because it equals fixed cost divided by contribution per unit [1].';
     expect(withoutBorrowed(`${rule} If fixed cost doubles to 12 million, it becomes 400,000 units [1].\n\nCheck demand first [1].`, 'What if fixed cost doubles?', breakEven)).toBe(`${rule}\n\nCheck demand first [1].`);
     expect(withoutBorrowed('It becomes 400,000 units [1].', 'Q', breakEven)).toBe('');
+    // The writer can list its sources without marking them in the text.
+    const bare = (text: string) => text.replace(/ \[1\]/g, '');
+    expect(withoutBorrowed(bare(`${rule} It becomes 400,000 units [1].`), 'Q', breakEven)).toBe(bare(rule));
+    expect(withoutBorrowed(bare('It becomes 400,000 units [1].'), 'Q', breakEven)).toBe('');
+    expect(withoutBorrowed(`${rule} It becomes 400,000 units [1].`, 'Q', breakEven, [], 'example')).toBe('');
     const chat = (async ({ system }: any) => system.startsWith('You check where')
       ? { items: [{ item: 'multiply by an unheard-of factor', quote: '' }] } : { answer: 'Multiply the zorp by the blick [1].', citations: [] }) as any;
     const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });

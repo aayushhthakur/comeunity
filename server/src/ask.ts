@@ -220,14 +220,17 @@ function newTo(answer: string, question: string, hits: RetrievalHit[], earlier: 
 // What is left of an answer the check still objects to after a rewrite. The check is often
 // wrong, so only what the code can see for itself counts: a method nothing given names costs
 // the whole answer, and a figure from nowhere costs its sentence. '' when no sourced part is left.
-export function withoutBorrowed(answer: string, question: string, hits: RetrievalHit[], earlier: Turn[] = []): string {
+export function withoutBorrowed(answer: string, question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null): string {
   const isFigure = (v: string) => /^\d[\d.]*$/.test(v);
   const fresh = (text: string) => newTo(text, question, hits, earlier);
   if (fresh(answer).some(v => !isFigure(v) && !PLAIN.test(v))) return '';
   const kept = answer.split('\n\n')
     .map(part => part.split(/(?<=[.!?]|[.!?]\s?\[[\d, ]+\])\s+(?!\[)/).filter(sentence => !fresh(sentence).some(isFigure)).join(' '))
     .filter(Boolean).join('\n\n');
-  return kept.search(MARKER) >= 0 ? kept : '';
+  // An example rests on its figures, so it is not cut. The writer may list its sources without
+  // marking them in the text, so a marker is only missed where there was one.
+  if (kept !== answer && kind === 'example') return '';
+  return answer.search(MARKER) >= 0 && kept.search(MARKER) < 0 ? '' : kept;
 }
 
 // Asks the model where each method and figure in an answer comes from. Returns those that
@@ -463,7 +466,7 @@ export async function ask(
           if (outside) {
             notes.push(`The answer used something no passage states: ${outside}.`);
             if (attempt < config.ask.writerAttempts) continue;
-            const kept = withoutBorrowed(result.answer, reading.question, hits, earlier);
+            const kept = withoutBorrowed(result.answer, reading.question, hits, earlier, reading.kind);
             declined = !kept;
             result = { ...result, answer: kept };
           }

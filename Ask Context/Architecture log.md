@@ -26,6 +26,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | The check objects to the rewritten answer too | The answer is refused | A method nothing Ask was given names, such as "perpetuity" or "divided by": refused. A figure from nowhere: only its sentence is removed. Neither: shown |
 
 - **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
+- **Limit:** a passage that says "divides" doesn't count as giving "divided by", so a good answer that repeats those words after a rewrite is refused.
+- **Examples aren't cut,** because the rest leans on the figures: one with a figure from nowhere is refused.
 - **Limit:** a correct figure the writer worked out itself can be removed too, so an answer may lose its worked example.
 - **Undo:** in `ask.ts`, set `declined` to true in place of the call to `withoutBorrowed`.
 - **Code:** `withoutBorrowed` and `newTo` in `ask.ts` (instructions `ask-v9.6`).
