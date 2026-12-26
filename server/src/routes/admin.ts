@@ -58,6 +58,22 @@ export function adminRoutes(db: DB) {
     });
   });
 
+  // How students rated Ask's answers, unhelpful ones first. Without names: the admin reads
+  // the answer, not the student.
+  router.get('/ratings', (_req, res) => {
+    const groups = db.prepare(`
+      SELECT x.prompt_version AS version, x.kind, SUM(r.liked) AS liked, SUM(1 - r.liked) AS notHelpful
+      FROM ask_ratings r JOIN ask_contexts x ON x.ask_id = r.ask_id
+      GROUP BY x.prompt_version, x.kind ORDER BY MAX(r.ask_id) DESC`).all();
+    const rated = (db.prepare(`
+      SELECT a.id, a.question, a.answer, a.citations, a.answered_by AS answeredBy, r.liked, r.reason, r.rated_at AS ratedAt,
+             x.prompt_version AS version, x.kind, s.title AS caseTitle
+      FROM ask_ratings r JOIN asks a ON a.id = r.ask_id LEFT JOIN ask_contexts x ON x.ask_id = a.id LEFT JOIN sources s ON s.id = a.case_id
+      ORDER BY r.liked, r.rated_at DESC, a.id DESC LIMIT 100`).all() as any[])
+      .map(({ citations, ...r }) => ({ ...r, liked: r.liked === 1, sources: (JSON.parse(citations) as { title: string }[]).map(c => c.title) }));
+    res.json({ groups, rated });
+  });
+
   // Questions written from students' own captures. They stay in that student's
   // personal layer; this list is for oversight and nothing here promotes them.
   router.get('/generated', (_req, res) => {

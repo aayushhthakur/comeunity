@@ -17,6 +17,18 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: students can rate an answer
+
+Each answer has **Liked this answer?** and **Not helpful**. The second can take one reason: something is wrong, didn't answer my question, too general, or the case didn't fit.
+
+- **A rating changes nothing in Ask.** It is saved with the answer, so its sources, case, kind of question and version are known. A like means the answer helped, not that it is right.
+- **The admin page has an "Ask ratings" tab:** counts by version and kind of question, then the answers, unhelpful ones first. A percentage appears only after 20 ratings.
+- **Privacy:** the admin sees the question and answer, not the student's name. The student is told so. Taking a rating back, or removing the answer, deletes it.
+- **Case quotes:** the file's labels, such as "OPENING (read verbatim)", no longer show in a quote, in past answers too.
+- **Database:** migration `020_ask_ratings.sql`, a new table.
+- **Undo:** remove `RateAnswer` from `web/src/pages/Ask.tsx`. The table can stay.
+- **Code:** `routes/ask.ts`, `routes/admin.ts`, `caseQuote` in `lake/cases.ts`, `web/src/pages/AskRatings.tsx`.
+
 ## 26 December 2026: the same question gets the same similar case
 
 **Why.** Asked the same pickle question three times, Ask offered a biscuit maker, a cinema chain and a grocery store. It words its own searches a little differently each time, and passages about profit in general look alike whatever the business.

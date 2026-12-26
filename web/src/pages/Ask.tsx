@@ -5,12 +5,14 @@ import { config } from '@comeunity/shared';
 
 type Lake = 'generic' | 'professor' | 'personal';
 interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null; about?: string | null }
+interface Rating { liked: boolean; reason: string | null }
 interface Answer {
   id: number; question: string; answer: string; answeredBy: 'gemini' | 'offline' | 'none';
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
   follows?: string | null;
   explore?: { sourceId: number; title: string } | null;
   ideas?: string[] | null;
+  rating?: Rating | null;
 }
 
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
@@ -87,6 +89,54 @@ function ExploreCase({ askId, title }: { askId: number; title: string }) {
   );
 }
 
+const REASONS = [['wrong', 'Something is wrong'], ['not_answered', "Didn't answer my question"], ['too_general', 'Too general'], ['wrong_case', "The case didn't fit"]] as const;
+
+// What the student thought of the answer. It is saved for people to read and changes no answer.
+function RateAnswer({ item }: { item: Answer }) {
+  const [rating, setRating] = useState<Rating | null>(item.rating ?? null);
+  const [saving, setSaving] = useState(false);
+  const rate = async (next: Rating | null) => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/ask/${item.id}/rating`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next ?? { liked: null }) });
+      if (!res.ok) return toast.error('Your rating was not saved.');
+      setRating(next);
+    } catch {
+      toast.error('The API is not reachable.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  // Pressing the chosen button again takes the rating back.
+  const button = (liked: boolean, label: string, on: string) => (
+    <button type="button" disabled={saving} aria-pressed={rating?.liked === liked} onClick={() => rate(rating?.liked === liked ? null : { liked, reason: null })}
+      className={`press rounded-md border px-md py-xs text-sm disabled:opacity-50 ${rating?.liked === liked ? on : 'border-subtle text-ink-secondary'}`}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="space-y-sm border-t border-subtle pt-md">
+      <div className="flex flex-wrap items-center gap-sm">
+        {button(true, rating?.liked ? 'Liked' : 'Liked this answer?', 'border-teal text-teal')}
+        {button(false, 'Not helpful', 'border-rose text-rose')}
+        {rating && <span role="status" className="text-xs text-ink-tertiary">Saved. Thank you.</span>}
+      </div>
+      {rating && !rating.liked && (
+        <div role="group" aria-label="What was the problem?" className="flex flex-wrap items-center gap-sm">
+          <span className="text-sm text-ink-secondary">What was the problem?</span>
+          {REASONS.filter(([id]) => id !== 'wrong_case' || item.explore).map(([id, label]) => (
+            <button key={id} type="button" disabled={saving} aria-pressed={rating.reason === id} onClick={() => rate({ liked: false, reason: rating.reason === id ? null : id })}
+              className={`press rounded-md border px-sm py-[2px] text-xs disabled:opacity-50 ${rating.reason === id ? 'border-rose text-rose' : 'border-subtle text-ink-tertiary'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-ink-tertiary">If you rate an answer, the ComeUnity admin can read it and your question, without your name.</p>
+    </div>
+  );
+}
+
 function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; onRemove: () => void }) {
   const moved = item.cards.filter(c => c.moved);
   return (
@@ -149,6 +199,7 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
               : 'No sprint card covers these sources, so no card moved.'}
         </p>
       )}
+      <RateAnswer item={item} />
       <p className="font-mono text-xs text-ink-tertiary">
         {new Date(item.askedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
         {item.answeredBy === 'offline' && ' · This answer is quoted from the sources, not written.'}

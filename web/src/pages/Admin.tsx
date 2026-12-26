@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, RotateCcw, Undo2, X } from 'lucide-react';
 import { config } from '@comeunity/shared';
+import AskRatings from './AskRatings';
 import AnimatedTabs from '../ported/stratedge/components/AnimatedTabs';
 
 type Status = 'approved' | 'needs_review' | 'rejected';
@@ -13,9 +14,11 @@ interface Primer { id: number; title: string; skillName: string; difficulty: num
 interface Generated extends Omit<Question, 'reviewStatus' | 'storyPoints'> { studentName: string; sourceTitle: string | null; createdBy: string }
 interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: number; approved: number; needsReview: number; rejected: number }[] }
 interface Professor { id: number; name: string; email: string; createdAt: string; sources: number }
-type Kind = 'questions' | 'primers' | 'generated' | 'professors';
+type Kind = 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
 
-const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }];
+const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'ratings', label: 'Ask ratings' }];
+// These load their own content and have no review status.
+const OWN = ['professors', 'ratings'];
 // Fewer approved questions than this at a skill and difficulty is flagged as thin.
 const THIN = 1;
 const FILTERS = [
@@ -138,11 +141,11 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
   const load = useCallback(async () => {
     try {
       const [res, cover] = await Promise.all([
-        kind === 'professors' ? null : fetch(`/api/admin/${kind}`).then(r => r.json()),
+        OWN.includes(kind) ? null : fetch(`/api/admin/${kind}`).then(r => r.json()),
         fetch('/api/admin/coverage').then(r => r.json()),
       ]);
       if (kind === 'generated') setGenerated(res.questions);
-      else if (kind !== 'professors') { setItems(res[kind]); setCounts(res.counts); }
+      else if (!OWN.includes(kind)) { setItems(res[kind]); setCounts(res.counts); }
       setCoverage(cover.skills);
       setError('');
     } catch {
@@ -208,14 +211,14 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
 
       <div className="flex flex-wrap items-center gap-md">
         <AnimatedTabs items={KINDS} value={kind} onChange={(id: string) => setKind(id as Kind)} ariaLabel="Content type" />
-        {kind !== 'generated' && kind !== 'professors' && <AnimatedTabs
+        {kind !== 'generated' && !OWN.includes(kind) && <AnimatedTabs
           size="sm"
           items={FILTERS.map(f => ({ ...f, label: `${f.label} (${counts?.[f.id as Status] ?? 0})` }))}
           value={filter}
           onChange={(id: string) => setFilter(id as Status)}
           ariaLabel="Review status"
         />}
-        {kind !== 'primers' && kind !== 'professors' && (
+        {kind !== 'primers' && !OWN.includes(kind) && (
           <select value={skill} onChange={e => setSkill(e.target.value)} aria-label="Skill"
             className="rounded-md border border-subtle bg-surface px-md py-xs text-sm">
             <option value="">All skills</option>
@@ -223,7 +226,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
           </select>
         )}
         <div className="ml-auto flex flex-wrap gap-sm">
-          {kind !== 'generated' && kind !== 'professors' && (
+          {kind !== 'generated' && !OWN.includes(kind) && (
             <button
               onClick={() => post('bulk-approve')}
               disabled={!counts?.needs_review}
@@ -245,8 +248,9 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
         </p>
       )}
       {kind === 'professors' && <Professors />}
+      {kind === 'ratings' && <AskRatings />}
       {error && <p className="text-rose">{error}</p>}
-      {!error && empty && kind !== 'professors' && <p className="text-ink-tertiary">Nothing here.</p>}
+      {!error && empty && !OWN.includes(kind) && <p className="text-ink-tertiary">Nothing here.</p>}
 
       <div className="space-y-sm">
         {kind === 'questions' && (visible as Question[]).map(q => (
