@@ -30,7 +30,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 **Demo exam: 51 and 48 of 62,** about the same as before, with nothing wrongly declined. No exam question asks how to do better, so the exam doesn't test this change.
 
-- **Also fixed:** if the call that sorts the question fails, it is now tried once more. In one test it timed out, the question wasn't seen as a business situation, and a case's facts were given as the student's own. If it fails twice, the code treats a question about "my", "our" or a client's business as a business situation, by its words. Telling the writer to keep the facts apart wasn't enough: 4 of 4 answers still mixed them. The second try can add up to 12 seconds when the AI service is slow.
+- **Also fixed:** if the call that sorts the question fails, it is now tried once more. In one test it timed out, the question wasn't seen as a business situation, and a case's facts were given as the student's own. If it fails twice, the code treats a question about "my", "our" or a client's business as a business situation, by its words, and also searches for how to increase profitability in general. Telling the writer to keep the facts apart wasn't enough: 4 of 4 answers still mixed them. The second try can add up to 12 seconds when the AI service is slow.
 - **Limit:** it goes by a list of English words. In another language, or with a word not on the list, Ask behaves as before or may miss that something went wrong.
 - **Undo:** remove `ONLY_MORE` from `askPrompt` in `ask.ts`.
 - **Code:** `onlyWantsMore` in `ask.ts` (instructions `ask-v11`).

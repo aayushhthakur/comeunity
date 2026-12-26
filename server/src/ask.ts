@@ -100,12 +100,13 @@ The student can open the case to read the rest, so never retell it.`,
 } as const;
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
+const GENERAL = 'how to increase profitability: revenue side and cost side';
 const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes, practice or mistakes ("What did I get wrong in my practice?" is "explain").
 For a "case" question, ignore what was said about the number of searches and return exactly ${config.ask.caseSearches}, from the closest to the most general, so that a near case is found when there is no exact one:
 1. the same company or product and its problem ("bakery profit falling");
 2. the same kind of business ("food business profitability, restaurant or packaged food maker");
 3. the wider sector ("consumer goods company profitability");
-4. the problem in general, as a framework ("how to increase profitability: revenue side and cost side").`;
+4. the problem in general, as a framework ("${GENERAL}").`;
 
 // The earlier questions and answers, oldest first, as the models see them.
 const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n');
@@ -360,7 +361,8 @@ Return JSON: { "followUp": boolean, "question": string, "kind": string, "searche
 // own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
 // writes the searches and says what kind of question it is; if it fails or is slow twice, the
 // question itself is the one search, and only a question plainly about the student's or a
-// client's business has a kind: as a "case", so another company's facts stay apart from theirs.
+// client's business has a kind: as a "case", so another company's facts stay apart from theirs. That one
+// is searched for in general too, as its own words alone often find nothing close enough.
 const OWN = /\b(my|our|we|clients?)\b/i;
 const BUSINESS = /\b(profit\w*|revenue|sales|margins?|costs?|losses|losing|customers|market share|company|business|shop|store|firm|startup|factory|restaurant|bakery)\b/i;
 const STUDY = /\b(notes?|practi[cs]\w*|class|lectures?|professor|feedback|interview\w*|mistakes?|define|definition|calculate)\b/i;
@@ -387,7 +389,8 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
     return { searches: [...new Set(searches)].slice(0, kind === 'case' ? config.ask.caseSearches : config.ask.maxSearches), followUp, question: rewritten, kind };
   } catch (err) {
-    return { ...asked, kind: aboutBusiness(question) ? 'case' : null, failed: (err as Error).message };
+    const failed = (err as Error).message;
+    return aboutBusiness(question) ? { ...asked, searches: [question, GENERAL], kind: 'case', failed } : { ...asked, failed };
   }
 }
 
@@ -499,7 +502,7 @@ export async function ask(
   // The question itself and the search for the same kind of business, which each miss what
   // the other catches. Without the model on this machine the writer chooses, as before.
   const near = onCase && chat && backup
-    ? await closestCase(db, [reading.question, businessOf(searches[1] ?? searches[0])], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
+    ? await closestCase(db, reading.failed ? [reading.question] : [reading.question, businessOf(searches[1] ?? searches[0])], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
     : undefined;
   const hits = chat ? withEssence(db, onCase ? pickPassages(kept, config.ask.casePassages, config.ask.caseMaxPerSource) : pickPassages(kept), onCase, near) : kept[0];
   // Every passage retrieval returned, best score first, for the log.

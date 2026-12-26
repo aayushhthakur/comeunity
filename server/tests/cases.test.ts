@@ -293,7 +293,7 @@ describe('an answer that brings in something no passage states', () => {
     const failed = await searchesFor('Q', (async () => { throw new Error('timed out'); }) as any);
     expect(failed).toMatchObject({ kind: null, searches: ['Q'], failed: 'timed out' });
     const down = (async () => { throw new Error('timed out'); }) as any;
-    expect(await searchesFor("My jam company's profit is falling. What should I do?", down)).toMatchObject({ kind: 'case', failed: 'timed out' });
+    expect(await searchesFor("My jam company's profit is falling. What should I do?", down)).toMatchObject({ kind: 'case', failed: 'timed out', searches: ["My jam company's profit is falling. What should I do?", expect.stringContaining('revenue side and cost side')] });
     expect(aboutBusiness('What did my notes say about profit?')).toBe(false);
     expect(aboutBusiness('What is a profitability tree?')).toBe(false);
     const hit = (sourceTitle: string) => ({ lake: 'generic', sourceTitle, text: 'Sales are flat.' }) as any;
