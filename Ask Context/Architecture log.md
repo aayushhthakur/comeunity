@@ -25,6 +25,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 |---|---|---|
 | The check objects to the rewritten answer too | The answer is refused | A method nothing Ask was given names, such as "perpetuity" or "divided by": refused. A figure from nowhere: only its sentence is removed. Neither: shown |
 
+**Demo exam on `ask-v9.6`: 50 and 48 of 62**, about the same as before (47, 49 and 44 on `ask-v9.5`). Nothing was wrongly declined. Four test questions were asked 6 times each: the two that should be answered always were, and the two that should be declined always were.
+
 - **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
 - **Limit:** a passage that says "divides" doesn't count as giving "divided by", so a good answer that repeats those words after a rewrite is refused.
 - **Examples aren't cut,** because the rest leans on the figures: one with a figure from nowhere is refused.
@@ -40,10 +42,11 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | AI calls for one answer | – | One more when the button is on |
 
 - **The library answer can't change.** The ideas are asked for after it is finished, in a separate call that gets the question and the answer, not the passages.
-- **No formulas or new figures.** The code drops any idea that holds a formula, or a figure the student didn't give.
+- **No formulas or new figures.** The code drops any idea that holds a formula, or a figure in neither the question nor the answer.
 - **Not for every question.** A question about what something means, or for an example, gets none.
 - **The boundary stays.** If the material doesn't answer the question, Ask still declines, with the button on or off.
 - **Database:** migration `019_ask_ideas.sql` stores the ideas beside the answer, so they show in the history.
+- **Tested on demo questions:** a declined question never got ideas. Of 71 ideas, 6 clashed with the question or the answer. The instructions were tightened after that test. The ideas add about 2 seconds, 9 at worst.
 - **Limit:** follow-ups don't see earlier general ideas, so "tell me more about the second idea" won't work.
 - **Limit:** an idea that names a company or states a fact in words is only discouraged by the instructions. The code can't spot it.
 - **Undo:** remove the button from `web/src/pages/Ask.tsx`. The column can stay.

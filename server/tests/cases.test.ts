@@ -278,7 +278,7 @@ describe('general ideas', () => {
 
   it('drop figures and formulas, and stop at the limit', async () => {
     const many = Array.from('abcdef', c => `Consider option ${c}.`);
-    const { result } = await run(true, { ideas: ['Margins are usually 20 percent.', 'Use the perpetuity formula.', 7, '', ...many] });
+    const { result } = await run(true, { ideas: ['Margins are usually 20 percent.', 'Use the perpetuity formula.', 'It may cost more than the study material suggests.', 7, '', ...many] });
     expect(result.ideas).toEqual(many.slice(0, config.ask.maxIdeas));
   });
 
