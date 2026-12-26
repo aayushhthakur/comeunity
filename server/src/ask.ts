@@ -359,7 +359,13 @@ Return JSON: { "followUp": boolean, "question": string, "kind": string, "searche
 // matching passages can't take every slot, and a follow-up is rewritten to stand on its
 // own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
 // writes the searches and says what kind of question it is; if it fails or is slow twice, the
-// question itself is the one search, of no particular kind.
+// question itself is the one search, and only a question plainly about the student's or a
+// client's business has a kind: as a "case", so another company's facts stay apart from theirs.
+const OWN = /\b(my|our|we|clients?)\b/i;
+const BUSINESS = /\b(profit\w*|revenue|sales|margins?|costs?|losses|losing|customers|market share|company|business|shop|store|firm|startup|factory|restaurant|bakery)\b/i;
+const STUDY = /\b(notes?|practi[cs]\w*|class|lectures?|professor|feedback|interview\w*|mistakes?|define|definition|calculate)\b/i;
+export const aboutBusiness = (question: string) => OWN.test(question) && BUSINESS.test(question) && !STUDY.test(question);
+
 export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null; failed?: string }> {
   const asked = { searches: [question], followUp: false, question, kind: null };
   if (!split) return asked;
@@ -381,7 +387,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
     return { searches: [...new Set(searches)].slice(0, kind === 'case' ? config.ask.caseSearches : config.ask.maxSearches), followUp, question: rewritten, kind };
   } catch (err) {
-    return { ...asked, failed: (err as Error).message };
+    return { ...asked, kind: aboutBusiness(question) ? 'case' : null, failed: (err as Error).message };
   }
 }
 

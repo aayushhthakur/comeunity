@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { aboutBusiness, ask, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -292,6 +292,10 @@ describe('an answer that brings in something no passage states', () => {
     expect(calls).toBe(2);
     const failed = await searchesFor('Q', (async () => { throw new Error('timed out'); }) as any);
     expect(failed).toMatchObject({ kind: null, searches: ['Q'], failed: 'timed out' });
+    const down = (async () => { throw new Error('timed out'); }) as any;
+    expect(await searchesFor("My jam company's profit is falling. What should I do?", down)).toMatchObject({ kind: 'case', failed: 'timed out' });
+    expect(aboutBusiness('What did my notes say about profit?')).toBe(false);
+    expect(aboutBusiness('What is a profitability tree?')).toBe(false);
     const hit = (sourceTitle: string) => ({ lake: 'generic', sourceTitle, text: 'Sales are flat.' }) as any;
     expect(askPrompt('Q', [hit(TITLE)]).system).toContain("A case's facts are not the student's");
     expect(askPrompt('Q', [hit('Pricing')]).system).not.toContain("A case's facts are not the student's");
