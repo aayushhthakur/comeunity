@@ -17,6 +17,25 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: the made-up answer check stops refusing good answers
+
+**Why.** On 20 questions put to the real library twice, the check wrongly refused 5 of the 34 answers Ask should have given. It objected 12 times: 10 were wrong, 2 debatable. Each time, the method it was asked about was already in the sources. The demo exam had shown no wrong refusals.
+
+| | Before | Now |
+|---|---|---|
+| When an answer is checked | It holds any method word, such as "minus", or a new figure | It holds a method word or figure that nothing Ask was given contains |
+| What counts as given | The passages and the question | Also the titles and, for a follow-up, the earlier turns |
+| What the check looks for | Any outside method, formula, rule or fact | Methods, formulas and figures only |
+| Who decides | The AI alone | The AI must quote where each one is stated, and the code looks for it too. It counts as outside only when neither finds it |
+
+**Demo exam on `ask-v9.5`: 47 and 49 of 62**, against 45 and 48. That is within the normal swing. Nothing was wrongly declined. Of the 7 questions it should decline, 6 and 7 were declined. The one miss used no outside method. The valuation and doubling-time questions were declined 4 times out of 4 each.
+
+- **Replayed on the saved real answers:** none of the 12 objections would happen now. The questions themselves haven't been asked again.
+- **Limit:** the AI still objects wrongly about half the time or more, and two wrong objections in a row would refuse a good answer. That didn't happen in 124 demo answers, and only 9 checks were made.
+- **Limit:** a borrowed formula passes unchecked if its signal word is also in the passages and it brings no new figure. A general idea credited to the wrong source isn't checked, as before.
+- **Undo:** go back to the code before this change. Nothing stored has changed.
+- **Code:** `needsCheck`, `fromOutside` and `statedIn` in `ask.ts` (instructions `ask-v9.5`).
+
 ## 26 December 2026: the app is private to this machine, and library copies stay out of git
 
 | | Before | Now |
