@@ -111,6 +111,10 @@ export const config = {
     splitTimeoutMs: 12_000,
     // How long to wait for the check of an answer that holds a figure or formula from nowhere.
     checkTimeoutMs: 15_000,
+    // Most general ideas shown beside an answer when the student asks for them, and how long
+    // to wait for them.
+    maxIdeas: 4,
+    ideasTimeoutMs: 15_000,
     // Longest answer the writer is asked for, in sentences.
     maxSentences: 6,
     // The same for a how-to question, and for one about a business situation.

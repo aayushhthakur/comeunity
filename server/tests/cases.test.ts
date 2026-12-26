@@ -223,3 +223,53 @@ describe('an answer that brings in something no passage states', () => {
     expect((await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true })).answer).toContain('99');
   });
 });
+
+describe('general ideas', () => {
+  let db: DB;
+  beforeAll(async () => {
+    db = openDb(':memory:');
+    await seedAll(db, { embedder: localEmbedder, cachePath: null, admin: false });
+  });
+  const LIBRARY = { answer: 'Growth has four sources [1].', citations: [] };
+  const run = (ideas: boolean, reply: any, library: any = LIBRARY) => {
+    const prompts: string[] = [];
+    const chat = (async ({ system, user }: any) => {
+      prompts.push(`${system}\n${user}`);
+      if (!system.includes('ideas from general thinking')) return library;
+      if (reply instanceof Error) throw reply;
+      return reply;
+    }) as any;
+    return ask(db, 1, 'How does a company grow?', { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true, ideas }).then(result => ({ result, prompts }));
+  };
+
+  it('come only when asked for, and leave the answer as it is', async () => {
+    const off = await run(false, { ideas: ['Consider who your buyers will be.'] });
+    const on = await run(true, { ideas: ['Consider who your buyers will be [1].'] });
+    expect(off.result.ideas).toBeNull();
+    expect(off.prompts).toHaveLength(1);
+    expect(on.prompts[0]).toBe(off.prompts[0]);
+    expect([on.result.answer, on.result.citations]).toEqual([off.result.answer, off.result.citations]);
+    expect(on.result.ideas).toEqual(['Consider who your buyers will be.']);
+    expect(askHistory(db, 1)[0].ideas).toEqual(on.result.ideas);
+    expect(askHistory(db, 1)[1].ideas).toBeNull();
+  });
+
+  it('drop figures and formulas, and stop at the limit', async () => {
+    const many = Array.from('abcdef', c => `Consider option ${c}.`);
+    const { result } = await run(true, { ideas: ['Margins are usually 20 percent.', 'Use the perpetuity formula.', 7, '', ...many] });
+    expect(result.ideas).toEqual(many.slice(0, config.ask.maxIdeas));
+  });
+
+  it('never stand in for an answer the material does not give', async () => {
+    const { result, prompts } = await run(true, { ideas: ['Consider it.'] }, { answer: '', citations: [] });
+    expect(result.answeredBy).toBe('none');
+    expect(result.ideas).toBeNull();
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('do not cost the student the answer when they fail', async () => {
+    const { result } = await run(true, new Error('timed out'));
+    expect(result.answer).toContain('four sources');
+    expect(result.ideas).toEqual([]);
+  });
+});

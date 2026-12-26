@@ -10,6 +10,7 @@ interface Answer {
   citations: Citation[]; cards: { cardId: number; title: string; moved: boolean }[]; askedAt: string;
   follows?: string | null;
   explore?: { sourceId: number; title: string } | null;
+  ideas?: string[] | null;
 }
 
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
@@ -126,6 +127,19 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
           ))}
         </ol>
       )}
+      {item.ideas && (
+        <section aria-labelledby={`ask-${item.id}-ideas`} className="space-y-sm rounded-sm border border-dashed border-default bg-canvas p-md">
+          <h4 id={`ask-${item.id}-ideas`} className={kicker}>General ideas, not from your library</h4>
+          {item.ideas.length > 0 ? (
+            <>
+              <ul className="list-disc space-y-xs pl-lg text-sm leading-relaxed text-ink-secondary">
+                {item.ideas.map(idea => <li key={idea}>{idea}</li>)}
+              </ul>
+              <p className="text-xs text-ink-tertiary">No source backs these. Treat them as things to think about, and check them before you use them.</p>
+            </>
+          ) : <p className="text-sm text-ink-tertiary">There were no general ideas to add this time.</p>}
+        </section>
+      )}
       {config.features.practice && item.answeredBy !== 'none' && (
         <p className="text-sm text-ink-secondary">
           {moved.length > 0
@@ -154,6 +168,8 @@ export default function AskPage() {
   const [freshId, setFreshId] = useState<number | null>(null);
   // Ask the next question without the earlier ones, so it is never read as a follow-up.
   const [newTopic, setNewTopic] = useState(false);
+  // Adds ideas from outside the three libraries, in a part of their own. A new topic switches it off.
+  const [ideas, setIdeas] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -180,7 +196,7 @@ export default function AskPage() {
     setAsking(true);
     setError('');
     try {
-      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, newTopic }) });
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, newTopic, ideas }) });
       const body = await res.json();
       if (!res.ok) return setError(body.error ?? 'That question could not be answered.');
       setHistory(h => [body, ...(h ?? [])]);
@@ -224,13 +240,18 @@ export default function AskPage() {
             {asking ? 'Preparing the answer…' : 'Ask'}
           </button>
           <label className="flex items-center gap-xs text-sm text-ink-secondary">
-            <input type="checkbox" checked={newTopic} onChange={e => setNewTopic(e.target.checked)} className="accent-teal" />
+            <input type="checkbox" checked={newTopic} onChange={e => { setNewTopic(e.target.checked); if (e.target.checked) setIdeas(false); }} className="accent-teal" />
             Start a new topic
           </label>
+          <button type="button" aria-pressed={ideas} onClick={() => setIdeas(on => !on)}
+            className={`press rounded-md border px-md py-xs text-sm ${ideas ? 'border-teal text-teal' : 'border-subtle text-ink-secondary'}`}>
+            General ideas: {ideas ? 'on' : 'off'}
+          </button>
           {error && <span role="alert" className="text-base text-rose">{error}</span>}
         </div>
         <p className="text-xs text-ink-tertiary">
           Ask remembers your last few questions from the past half hour, so you can follow up with “and what about…”. Tick “Start a new topic” to ask without them.
+          Turn on “General ideas” to also get ideas from outside your library, kept apart from the answer.
         </p>
       </form>
 

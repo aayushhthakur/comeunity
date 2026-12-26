@@ -17,6 +17,22 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: a button for general ideas
+
+| | Before | Now |
+|---|---|---|
+| Ideas from outside the three libraries | Not allowed, though some answers credited them to a source | Only when the student turns on **General ideas**, in a box of their own with no source numbers |
+| AI calls for one answer | – | One more when the button is on |
+
+- **The library answer can't change.** The ideas are asked for after it is finished, in a separate call that gets the question and the answer, not the passages.
+- **No figures or formulas.** The code drops any idea that holds one.
+- **The boundary stays.** If the material doesn't answer the question, Ask still declines, with the button on or off.
+- **Database:** migration `019_ask_ideas.sql` stores the ideas beside the answer, so they show in the history.
+- **Limit:** follow-ups don't see earlier general ideas, so "tell me more about the second idea" won't work.
+- **Limit:** an idea that names a company or states a fact in words is only discouraged by the instructions. The code can't spot it.
+- **Undo:** remove the button from `web/src/pages/Ask.tsx`. The column can stay.
+- **Code:** `generalIdeas` in `ask.ts`, `routes/ask.ts`, `web/src/pages/Ask.tsx`.
+
 ## 26 December 2026: the made-up answer check stops refusing good answers
 
 **Why.** On 20 questions put to the real library twice, the check wrongly refused 5 of the 34 answers Ask should have given. It objected 12 times: 10 were wrong, 2 debatable. Each time, the method it was asked about was already in the sources. The demo exam had shown no wrong refusals.
