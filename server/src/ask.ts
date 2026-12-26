@@ -197,9 +197,9 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
 // out from it, or may be the model's own knowledge with a source's number put on it.
 const figures = (text: string) => (text.replace(MARKER, ' ').match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(n => n.replace(/,/g, ''));
 const METHOD = /\b(formula|equation|rule of \d+|perpetuity|discount(ed)? (rate|cash)|npv|irr|cagr|divid(e|ed|ing) (it |that |this |them )?by|multipl(y|ied|ying)|minus|\d+ times)\b|[÷×=]/gi;
-// The ones that name a method outright. The rest, such as "multiply", are also plain words for
-// steps a passage may give in its own way.
-const NAMED = /^(formula|equation|rule of \d+|perpetuity|discount.*|npv|irr|cagr)$/;
+// The ones too plain to condemn an answer: a passage may list the same factors without saying
+// "multiply". Dividing or subtracting one thing from another is a method someone has to give.
+const PLAIN = /^(multipl.*|\d+ times|[×=])$/;
 const methods = (text: string) => (text.match(METHOD) ?? []).map(m => m.toLowerCase());
 // Everything the writer was given: the passages with their titles, the question and, for a
 // follow-up, the turns before it.
@@ -217,10 +217,18 @@ function newTo(answer: string, question: string, hits: RetrievalHit[], earlier: 
   return [...methods(answer).filter(m => !stated.has(m)), ...figures(answer).filter(n => !known.has(n))];
 }
 
-// Whether an answer the check still objects to after a rewrite is thrown away. The check is
-// often wrong about plain steps, so that takes a named method or a figure from nowhere.
-export const borrows = (answer: string, question: string, hits: RetrievalHit[], earlier: Turn[] = []) =>
-  newTo(answer, question, hits, earlier).some(v => NAMED.test(v) || /^\d[\d.]*$/.test(v));
+// What is left of an answer the check still objects to after a rewrite. The check is often
+// wrong, so only what the code can see for itself counts: a method nothing given names costs
+// the whole answer, and a figure from nowhere costs its sentence. '' when no sourced part is left.
+export function withoutBorrowed(answer: string, question: string, hits: RetrievalHit[], earlier: Turn[] = []): string {
+  const isFigure = (v: string) => /^\d[\d.]*$/.test(v);
+  const fresh = (text: string) => newTo(text, question, hits, earlier);
+  if (fresh(answer).some(v => !isFigure(v) && !PLAIN.test(v))) return '';
+  const kept = answer.split('\n\n')
+    .map(part => part.split(/(?<=[.!?]|[.!?]\s?\[[\d, ]+\])\s+(?!\[)/).filter(sentence => !fresh(sentence).some(isFigure)).join(' '))
+    .filter(Boolean).join('\n\n');
+  return kept.search(MARKER) >= 0 ? kept : '';
+}
 
 // Asks the model where each method and figure in an answer comes from. Returns those that
 // come from nowhere, or '' when there are none. The model often misses what a passage does
@@ -455,7 +463,9 @@ export async function ask(
           if (outside) {
             notes.push(`The answer used something no passage states: ${outside}.`);
             if (attempt < config.ask.writerAttempts) continue;
-            declined = borrows(result.answer, reading.question, hits, earlier);
+            const kept = withoutBorrowed(result.answer, reading.question, hits, earlier);
+            declined = !kept;
+            result = { ...result, answer: kept };
           }
           if (!declined) answeredBy = 'gemini';
         }

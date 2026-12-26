@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, borrows, needsCheck, searchesFor, statedIn } from '../src/ask';
+import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -203,11 +203,17 @@ describe('an answer that brings in something no passage states', () => {
     expect(statedIn('', texts)).toBe(false);
   });
 
-  it('throws an answer away only for a named method or a figure from nowhere', async () => {
-    const hits = [{ sourceTitle: 'Sizing', text: 'Count salons, chairs and hours open.' }] as any;
-    expect(borrows('Multiply salons by chairs by hours open [1].', 'Q', hits)).toBe(false);
-    expect(borrows('Use the growing perpetuity formula [1].', 'Q', hits)).toBe(true);
-    expect(borrows('Divide it by 28 percent for 12.5 [1].', 'Q', hits)).toBe(true);
+  it('throws an answer away only for a borrowed method, and drops a sentence with a figure from nowhere', async () => {
+    const sizing = [{ sourceTitle: 'Sizing', text: 'Count salons, chairs and hours open.' }] as any;
+    const steps = 'Multiply salons by chairs by hours open [1].';
+    expect(withoutBorrowed(steps, 'Q', sizing)).toBe(steps);
+    expect(withoutBorrowed('Use the growing perpetuity formula [1].', 'Q', sizing)).toBe('');
+    const fund = 'A fund wants 20 percent a year from a company growing 10 percent. What is the most it should pay?';
+    expect(withoutBorrowed('Pay five times the contribution: divide the annual contribution by the difference between the return and the growth rate (20% minus 10%) [1].', fund, sizing)).toBe('');
+    const breakEven = [{ sourceTitle: 'Break-even', text: 'Break-even volume equals fixed cost divided by contribution per unit. With 6 million and 30 per unit it is 200,000 units.' }] as any;
+    const rule = 'Break-even volume doubles, because it equals fixed cost divided by contribution per unit [1].';
+    expect(withoutBorrowed(`${rule} If fixed cost doubles to 12 million, it becomes 400,000 units [1].\n\nCheck demand first [1].`, 'What if fixed cost doubles?', breakEven)).toBe(`${rule}\n\nCheck demand first [1].`);
+    expect(withoutBorrowed('It becomes 400,000 units [1].', 'Q', breakEven)).toBe('');
     const chat = (async ({ system }: any) => system.startsWith('You check where')
       ? { items: [{ item: 'multiply by an unheard-of factor', quote: '' }] } : { answer: 'Multiply the zorp by the blick [1].', citations: [] }) as any;
     const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });

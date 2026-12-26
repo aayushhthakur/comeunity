@@ -17,7 +17,7 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 2. **Every quote must appear word for word in its passage.** If it doesn't, the passage's first sentence is shown instead. A student never sees a quote the source doesn't contain.
 3. **Sources are renumbered** in the order the answer uses them, one number per document, so two passages from the same note both show as `[1]`.
 4. **An answer that cites nothing doesn't count.** Ask asks once more, then says it doesn't have enough material.
-5. **A figure or formula must come from somewhere.** If the answer holds one that isn't in the passages, the question or, for a follow-up, the earlier turns, a second quick AI call looks for where it came from. The code then looks for it too, because the AI often misses what is there. If neither finds it, Ask writes the answer again without it. If the new answer still holds a named method or a figure from nowhere, Ask says it doesn't have enough material.
+5. **A figure or formula must come from somewhere.** If the answer holds one that isn't in the passages, the question or, for a follow-up, the earlier turns, a second quick AI call looks for where it came from. The code then looks for it too, because the AI often misses what is there. If neither finds it, Ask writes the answer again without it. If the new answer still borrows a method, Ask says it doesn't have enough material. If it only holds a figure from nowhere, that sentence is removed.
 
 ## When the AI can't write an answer
 

@@ -23,11 +23,12 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 | | Before | Now |
 |---|---|---|
-| The check objects to the rewritten answer too | The answer is refused | It is refused only if it holds a named method ("formula", "perpetuity", "rule of 72") or a figure that nothing Ask was given contains. Otherwise it is shown |
+| The check objects to the rewritten answer too | The answer is refused | A method nothing Ask was given names, such as "perpetuity" or "divided by": refused. A figure from nowhere: only its sentence is removed. Neither: shown |
 
 - **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
-- **Undo:** in `ask.ts`, set `declined` to true in place of the call to `borrows`.
-- **Code:** `borrows` and `newTo` in `ask.ts` (instructions `ask-v9.6`).
+- **Limit:** a correct figure the writer worked out itself can be removed too, so an answer may lose its worked example.
+- **Undo:** in `ask.ts`, set `declined` to true in place of the call to `withoutBorrowed`.
+- **Code:** `withoutBorrowed` and `newTo` in `ask.ts` (instructions `ask-v9.6`).
 
 ## 26 December 2026: a button for general ideas
 
