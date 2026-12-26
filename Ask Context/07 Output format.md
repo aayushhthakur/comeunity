@@ -17,7 +17,7 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 2. **Every quote must appear word for word in its passage.** If it doesn't, the passage's first sentence is shown instead. A student never sees a quote the source doesn't contain.
 3. **Sources are renumbered** in the order the answer uses them, one number per document, so two passages from the same note both show as `[1]`.
 4. **An answer that cites nothing doesn't count.** Ask asks once more, then says it doesn't have enough material.
-5. **A figure or formula must come from somewhere.** If the answer holds one that isn't in the passages, the question or, for a follow-up, the earlier turns, a second quick AI call looks for where it came from. The code then looks for it too, because the AI often misses what is there. If neither finds it, Ask writes the answer again without it, or says it doesn't have enough material.
+5. **A figure or formula must come from somewhere.** If the answer holds one that isn't in the passages, the question or, for a follow-up, the earlier turns, a second quick AI call looks for where it came from. The code then looks for it too, because the AI often misses what is there. If neither finds it, Ask writes the answer again without it. If the new answer still holds a named method or a figure from nowhere, Ask says it doesn't have enough material.
 
 ## When the AI can't write an answer
 
@@ -32,7 +32,7 @@ If the reply isn't in this shape, Ask asks once more (`ask.writerAttempts`, 2 tr
 - The answer, with each `[n]` turned into a coloured label naming the source's place: **Core curriculum** (grey), the professor's name (teal), **Your notes** (amber).
 - Under it, each source: its title, a link to the original if it has one, the professor's description of the material, the quoted sentence, and **Read the passage this came from**.
 - For a business situation, an offer: *"I have a similar case in my library: … Would you like to explore it?"* **Explore the case** opens it in place, from the problem and the facts to how it was solved. Notes meant for the interviewer are left out. A case's raw passage isn't shown under the sources, because it can hold those notes.
-- If the student turned on **General ideas**, a separate dashed box, *"General ideas, not from your library"*: up to 4 things to think about, with no source numbers. They are asked for after the answer is finished, so they can't change it, and any idea with a figure or formula is dropped. The button is off at first and goes off again with a new topic. When the material doesn't answer, there are no general ideas either.
+- If the student turned on **General ideas**, a separate dashed box, *"General ideas, not from your library"*: up to 4 things to think about, with no source numbers. They are asked for after the answer is finished, so they can't change it, and any idea with a formula, or a figure the student didn't give, is dropped. A question about what something means, or for an example, gets none. The button is off at first and goes off again with a new topic. When the material doesn't answer, there are no general ideas either.
 - Which sprint cards moved to *Ready to verify* because of the sources cited. Only passing a test in the Arena moves a card to *Done*.
 - A **Remove** button to take the answer out of the history.
 

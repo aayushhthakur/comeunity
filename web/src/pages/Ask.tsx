@@ -137,7 +137,7 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
               </ul>
               <p className="text-xs text-ink-tertiary">No source backs these. Treat them as things to think about, and check them before you use them.</p>
             </>
-          ) : <p className="text-sm text-ink-tertiary">There were no general ideas to add this time.</p>}
+          ) : <p className="text-sm text-ink-tertiary">No general ideas for this one. They suit questions about a business or a decision, not what something means.</p>}
         </section>
       )}
       {config.features.practice && item.answeredBy !== 'none' && (

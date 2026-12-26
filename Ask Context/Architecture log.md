@@ -17,6 +17,18 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: a rewritten answer is refused only for a real borrowing
+
+**Why.** In one demo exam run, a market-sizing answer was refused because it said to "multiply" factors its passage lists. The check objected twice in a row, both times wrongly.
+
+| | Before | Now |
+|---|---|---|
+| The check objects to the rewritten answer too | The answer is refused | It is refused only if it holds a named method ("formula", "perpetuity", "rule of 72") or a figure that nothing Ask was given contains. Otherwise it is shown |
+
+- **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
+- **Undo:** in `ask.ts`, set `declined` to true in place of the call to `borrows`.
+- **Code:** `borrows` and `newTo` in `ask.ts` (instructions `ask-v9.6`).
+
 ## 26 December 2026: a button for general ideas
 
 | | Before | Now |
@@ -25,7 +37,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | AI calls for one answer | – | One more when the button is on |
 
 - **The library answer can't change.** The ideas are asked for after it is finished, in a separate call that gets the question and the answer, not the passages.
-- **No figures or formulas.** The code drops any idea that holds one.
+- **No formulas or new figures.** The code drops any idea that holds a formula, or a figure the student didn't give.
+- **Not for every question.** A question about what something means, or for an example, gets none.
 - **The boundary stays.** If the material doesn't answer the question, Ask still declines, with the button on or off.
 - **Database:** migration `019_ask_ideas.sql` stores the ideas beside the answer, so they show in the history.
 - **Limit:** follow-ups don't see earlier general ideas, so "tell me more about the second idea" won't work.

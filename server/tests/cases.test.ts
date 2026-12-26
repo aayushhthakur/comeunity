@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn } from '../src/ask';
+import { ask, askHistory, askPrompt, borrows, needsCheck, searchesFor, statedIn } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -203,6 +203,17 @@ describe('an answer that brings in something no passage states', () => {
     expect(statedIn('', texts)).toBe(false);
   });
 
+  it('throws an answer away only for a named method or a figure from nowhere', async () => {
+    const hits = [{ sourceTitle: 'Sizing', text: 'Count salons, chairs and hours open.' }] as any;
+    expect(borrows('Multiply salons by chairs by hours open [1].', 'Q', hits)).toBe(false);
+    expect(borrows('Use the growing perpetuity formula [1].', 'Q', hits)).toBe(true);
+    expect(borrows('Divide it by 28 percent for 12.5 [1].', 'Q', hits)).toBe(true);
+    const chat = (async ({ system }: any) => system.startsWith('You check where')
+      ? { items: [{ item: 'multiply by an unheard-of factor', quote: '' }] } : { answer: 'Multiply the zorp by the blick [1].', citations: [] }) as any;
+    const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });
+    expect(result.answer).toContain('zorp');
+  });
+
   it('keeps an answer whose method the checker missed', async () => {
     let writes = 0;
     const chat = (async ({ system, user }: any) => {
@@ -258,6 +269,16 @@ describe('general ideas', () => {
     const many = Array.from('abcdef', c => `Consider option ${c}.`);
     const { result } = await run(true, { ideas: ['Margins are usually 20 percent.', 'Use the perpetuity formula.', 7, '', ...many] });
     expect(result.ideas).toEqual(many.slice(0, config.ask.maxIdeas));
+  });
+
+  it('keep a figure the student gave, and are not asked for on a definition', async () => {
+    const calls: string[] = [];
+    const chat = (async ({ system }: any) => { calls.push(system); return system.includes('ideas from general thinking') ? { ideas: ['Consider whether 30 percent is credible.', 'Consider 40 percent.'] } : LIBRARY; }) as any;
+    const go = (kind: string) => ask(db, 1, 'Can we win 30 percent of the market?', { embedder: localEmbedder, backup: null, chat, split: (async () => ({ searches: ['market share'], kind })) as any, newTopic: true, ideas: true });
+    expect((await go('judgement')).ideas).toEqual(['Consider whether 30 percent is credible.']);
+    calls.length = 0;
+    expect((await go('explain')).ideas).toEqual([]);
+    expect(calls).toHaveLength(1);
   });
 
   it('never stand in for an answer the material does not give', async () => {
