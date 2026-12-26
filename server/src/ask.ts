@@ -4,7 +4,7 @@ import { sentencesOf, type Chat } from './arena/generate';
 import { now } from './clock';
 import { chatJSON, chatModel, getEmbedder, llmConfigured, tokenize, type Embedder } from './llm';
 import { backupEmbedder } from './lake/backup';
-import { caseEssence, caseName, closestCase, caseSubject, isCase, isInterviewerGuide } from './lake/cases';
+import { caseEssence, caseName, caseQuote, closestCase, caseSubject, isCase, isInterviewerGuide } from './lake/cases';
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
@@ -28,7 +28,11 @@ export interface AskResult {
   // Ideas from general thinking, which no source backs. Null when the student did not ask for
   // them or the material did not answer; empty when there were none to add.
   ideas: string[] | null;
+  rating: Rating | null;
 }
+// What the student thought of an answer. Kept for people to read; Ask never uses it.
+export const REASONS = ['wrong', 'not_answered', 'too_general', 'wrong_case'] as const;
+export interface Rating { liked: boolean; reason: (typeof REASONS)[number] | null }
 
 // An earlier question and its answer, which a follow-up is read with.
 export interface Turn { id: number; question: string; answer: string }
@@ -573,7 +577,7 @@ export async function ask(
         JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
         prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches),
         JSON.stringify(earlier.map(t => t.id)), reading.question !== question ? reading.question : null, reading.kind);
-    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows, explore: offered(db, result.open), ideas };
+    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows, explore: offered(db, result.open), ideas, rating: null };
   })();
 }
 
@@ -588,18 +592,18 @@ export const withoutAssumed = (answer: string, said: string) => (STEADY.test(sai
 // read, not stored with it, so a link added to a source later still shows.
 function withOrigin(db: DB, citations: Citation[]): Citation[] {
   const origin = db.prepare(`
-    SELECT s.url, s.title, CASE WHEN s.lake = 'professor' THEN u.name END AS owner, CASE WHEN s.lake = 'professor' THEN s.description END AS about
+    SELECT s.url, s.title, s.body, CASE WHEN s.lake = 'professor' THEN u.name END AS owner, CASE WHEN s.lake = 'professor' THEN s.description END AS about
     FROM sources s JOIN users u ON u.id = s.user_id WHERE s.id = ?`);
   return citations.map(c => {
-    const found = origin.get(c.sourceId) as { url: string | null; title: string; owner: string | null; about: string | null } | undefined;
+    const found = origin.get(c.sourceId) as { url: string | null; title: string; body: string; owner: string | null; about: string | null } | undefined;
     // The current title, so a material the professor renamed shows its new name.
-    return { ...c, title: found?.title ?? c.title, owner: found?.owner ?? null, about: found?.about ?? null, url: found?.url && /^https?:\/\//i.test(found.url) ? found.url : null };
+    return { ...c, title: found?.title ?? c.title, quote: found && isCase(found.title) ? caseQuote(c.quote, found.body) : c.quote, owner: found?.owner ?? null, about: found?.about ?? null, url: found?.url && /^https?:\/\//i.test(found.url) ? found.url : null };
   });
 }
 
 export function askHistory(db: DB, userId: number): AskResult[] {
   return (db.prepare(`
-    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt, follows, case_id AS caseId, ideas
-    FROM asks WHERE user_id = ? ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, config.ask.historyLimit) as any[])
-    .map(({ caseId, ...r }) => ({ ...r, explore: offered(db, caseId), citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards), ideas: r.ideas ? JSON.parse(r.ideas) : null }));
+    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt, follows, case_id AS caseId, ideas, r.liked, r.reason
+    FROM asks LEFT JOIN ask_ratings r ON r.ask_id = asks.id WHERE asks.user_id = ? ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, config.ask.historyLimit) as any[])
+    .map(({ caseId, liked, reason, ...r }) => ({ ...r, rating: liked === null ? null : { liked: liked === 1, reason }, explore: offered(db, caseId), citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards), ideas: r.ideas ? JSON.parse(r.ideas) : null }));
 }

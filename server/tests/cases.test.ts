@@ -2,7 +2,7 @@ import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ask, askHistory, askPrompt, businessOf, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
-import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
+import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
 import { localEmbedder } from '../src/llm';
 import { resetToDemo, seedAll } from '../src/seed/seed';
@@ -38,6 +38,13 @@ describe('reading a case', () => {
     expect(isInterviewerGuide(GUIDE)).toBe(true);
     expect(caseName(TITLE)).toBe('Jam Maker, Falling Profit');
     expect(caseName('Original practice case 1. PROFITABILITY — Cinema')).toBe('PROFITABILITY — Cinema');
+  });
+
+  it('quotes a case without the labels of its file or the interviewer notes', () => {
+    const body = 'CASE-ID: X\nOPENING (read verbatim): Our client makes biscuits. Profit is falling.';
+    expect(caseQuote('24-26 (converted; own words) OPENING (read verbatim): Our client makes biscuits.', body)).toBe('Our client makes biscuits.');
+    expect(caseQuote('UNLOCKS ON: asks about stock', body)).toBe('Our client makes biscuits.');
+    expect(caseQuote('Older stock expired at the back.', body)).toBe('Older stock expired at the back.');
   });
 
   it('keeps what the case teaches, not its numbers or the interviewer notes', () => {
@@ -150,6 +157,12 @@ describe('a question about a business situation', () => {
       expect(prompts[0].system).toContain('None of the passages is a case close');
       expect(prompts[0].user).not.toContain('a case on');
     });
+  });
+
+  it('is never wiped by a demo reset once it holds documents of its own', async () => {
+    const before = db.prepare('SELECT COUNT(*) FROM sources').pluck().get();
+    await expect(resetToDemo(db, { embedder: localEmbedder, cachePath: null })).rejects.toThrow('not reset');
+    expect(db.prepare('SELECT COUNT(*) FROM sources').pluck().get()).toBe(before);
   });
 
   it('opens the case without the interviewer notes, with the solution marked', () => {

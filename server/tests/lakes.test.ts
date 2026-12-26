@@ -4,7 +4,7 @@ import { createApp } from '../src/app';
 import { config } from '@comeunity/shared';
 import { ask, askHistory, askPrompt, type Kind, KINDS, pickPassages, PROMPT_VERSION, recentTurns, searchesFor } from '../src/ask';
 import { fillBackup, reembed } from '../src/lake/reembed';
-import { ensureProfessor } from '../src/auth';
+import { createAccount, ensureProfessor } from '../src/auth';
 import { openDb, type DB } from '../src/db';
 import { localEmbedder } from '../src/llm';
 import { resetToDemo, seedAll } from '../src/seed/seed';
@@ -191,6 +191,33 @@ describe('ask', () => {
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
   });
 
+  it('keeps a rating with the answer, shows it to the admin without a name, and changes nothing else', async () => {
+    const [target] = (await student('GET', '/api/ask')).body.asks;
+    expect(target.rating).toBeNull();
+    const rate = (body: unknown, who = student, id = target.id) => who('PUT', `/api/ask/${id}/rating`, body);
+    expect((await rate({ liked: false, reason: 'too_general' })).body.rating).toEqual({ liked: false, reason: 'too_general' });
+    expect((await student('GET', '/api/ask')).body.asks[0]).toEqual({ ...target, rating: { liked: false, reason: 'too_general' } });
+    for (const bad of [{}, { liked: 'yes' }, { liked: true, reason: 'wrong' }, { liked: false, reason: 'rude' }]) expect((await rate(bad)).status).toBe(400);
+    expect((await rate({ liked: true }, professor)).status).toBe(403);
+    expect((await rate({ liked: true }, student, 999999)).status).toBe(404);
+    const other = client();
+    await other('POST', '/api/auth/sign-up', { name: 'Other', email: 'other@example.test', password: PASSWORD });
+    expect((await rate({ liked: true }, other)).status).toBe(404);
+
+    createAccount(db, { name: 'Admin', email: 'ratings-admin@example.test', password: PASSWORD, role: 'admin' });
+    const admin = client();
+    await admin('POST', '/api/auth/sign-in', { email: 'ratings-admin@example.test', password: PASSWORD });
+    const seen = (await admin('GET', '/api/admin/ratings')).body;
+    expect(seen.groups).toMatchObject([{ liked: 0, notHelpful: 1 }]);
+    expect(seen.rated).toMatchObject([{ id: target.id, question: target.question, liked: false, reason: 'too_general' }]);
+    expect(JSON.stringify(seen)).not.toMatch(/user|student_?name/i);
+    expect((await student('GET', '/api/admin/ratings')).status).toBe(403);
+
+    expect((await rate({ liked: null })).body.rating).toBeNull();
+    expect((await student('GET', '/api/ask')).body.asks[0].rating).toBeNull();
+    await rate({ liked: true });
+  });
+
   it('removes a past answer from the student\'s own history only, keeping what it did', async () => {
     const before = (await student('GET', '/api/ask')).body.asks;
     const target = before[0];
@@ -201,6 +228,7 @@ describe('ask', () => {
     expect(removed.body.asks.map((a: any) => a.id)).not.toContain(target.id);
     expect(removed.body.asks.length).toBe(before.length - 1);
     expect(db.prepare('SELECT 1 FROM ask_contexts WHERE ask_id = ?').get(target.id)).toBeUndefined();
+    expect(db.prepare('SELECT 1 FROM ask_ratings WHERE ask_id = ?').get(target.id)).toBeUndefined();
     expect((db.prepare('SELECT COUNT(*) AS n FROM source_reads WHERE user_id = 1').get() as { n: number }).n).toBe(reads);
     expect((await student('DELETE', `/api/ask/${target.id}`)).status).toBe(404);
   });

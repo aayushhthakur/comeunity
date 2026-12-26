@@ -45,6 +45,15 @@ export function caseEssence(body: string, max: number): string {
   return parts.map(([name, text]) => `${name}: ${cut(text, Math.floor(max / parts.length))}`).join('\n');
 }
 
+// A line quoted from a case, without the file's own labels ("OPENING (read verbatim):"). A
+// line meant for the interviewer gives way to the first sentence of the case's question.
+const LABEL_IN_QUOTE = new RegExp(`^.*\\b(?:${LABELS.join('|')})\\b[^:\\n]*:\\s*`);
+export function caseQuote(quote: string, body: string): string {
+  const plain = quote.replace(LABEL_IN_QUOTE, '').trim();
+  if (plain && !/UNLOCKS|\bHIDDEN\b|DETAIL:|\b([Ii]nterviewer|[Cc]andidate|verbatim)\b|^\W*F\d+\b/.test(plain)) return plain;
+  return (blocks(body).OPENING ?? '').replace(/\s+/g, ' ').match(/^.*?[.!?](?=\s|$)/)?.[0] ?? plain;
+}
+
 // "Profitability (cost side), FMCG (biscuits)": how close the case is to the student's situation.
 export function caseSubject(body: string): string {
   const b = blocks(body);
