@@ -35,6 +35,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 - **When no case is close,** the code adds "I don't have a case close to this in my library."
 - **Temperature 0 isn't enough by itself:** the searches still vary a little. The case stays the same because the choice tolerates it.
 - **Limit:** only facts about something being steady or flat are cut. "Since your costs are rising" would get through.
+- **Also fixed:** the check once accepted a quote about dividing by churn as proof of dividing by the required return, and a made-up valuation got through. The code now compares what is divided by what.
+- **Limit:** with no gym or courier case in the real library, a gym question can be offered a jewellery shop and a courier a steel maker. The answer says it has no case on the student's business. A higher cut-off would lose pickle.
 - **Also fixed:** "divided by churn" now counts as given when a passage "divides … by churn", which had wrongly refused a churn question. "Five times" now counts as a figure.
 - **Limit:** the gap between close and wrong is thin. The lowest close case scored 0.666 and the best wrong one 0.652, apart from one restaurant question that would get the biscuit maker at 0.679.
 - **Limit:** it uses the small model on this machine even when NVIDIA's is back, because 0.66 means nothing for another model. Without it, the writer chooses as before.

@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { ask, askHistory, askPrompt, businessOf, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -234,6 +234,19 @@ describe('an answer that brings in something no passage states', () => {
     expect(needsCheck('Lifetime value is contribution divided by annual churn [1].', 'Q', churn)).toBe(false);
     expect(needsCheck('Pay the contribution divided by the required return [1].', 'Q', churn)).toBe(true);
     expect(needsCheck('Contribution divided by churn makes it worth five times that [1].', 'Q', churn)).toBe(true);
+  });
+
+  it('objects to a division by something else, even when the checker quotes a real one', async () => {
+    const real = 'divides annual contribution per customer by annual churn';
+    const chat = (async ({ system }: any) => system.startsWith('You check where')
+      ? { items: [{ item: 'lifetime value', quote: real }] } : { answer: 'The value is 77 of contribution divided by the zorp return [1].', citations: [] }) as any;
+    const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });
+    expect(result.answeredBy).toBe('none');
+  });
+
+  it('judges a case by the kind of business, not the problem', () => {
+    expect(businessOf('food sauce company profitability falling despite revenue growth')).toBe('food sauce company profitability');
+    expect(businessOf('food business profitability, restaurant or packaged food maker')).toContain('restaurant');
   });
 
   it('cuts a clause that gives the student a fact from the case', () => {
