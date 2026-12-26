@@ -13,7 +13,7 @@ if (!existsSync(path)) throw new Error(`No database at ${path}`);
 const db = openDb(path);
 db.pragma('wal_checkpoint(TRUNCATE)');
 if (!given) {
-  const saved = `${path}.before-recut-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const saved = `${path.replace(/\.db$/, '')}-before-recut-${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
   copyFileSync(path, saved);
   console.log(`Saved a copy at ${saved}`);
 }

@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:4100' },
+    proxy: { '/api': 'http://127.0.0.1:4100' },
     // A GitHub Codespace serves the demo from a *.app.github.dev address, which Vite blocks by default.
     allowedHosts: ['.app.github.dev'],
   },

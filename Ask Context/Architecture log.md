@@ -17,6 +17,18 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 26 December 2026: the app is private to this machine, and library copies stay out of git
+
+| | Before | Now |
+|---|---|---|
+| Who can reach the API (port 4100) | Any device on the same network | Only this machine |
+| Name of the copy that `npm run recut` saves | `comeunity.db.before-recut-<time>`, which git didn't ignore | `comeunity-before-recut-<time>.db`, which it does. Copies with the old name are ignored too |
+
+How Ask stores, finds and uses material hasn't changed.
+
+- **Limit:** a phone or another computer can't use the app until it is hosted somewhere.
+- **Undo:** remove `host` from `server` in `shared/src/config.ts` and from `listen` in `server/src/index.ts`.
+
 ## 25 December 2026: a writing model that works, and a check on borrowed formulas
 
 | | Before | Now |

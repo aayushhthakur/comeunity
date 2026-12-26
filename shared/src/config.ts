@@ -7,6 +7,8 @@ export const config = {
   features: { practice: false as boolean },
   server: {
     port: 4100,
+    // Only this machine can connect: other devices on the network can't reach the API.
+    host: '127.0.0.1',
   },
   users: {
     // Reserved system owner of the generic lake.
