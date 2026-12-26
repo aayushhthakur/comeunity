@@ -89,7 +89,7 @@ export const KINDS = {
   example: 'It asks for an example. Give a concrete one from the passages: a worked number, a named case or a scenario. A passage that works through numbers is an example.',
   case: `It asks about a business situation: the student's own, or a company's. Coach the student through it the way a good case partner would; do not report a case back to them. Write three short parts.
 "thinking": how to think about it. Name the sides to look at, such as revenue and costs, and break each into what could be behind the problem or what could improve it, whichever the student asked for, as ideas to check ("this could be…", "or it could be…"). Every idea is one the passages give, put in terms of this business; never add a cause or an ingredient of your own. Cite the framework or case each idea comes from.
-"lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. If no case is on the student's own product or company, begin by saying so. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, leave this part empty.
+"lesson": what the closest case teaches: what that company was really trying to solve, what the cause or answer turned out to be, and why the same thing could apply here. Begin by naming it, as told above. Give the idea, not the workings: at most two figures, and only if the point is lost without them. If no case is close, leave this part empty.
 "checkFirst": one sentence on what to check first, and why.
 The student can open the case to read the rest, so never retell it.`,
   judgement: 'It asks whether or when to do something. Open with the deciding condition, when the answer is yes and when it is no, then give the reasoning.',
@@ -112,8 +112,11 @@ const DECLINE = `Answer only the question asked. If the passages fully answer on
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
 const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Only a passage marked "a case" is a case. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-When there is no case on the student's own product or company, always say so in a few words and name the closest you have, in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." Speak of "my library", never of "the passages".
+Name the case by the kind of business it is on. If that is the student's own kind of business, say "The closest case I have is on [the business in the case]." If it is another kind, say so in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." A case's facts are not the student's. Never say that the student's sales, costs, prices or customers did something unless the question says so: write "in that case, sales were steady", or ask the student to check ("if your sales are steady…").
+Speak of "my library", never of "the passages".
 Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
+
+const NO_CLOSE_CASE = 'I don\'t have a case close to this in my library.';
 
 // A framework's worked example, or the student's own question, is not a case.
 const NO_CASE = '\nNone of the passages is a case close to the question. Leave "lesson" empty, name no case, and set "openCase" to null.';
@@ -508,6 +511,8 @@ export async function ask(
     }
   }
   if (near && answeredBy === 'gemini') result = { ...result, open: near };
+  // Said by the code, so the student always knows where the library stops.
+  if (near === null && answeredBy === 'gemini') result = { ...result, answer: `${result.answer}\n\n${NO_CLOSE_CASE}` };
   // Only beside an answer the material gave: what it does not cover is still declined.
   let ideas: string[] | null = null;
   if (deps.ideas && chat && answeredBy === 'gemini') {

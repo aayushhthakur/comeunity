@@ -30,6 +30,10 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 **Tested on this machine, sending nothing out:** 36 wordings of business questions against the 184 real cases. A close case came first in 9 of 10 pickle wordings, against 1 of 10 when judged by passages. All 12 other real-library wordings with a matching case got a close one.
 
+**Tested with the writing model, on demo material plus three invented cases:** five business questions, 4 times each, got the same case every time. Two with no close case were offered none. The demo exam scored 47 and 49 of 62, about the same as before. In 4 of the 20 answers the writer gave the case's facts to the student ("since your sales are steady"). The instructions now forbid that, but that change hasn't been tested yet.
+
+- **When no case is close,** the code adds "I don't have a case close to this in my library."
+- **Temperature 0 isn't enough by itself:** the searches still vary a little. The case stays the same because the choice tolerates it.
 - **Limit:** the gap between close and wrong is thin. The lowest close case scored 0.666 and the best wrong one 0.652, apart from one restaurant question that would get the biscuit maker at 0.679.
 - **Limit:** it uses the small model on this machine even when NVIDIA's is back, because 0.66 means nothing for another model. Without it, the writer chooses as before.
 - **Undo:** pass `undefined` as `near` in `ask.ts`.
@@ -45,6 +49,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 **Demo exam on `ask-v9.6`: 50 and 48 of 62**, about the same as before (47, 49 and 44 on `ask-v9.5`). Nothing was wrongly declined. Four test questions were asked 6 times each: the two that should be answered always were, and the two that should be declined always were.
 
+- **Not gone:** outside the exam, one churn question was still wrongly refused 1 time in 5, on this version and the next. The check took headings for facts.
 - **Limit:** a borrowed step in plain words, with no new figure, is now shown after one rewrite.
 - **Limit:** a passage that says "divides" doesn't count as giving "divided by", so a good answer that repeats those words after a rewrite is refused.
 - **Examples aren't cut,** because the rest leans on the figures: one with a figure from nowhere is refused.

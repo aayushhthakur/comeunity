@@ -146,6 +146,7 @@ describe('a question about a business situation', () => {
       const result = await ask(db, 1, 'How do I grow my law firm?', { ...embedded, backup, split: law, chat });
       expect(result.explore).toBeNull();
       expect(result.answer).not.toContain('jam maker');
+      expect(result.answer).toMatch(/I don't have a case close to this in my library\.$/);
       expect(prompts[0].system).toContain('None of the passages is a case close');
       expect(prompts[0].user).not.toContain('a case on');
     });
