@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, needsCheck, searchesFor } from '../src/ask';
+import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -156,7 +156,7 @@ describe('an answer that brings in something no passage states', () => {
   const run = (second: string) => {
     const users: string[] = [];
     const chat = (async ({ system, user }: any) => {
-      if (system.startsWith('You check an answer')) return { supported: !/72/.test(user.split('Answer: ')[1].split('\n')[0]), outside: 'the rule of 72' };
+      if (system.startsWith('You check where')) return { items: /72/.test(user.split('Answer: ')[1].split('\n')[0]) ? [{ item: 'the rule of 72', quote: '' }] : [] };
       users.push(user);
       return { answer: users.length === 1 ? 'Divide 72 by the growth rate: about 2.6 years [1].' : second, citations: [] };
     }) as any;
@@ -183,9 +183,41 @@ describe('an answer that brings in something no passage states', () => {
     expect(needsCheck('Pay 9 at most [1].', 'Q', hits)).toBe(true);
   });
 
+  it('leaves alone a method or figure the writer was given', () => {
+    const hits = [{ sourceTitle: 'CB-A16-015 Lift Maker', text: 'Profit is revenue minus cost. Sales grew 40 times.' }] as any;
+    expect(needsCheck('Profit is revenue minus cost, and sales grew 40 times [1].', 'Q', hits)).toBe(false);
+    expect(needsCheck('CB-A16-015 is close to this [1].', 'Q', hits)).toBe(false);
+    expect(needsCheck('Sales grew 50 times [1].', 'Q', hits)).toBe(true);
+    expect(needsCheck('The fee was 240 [1].', 'Q', hits)).toBe(true);
+    expect(needsCheck('The fee was 240 [1].', 'Q', hits, [{ id: 1, question: 'Why?', answer: 'It lost 240 [1].' }])).toBe(false);
+  });
+
+  it('does not take the checker at its word when the passages state the method', () => {
+    const texts = ['Q', 'Profit is revenue minus cost.\nVolume grew 28 percent.'];
+    expect(statedIn('profit = revenue minus cost', texts)).toBe(true);
+    expect(statedIn('revenue minus cost', texts)).toBe(true);
+    expect(statedIn('cost minus revenue as profit', texts)).toBe(true);
+    expect(statedIn('the rule of 72', texts)).toBe(false);
+    expect(statedIn('growing perpetuity formula', texts)).toBe(false);
+    expect(statedIn('volume divided by 28 percent', texts)).toBe(false);
+    expect(statedIn('', texts)).toBe(false);
+  });
+
+  it('keeps an answer whose method the checker missed', async () => {
+    let writes = 0;
+    const chat = (async ({ system, user }: any) => {
+      if (system.startsWith('You check where')) return { items: [{ item: /\[1\] (.{40})/.exec(user)![1], quote: '' }] };
+      writes++;
+      return { answer: 'It takes 99 years [1].', citations: [] };
+    }) as any;
+    const result = await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true });
+    expect(writes).toBe(1);
+    expect(result.answer).toContain('99');
+  });
+
   it('is kept when the check itself fails', async () => {
     const chat = (async ({ system }: any) => {
-      if (system.startsWith('You check an answer')) throw new Error('timed out');
+      if (system.startsWith('You check where')) throw new Error('timed out');
       return { answer: 'It takes 99 years [1].', citations: [] };
     }) as any;
     expect((await ask(db, 1, QUESTION, { embedder: localEmbedder, backup: null, chat, split: null, newTopic: true })).answer).toContain('99');
