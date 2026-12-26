@@ -154,11 +154,11 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
   }, [kind]);
 
   const resetDemo = async () => {
-    if (!window.confirm('Reset to the demo state? Everything the demo student has done since the last reset is deleted.')) return;
+    if (!window.confirm('Reset to the demo state? This deletes every document, note and answer and puts the demo data back. Sign-ins are kept.')) return;
     setResetting(true);
     const res = await fetch('/api/admin/demo-reset', { method: 'POST', headers: { 'X-ComeUnity-Confirm': 'demo-reset' } }).catch(() => null);
     setResetting(false);
-    if (!res?.ok) return setError('The reset did not run.');
+    if (!res?.ok) return setError((await res?.json().catch(() => null))?.error ?? 'The reset did not run.');
     onReset ? onReset() : await load();
   };
 

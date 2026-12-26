@@ -25,6 +25,7 @@ Each answer has **Liked this answer?** and **Not helpful**. The second can take 
 - **The admin page has an "Ask ratings" tab:** counts by version and kind of question, then the answers, unhelpful ones first. A percentage appears only after 20 ratings.
 - **Privacy:** the admin sees the question and answer, not the student's name. The student is told so. Taking a rating back, or removing the answer, deletes it.
 - **Case quotes:** the file's labels, such as "OPENING (read verbatim)", no longer show in a quote, in past answers too.
+- **Also fixed:** the admin page's "Reset to demo state" button, `npm run demo:reset` and `npm run seed:reset` would have deleted a real library. They now refuse once the core curriculum holds anything but the starter primers.
 - **Database:** migration `020_ask_ratings.sql`, a new table.
 - **Undo:** remove `RateAnswer` from `web/src/pages/Ask.tsx`. The table can stay.
 - **Code:** `routes/ask.ts`, `routes/admin.ts`, `caseQuote` in `lake/cases.ts`, `web/src/pages/AskRatings.tsx`.

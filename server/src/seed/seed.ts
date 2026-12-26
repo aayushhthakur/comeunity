@@ -40,8 +40,14 @@ export function isSeeded(db: DB): boolean {
   return Boolean(db.prepare('SELECT 1 FROM users WHERE id = ?').get(DEMO));
 }
 
+// Whether someone has put documents of their own in the core curriculum. The demo's holds
+// only primers, so anything else there is a real library.
+export const hasOwnLibrary = (db: DB) => Boolean(db.prepare(`SELECT 1 FROM sources WHERE lake = 'generic' AND type != 'primer' LIMIT 1`).get());
+export const OWN_LIBRARY = 'This library holds documents of your own, so it was not reset. A reset is only for the demo: it deletes every document, note and answer.';
+
 // Empties every table in place, so a running server sees the reset without a restart.
 export function wipe(db: DB) {
+  if (hasOwnLibrary(db)) throw new Error(OWN_LIBRARY);
   const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations'`).all() as { name: string }[]).map(t => t.name);
   db.pragma('foreign_keys = OFF');
   try {

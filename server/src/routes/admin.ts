@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createAccount, validateSignUp } from '../auth';
 import type { DB } from '../db';
-import { resetToDemo } from '../seed/seed';
+import { hasOwnLibrary, OWN_LIBRARY, resetToDemo } from '../seed/seed';
 
 const STATUSES = ['approved', 'needs_review', 'rejected'];
 
@@ -116,6 +116,7 @@ export function adminRoutes(db: DB) {
   // from triggering this with a plain cross-site form post.
   router.post('/demo-reset', async (req, res, next) => {
     if (req.get('X-ComeUnity-Confirm') !== 'demo-reset') return res.status(400).json({ error: 'confirmation header missing' });
+    if (hasOwnLibrary(db)) return res.status(409).json({ error: OWN_LIBRARY });
     try {
       res.json({ ok: true, seed: await resetToDemo(db) });
     } catch (err) {

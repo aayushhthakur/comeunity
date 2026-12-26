@@ -159,6 +159,12 @@ describe('a question about a business situation', () => {
     });
   });
 
+  it('is never wiped by a demo reset once it holds documents of its own', async () => {
+    const before = db.prepare('SELECT COUNT(*) FROM sources').pluck().get();
+    await expect(resetToDemo(db, { embedder: localEmbedder, cachePath: null })).rejects.toThrow('not reset');
+    expect(db.prepare('SELECT COUNT(*) FROM sources').pluck().get()).toBe(before);
+  });
+
   it('opens the case without the interviewer notes, with the solution marked', () => {
     const view = caseView(db, jam)!;
     expect(view.sections.map(s => [s.name, s.solution])).toEqual([
