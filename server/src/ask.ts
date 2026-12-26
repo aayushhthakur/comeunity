@@ -198,11 +198,18 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
 
 // A figure or formula in the answer that nothing the writer was given holds may be worked
 // out from it, or may be the model's own knowledge with a source's number put on it.
-const figures = (text: string) => (text.replace(MARKER, ' ').match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(n => n.replace(/,/g, ''));
+// "Five times" is a figure too.
+const COUNTS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const TIMES = new RegExp(`\\b(${COUNTS.join('|')})(?= times\\b)`, 'gi');
+const figures = (text: string) => (text.replace(MARKER, ' ').replace(TIMES, w => String(COUNTS.indexOf(w.toLowerCase()) + 2)).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(n => n.replace(/,/g, ''));
 const METHOD = /\b(formula|equation|rule of \d+|perpetuity|discount(ed)? (rate|cash)|npv|irr|cagr|divid(e|ed|ing) (it |that |this |them )?by|multipl(y|ied|ying)|minus|\d+ times)\b|[÷×=]/gi;
 // The ones too plain to condemn an answer: a passage may list the same factors without saying
 // "multiply". Dividing or subtracting one thing from another is a method someone has to give.
 const PLAIN = /^(multipl.*|\d+ times|[×=])$/;
+// What each division in a text divides by: the telling words that follow "by". A passage that
+// "divides contribution by annual churn" gives the method of an answer "divided by churn".
+const DIVISION = /\bdivid(?:e|es|ed|ing)\b[^.!?\n]{0,80}?\bby\s+((?:[^\s.!?]+\s*){1,4})/gi;
+const divisors = (text: string) => [...text.replace(MARKER, ' ').matchAll(DIVISION)].map(m => [...terms(m[1])].filter(w => /[a-z]/.test(w) && !w.startsWith('percent')));
 const methods = (text: string) => (text.match(METHOD) ?? []).map(m => m.toLowerCase());
 // Everything the writer was given: the passages with their titles, the question and, for a
 // follow-up, the turns before it.
@@ -217,7 +224,10 @@ export function needsCheck(answer: string, question: string, hits: RetrievalHit[
 function newTo(answer: string, question: string, hits: RetrievalHit[], earlier: Turn[]): string[] {
   const given = givenTo(question, hits, earlier).join('\n');
   const [known, stated] = [new Set(figures(given)), new Set(methods(given))];
-  return [...methods(answer).filter(m => !stated.has(m)), ...figures(answer).filter(n => !known.has(n))];
+  const divided = new Set(divisors(given).flat());
+  const ways = divisors(answer);
+  const backed = ways.length > 0 && ways.every(by => by.some(w => divided.has(w)));
+  return [...methods(answer).filter(m => !stated.has(m) && !(backed && m.startsWith('divid'))), ...figures(answer).filter(n => !known.has(n))];
 }
 
 // What is left of an answer the check still objects to after a rewrite. The check is often
@@ -510,6 +520,9 @@ export async function ask(
       }
     }
   }
+  if (onCase && answeredBy === 'gemini') {
+    result = { ...result, answer: withoutAssumed(result.answer, [reading.question, question, ...earlier.map(t => t.question)].join('\n')) };
+  }
   if (near && answeredBy === 'gemini') result = { ...result, open: near };
   // Said by the code, so the student always knows where the library stops.
   if (near === null && answeredBy === 'gemini') result = { ...result, answer: `${result.answer}\n\n${NO_CLOSE_CASE}` };
@@ -555,6 +568,13 @@ export async function ask(
     return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows, explore: offered(db, result.open), ideas };
   })();
 }
+
+// "Since your sales are steady, …" in an answer to someone who never said so: the writer took
+// it from the case. The instructions forbid it but do not stop it, so the clause is cut.
+const STEADY = /\b(steady|stable|flat|unchanged|constant|not moved|n't moved)\b/i;
+const ASSUMED = /(^|\n|[.!?](?:\s?\[[\d, ]+\])?\s+)(?:Since|Because|As|Given that|With)\b([^,.!?\n]*),\s*(\S)/g;
+export const withoutAssumed = (answer: string, said: string) => (STEADY.test(said) ? answer
+  : answer.replace(ASSUMED, (all, before, clause, next) => (STEADY.test(clause) && !/\b(that|the|this) (case|company)\b/i.test(clause) ? before + next.toUpperCase() : all)));
 
 // Whose each cited source is and where its original lives. Looked up when an answer is
 // read, not stored with it, so a link added to a source later still shows.

@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn, withoutBorrowed } from '../src/ask';
+import { ask, askHistory, askPrompt, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -227,6 +227,23 @@ describe('an answer that brings in something no passage states', () => {
     expect(needsCheck('Sales grew 50 times [1].', 'Q', hits)).toBe(true);
     expect(needsCheck('The fee was 240 [1].', 'Q', hits)).toBe(true);
     expect(needsCheck('The fee was 240 [1].', 'Q', hits, [{ id: 1, question: 'Why?', answer: 'It lost 240 [1].' }])).toBe(false);
+  });
+
+  it('knows a division by what it divides by, and a count in words as a figure', () => {
+    const churn = [{ sourceTitle: 'Lifetime value', text: 'A simple version divides annual contribution per customer by annual churn.' }] as any;
+    expect(needsCheck('Lifetime value is contribution divided by annual churn [1].', 'Q', churn)).toBe(false);
+    expect(needsCheck('Pay the contribution divided by the required return [1].', 'Q', churn)).toBe(true);
+    expect(needsCheck('Contribution divided by churn makes it worth five times that [1].', 'Q', churn)).toBe(true);
+  });
+
+  it('cuts a clause that gives the student a fact from the case', () => {
+    const said = 'How can I increase profit?';
+    expect(withoutAssumed('Look around. Since your sales are steady, look at cost [1].', said)).toBe('Look around. Look at cost [1].');
+    expect(withoutAssumed('Look around [1].\n\nBecause fuel prices are flat, check routes.', said)).toBe('Look around [1].\n\nCheck routes.');
+    const kept = 'Since sales in that case were steady, cost was the cause.';
+    expect(withoutAssumed(kept, said)).toBe(kept);
+    expect(withoutAssumed('Since your sales are steady, look at cost.', 'My sales are flat. Why is profit down?')).toContain('Since your sales');
+    expect(withoutAssumed('Since costs matter, check them.', said)).toBe('Since costs matter, check them.');
   });
 
   it('does not take the checker at its word when the passages state the method', () => {
