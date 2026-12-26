@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ask, askHistory, askPrompt, businessOf, needsCheck, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { ask, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -270,6 +270,18 @@ describe('an answer that brings in something no passage states', () => {
     expect(withoutAssumed(kept, said)).toBe(kept);
     expect(withoutAssumed('Since your sales are steady, look at cost.', 'My sales are flat. Why is profit down?')).toContain('Since your sales');
     expect(withoutAssumed('Since costs matter, check them.', said)).toBe('Since costs matter, check them.');
+  });
+
+  it('tells the writer when the student only asked how to do better', () => {
+    expect(onlyWantsMore('How can I increase the profit of my jam company?')).toBe(true);
+    expect(onlyWantsMore('Profit fell 20 percent. How can I improve it?')).toBe(false);
+    expect(onlyWantsMore('We are losing money. How do we grow?')).toBe(false);
+    expect(onlyWantsMore('Why is profit down?')).toBe(false);
+    const hit = { lake: 'generic', sourceTitle: 'Tree', text: 'Profit is revenue minus cost.' } as any;
+    const told = (q: string, earlier: any[] = [], kind: any = 'case') => askPrompt(q, [hit], earlier, kind).user.includes('has not said that anything fell');
+    expect(told('How can I increase the profit of my jam company?')).toBe(true);
+    expect(told('How can I increase it?', [{ id: 1, question: 'Why did my profit fall?', answer: 'A' }])).toBe(false);
+    expect(told('How can I increase profit?', [], 'how-to')).toBe(false);
   });
 
   it('does not take the checker at its word when the passages state the method', () => {

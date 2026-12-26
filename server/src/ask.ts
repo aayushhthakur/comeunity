@@ -82,7 +82,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v10';
+export const PROMPT_VERSION = 'ask-v11';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -125,6 +125,13 @@ const NO_CLOSE_CASE = 'I don\'t have a case close to this in my library.';
 // A framework's worked example, or the student's own question, is not a case.
 const NO_CASE = '\nNone of the passages is a case close to the question. Leave "lesson" empty, name no case, and set "openCase" to null.';
 
+// Someone who asks how to increase profit has not said that it fell, though the cases found
+// are mostly about a fall. Judged on the student's own words, earlier questions included.
+const WANTS_MORE = /\b(increas\w*|improv\w*|grow\w*|rais(?:e|ing)|boost\w*|maximi[sz]\w*|higher|more (?:profit\w*|money|sales|revenue|customers))\b/i;
+const WENT_DOWN = /\b(fall\w*|fell|declin\w*|drop\w*|decreas\w*|down|shrink\w*|shrank|shrunk|los(?:e|es|ing|s|ses|t)|worse\w*|slump\w*|slip\w*|plung\w*|erod\w*|lower|less|struggl\w*|squeez\w*)\b/i;
+export const onlyWantsMore = (said: string) => WANTS_MORE.test(said) && !WENT_DOWN.test(said);
+const ONLY_MORE = `The student asks how to do better and has not said that anything fell or went wrong. Write about what could raise it ("one way to raise your profit could be…"), not about what caused a fall. Never write "your profit decline", "why your profit fell" or "your problem". When a case is about a fall, say that the fall was that company's, then say what its answer suggests for doing better.`;
+
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
     system: `You answer an MBA student's question using only the numbered passages given.
@@ -142,7 +149,7 @@ ${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_C
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { ${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
-    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}${kind === 'case' && onlyWantsMore([question, ...earlier.map(t => t.question)].join('\n')) ? `\n${ONLY_MORE}` : ''}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
 
