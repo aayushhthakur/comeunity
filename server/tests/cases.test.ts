@@ -285,6 +285,18 @@ describe('an answer that brings in something no passage states', () => {
     expect(told('How can I increase profit?', [], 'how-to')).toBe(false);
   });
 
+  it('sorts the question again after a failure, and keeps a case\'s facts apart even unsorted', async () => {
+    let calls = 0;
+    const flaky = (async () => { if (++calls === 1) throw new Error('timed out'); return { kind: 'case', searches: ['jam profit'] }; }) as any;
+    expect((await searchesFor('Why is my jam profit down?', flaky)).kind).toBe('case');
+    expect(calls).toBe(2);
+    const failed = await searchesFor('Q', (async () => { throw new Error('timed out'); }) as any);
+    expect(failed).toMatchObject({ kind: null, searches: ['Q'], failed: 'timed out' });
+    const hit = (sourceTitle: string) => ({ lake: 'generic', sourceTitle, text: 'Sales are flat.' }) as any;
+    expect(askPrompt('Q', [hit(TITLE)]).system).toContain("A case's facts are not the student's");
+    expect(askPrompt('Q', [hit('Pricing')]).system).not.toContain("A case's facts are not the student's");
+  });
+
   it('does not take the checker at its word when the passages state the method', () => {
     const texts = ['Q', 'Profit is revenue minus cost.\nVolume grew 28 percent.'];
     expect(statedIn('profit = revenue minus cost', texts)).toBe(true);
