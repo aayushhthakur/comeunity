@@ -82,7 +82,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v10';
+export const PROMPT_VERSION = 'ask-v11';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -100,12 +100,13 @@ The student can open the case to read the rest, so never retell it.`,
 } as const;
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
+const GENERAL = 'how to increase profitability: revenue side and cost side';
 const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes, practice or mistakes ("What did I get wrong in my practice?" is "explain").
 For a "case" question, ignore what was said about the number of searches and return exactly ${config.ask.caseSearches}, from the closest to the most general, so that a near case is found when there is no exact one:
 1. the same company or product and its problem ("bakery profit falling");
 2. the same kind of business ("food business profitability, restaurant or packaged food maker");
 3. the wider sector ("consumer goods company profitability");
-4. the problem in general, as a framework ("how to increase profitability: revenue side and cost side").`;
+4. the problem in general, as a framework ("${GENERAL}").`;
 
 // The earlier questions and answers, oldest first, as the models see them.
 const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA: ${t.answer}`).join('\n\n');
@@ -113,10 +114,12 @@ const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA:
 // When the passages do not answer, for every kind but a case.
 const DECLINE = `Answer only the question asked. If the passages fully answer one part of it but not another, answer the part they cover, then say in one last sentence which part the student's material does not cover. If they answer no part of it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never open with what the passages lack and then go on to other material.`;
 
+const NOT_THEIRS = `A case's facts are not the student's. Never say that the student's sales, costs, prices or customers did something unless the question says so: write "in that case, sales were steady", or ask the student to check ("if your sales are steady…").`;
+
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
 const WIDEN = `The passages were found by searching from the closest match outwards: the same company or product, then the same kind of business, then the wider sector, then the problem in general. Only a passage marked "a case" is a case. Use the closest that truly fits, and general frameworks for the way of thinking. Ignore a passage about an unrelated business, however it was found.
-Name the case by the kind of business it is on. If that is the student's own kind of business, say "The closest case I have is on [the business in the case]." If it is another kind, say so in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." A case's facts are not the student's. Never say that the student's sales, costs, prices or customers did something unless the question says so: write "in that case, sales were steady", or ask the student to check ("if your sales are steady…").
+Name the case by the kind of business it is on. If that is the student's own kind of business, say "The closest case I have is on [the business in the case]." If it is another kind, say so in this pattern: "I don't have a case on [their business], but [the case you were given] faced something close." ${NOT_THEIRS}
 Speak of "my library", never of "the passages".
 Leave all three parts empty only when the passages do not cover even the general problem, or when the question needs a figure or a current fact they do not give.`;
 
@@ -124,6 +127,13 @@ const NO_CLOSE_CASE = 'I don\'t have a case close to this in my library.';
 
 // A framework's worked example, or the student's own question, is not a case.
 const NO_CASE = '\nNone of the passages is a case close to the question. Leave "lesson" empty, name no case, and set "openCase" to null.';
+
+// Someone who asks how to increase profit has not said that it fell, though the cases found
+// are mostly about a fall. Judged on the student's own words, earlier questions included.
+const WANTS_MORE = /\b(increas\w*|improv\w*|grow\w*|rais(?:e|ing)|boost\w*|maximi[sz]\w*|higher|more (?:profit\w*|money|sales|revenue|customers))\b/i;
+const WENT_DOWN = /\b(fall\w*|fell|declin\w*|drop\w*|decreas\w*|down|shrink\w*|shrank|shrunk|los(?:e|es|ing|s|ses|t)|worse\w*|slump\w*|slip\w*|plung\w*|erod\w*|lower|less|struggl\w*|squeez\w*|stuck|stagna\w*|flat|negative|unprofitable|burning|below|problems?)\b/i;
+export const onlyWantsMore = (said: string) => WANTS_MORE.test(said) && !WENT_DOWN.test(said);
+const ONLY_MORE = `The student asks how to do better and has not said that anything fell or went wrong. Write about what could raise it ("one way to raise your profit could be…"), not about what caused a fall. Never write "your profit decline", "your profit gap", "why your profit fell", "which side moved" or "your problem". For what to check first, name the one thing in this business most worth looking at, such as a price, a waste or an empty seat, and say why it could raise the figure asked about. When a case is about a fall, say that the fall was that company's, then say what its answer suggests for doing better.`;
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   return {
@@ -138,11 +148,11 @@ When the student asks about something they saved or wrote, answer from that mate
 When two passages disagree, say so, give each side with its source, and say what the difference depends on if the passages tell you. Never leave out the side that disagrees with the core curriculum.
 A figure from a case, video or article belongs to that source and its date. Say "in this case" or name the source, give the year if the passage does, and never present it as the company's position today. Copy figures and units exactly. Do not calculate a new figure unless the passages give every input, and then show the sum.
 Never repeat notes meant for a case interviewer, such as "UNLOCKS ON" or "HIDDEN". If a passage marks a figure as illustrative, say so.
-${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_CASE) : DECLINE}${kind ? `
+${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_CASE) : DECLINE + (hits.some(h => isCase(h.sourceTitle)) ? `\n${NOT_THEIRS}` : '')}${kind ? `
 This question: ${KINDS[kind]}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
 Return JSON: { ${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
-    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
+    user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}${kind === 'case' && onlyWantsMore([question, ...earlier.map(t => t.question)].join('\n')) ? `\n${ONLY_MORE}` : ''}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
 
@@ -349,17 +359,26 @@ Return JSON: { "followUp": boolean, "question": string, "kind": string, "searche
 // A question about several things gets one search per thing, so the thing with the most
 // matching passages can't take every slot, and a follow-up is rewritten to stand on its
 // own, so "which of those four is riskiest?" finds the Ansoff matrix. The quick model
-// writes the searches and says what kind of question it is; if it fails or is slow, the
-// question itself is the one search, of no particular kind.
+// writes the searches and says what kind of question it is; if it fails or is slow twice, the
+// question itself is the one search, and only a question plainly about the student's or a
+// client's business has a kind: as a "case", so another company's facts stay apart from theirs. That one
+// is searched for in general too, as its own words alone often find nothing close enough.
+const OWN = /\b(my|our|we|clients?)\b/i;
+const BUSINESS = /\b(profit\w*|revenue|sales|margins?|costs?|losses|losing|customers|market share|company|business|shop|store|firm|startup|factory|restaurant|bakery)\b/i;
+const STUDY = /\b(notes?|practi[cs]\w*|class|lectures?|professor|feedback|interview\w*|mistakes?|define|definition|calculate)\b/i;
+export const aboutBusiness = (question: string) => OWN.test(question) && BUSINESS.test(question) && !STUDY.test(question);
+
 export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null; failed?: string }> {
   const asked = { searches: [question], followUp: false, question, kind: null };
   if (!split) return asked;
   try {
-    const out = await split<{ searches?: unknown; followUp?: unknown; question?: unknown; kind?: unknown }>({
+    const sort = () => split<{ searches?: unknown; followUp?: unknown; question?: unknown; kind?: unknown }>({
       system: earlier.length ? SPLIT_FOLLOW_UP : SPLIT,
       user: earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\nNew question: ${question}` : question,
       fast: true, steady: true, timeoutMs: config.ask.splitTimeoutMs,
     });
+    // Once more if it fails: unsorted, a business situation is answered without its own rules.
+    const out = await sort().catch(sort);
     const searches = (Array.isArray(out?.searches) ? out.searches : [])
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
       .map(s => s.trim().slice(0, config.ask.maxQuestionChars));
@@ -370,7 +389,8 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
     return { searches: [...new Set(searches)].slice(0, kind === 'case' ? config.ask.caseSearches : config.ask.maxSearches), followUp, question: rewritten, kind };
   } catch (err) {
-    return { ...asked, failed: (err as Error).message };
+    const failed = (err as Error).message;
+    return aboutBusiness(question) ? { ...asked, searches: [question, GENERAL], kind: 'case', failed } : { ...asked, failed };
   }
 }
 
@@ -482,7 +502,7 @@ export async function ask(
   // The question itself and the search for the same kind of business, which each miss what
   // the other catches. Without the model on this machine the writer chooses, as before.
   const near = onCase && chat && backup
-    ? await closestCase(db, [reading.question, businessOf(searches[1] ?? searches[0])], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
+    ? await closestCase(db, reading.failed ? [reading.question] : [reading.question, businessOf(searches[1] ?? searches[0])], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
     : undefined;
   const hits = chat ? withEssence(db, onCase ? pickPassages(kept, config.ask.casePassages, config.ask.caseMaxPerSource) : pickPassages(kept), onCase, near) : kept[0];
   // Every passage retrieval returned, best score first, for the log.
