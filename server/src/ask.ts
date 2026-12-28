@@ -201,6 +201,9 @@ export function recentTurns(db: DB, userId: number, libraries: Library[] = LIBRA
   });
 }
 
+// The reader never sees "the passages": to them, those are their sources.
+export const inTheirWords = (answer: string) => answer.replace(/\b(T|t)he (?:(?:given|numbered|provided) )?passages\b/g, (_, t) => (t === 'T' ? 'Your sources' : 'your sources'));
+
 async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, earlier: Turn[], kind: Kind | null, outside = '') {
   const prompt = askPrompt(question, hits, earlier, kind);
   // Told what it brought in from outside the passages the first time, when it did.
@@ -242,7 +245,7 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
     const kept = [...new Set((run.match(/\d+/g) ?? []).map(n => renumber.get(Number(n))).filter((n): n is number => n !== undefined))].sort((x, y) => x - y);
     return kept.length ? `[${kept.join(', ')}]` : '';
   });
-  return { answer: merged.replace(/\s+([.,;])/g, '$1').trim(), cited, unfound, declined: false, open: out.openCase === null ? null : taught?.sourceId ?? null };
+  return { answer: inTheirWords(merged.replace(/\s+([.,;])/g, '$1').trim()), cited, unfound, declined: false, open: out.openCase === null ? null : taught?.sourceId ?? null };
 }
 
 // A figure or formula in the answer that nothing the writer was given holds may be worked

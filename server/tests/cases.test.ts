@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, recentTurns, searchesFor, statedIn, withNamed, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, inTheirWords, needsCheck, onlyWantsMore, recentTurns, searchesFor, statedIn, withNamed, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -175,6 +175,11 @@ describe('a question about a business situation', () => {
     expect((await ask(db, 1, 'What are zebra barriers?', { ...embedded, split, chat: copied, libraries: ['generic'] })).answeredBy).toBe('gemini');
     // A check that fails leaves the answer alone.
     expect((await run(undefined, ['generic'])).answeredBy).toBe('gemini');
+  });
+
+  it('calls what it read the reader\'s sources, not passages', () => {
+    expect(inTheirWords('Cost is the floor [1]. The passages do not cover the ceiling.')).toBe('Cost is the floor [1]. Your sources do not cover the ceiling.');
+    expect(inTheirWords('The passage of time matters.')).toBe('The passage of time matters.');
   });
 
   it('says beside the question that a business in the student\'s notes is not theirs', () => {
