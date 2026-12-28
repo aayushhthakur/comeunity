@@ -23,27 +23,27 @@ import DayControl from './components/DayControl';
 import Landing from './pages/Landing';
 import SignInPage from './pages/SignIn';
 import Home, { type Role } from './pages/Home';
-import { AuthProvider, useAuth } from './auth';
+import { AuthProvider, ROLE_LABEL, useAuth } from './auth';
 
-// Everything but Feed, Ask, Library and Professors is hidden from students in the first version.
+// Everything but Feed, Ask, Library and Experts is hidden from students in the first version.
 const { practice } = config.features;
 const PRACTICE = practice ? ['student'] : [];
 
 // Brain games and Progress are still the ported StratEdge pages on stub data. Every other screen is wired to the API.
 // `roles` lists who sees a tab. The generic lake is the admin's alone: a student reaches it only
 // through Ask and the Arena. Course material is where a professor adds to their own lake, and
-// Professors is where a student subscribes to one and reads it.
+// Experts is where a student subscribes to one and reads it.
 const TABS = [
   // The feed is the student's home screen.
   { id: '/', label: 'Feed', icon: Rss, roles: ['student'] },
   { id: '/ask', label: 'Ask', icon: MessageCircle, roles: ['student'] },
   { id: '/library', label: 'Library', icon: Library, roles: ['student'] },
-  { id: '/professors', label: 'Professors', icon: GraduationCap, roles: ['student'] },
+  { id: '/experts', label: 'Experts', icon: GraduationCap, roles: ['student'] },
   { id: '/sprint', label: 'Sprint board', icon: Columns, roles: PRACTICE },
   { id: '/arena', label: 'Arena', icon: Swords, roles: PRACTICE },
   { id: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
   { id: '/lake', label: 'Lake', icon: Database, roles: ['admin'] },
-  { id: '/professor', label: 'Course material', icon: GraduationCap, roles: ['professor'] },
+  { id: '/expert', label: 'Your material', icon: GraduationCap, roles: ['professor'] },
   { id: '/games', label: 'Brain games', icon: Gamepad2, roles: PRACTICE },
   { id: '/progress', label: 'Progress', icon: BarChart3, roles: PRACTICE },
   { id: '/graph', label: 'Graph', icon: Network, roles: PRACTICE },
@@ -78,7 +78,7 @@ function Shell() {
   const leave = async () => { await signOut(); setEntered(false); navigate('/'); };
   const account = (
     <div className="ml-auto flex items-center gap-md text-base text-ink-secondary">
-      <span>{user.name}{user.role !== 'student' && <span className="ml-sm rounded-sm border border-subtle px-sm py-[1px] font-mono text-xs text-ink-tertiary">{user.role}</span>}</span>
+      <span>{user.name}{user.role !== 'student' && <span className="ml-sm rounded-sm border border-subtle px-sm py-[1px] font-mono text-xs text-ink-tertiary">{ROLE_LABEL[user.role]}</span>}</span>
       {user.role === 'student' && user.onboarded && (
         <Link to="/preferences" aria-label="Preferences" title="Preferences" className="hover:text-teal"><Settings2 size={16} /></Link>
       )}
@@ -103,7 +103,7 @@ function Shell() {
 
   const isStudent = user.role === 'student';
   const tabs = TABS.filter(t => t.roles.includes(user.role));
-  const home = user.role === 'admin' ? '/admin' : user.role === 'professor' ? '/professor' : '/';
+  const home = user.role === 'admin' ? '/admin' : user.role === 'professor' ? '/expert' : '/';
   const active = tabs.find(t => t.id !== '/' && location.pathname.startsWith(t.id))?.id ?? (location.pathname === '/' ? home : '');
 
   return (
@@ -117,8 +117,8 @@ function Shell() {
       <main className="mx-auto max-w-content px-xl py-xl">
         {user.role === 'professor' ? (
           <Routes>
-            <Route path="/professor" element={<ProfessorPage />} />
-            <Route path="*" element={<Navigate to="/professor" replace />} />
+            <Route path="/expert" element={<ProfessorPage />} />
+            <Route path="*" element={<Navigate to="/expert" replace />} />
           </Routes>
         ) : user.role === 'admin' ? (
           <Routes key={refreshKey}>
@@ -133,8 +133,8 @@ function Shell() {
             <Route path="/preferences" element={<OnboardingPage />} />
             <Route path="/ask" element={<AskPage />} />
             <Route path="/library" element={<LibraryPage />} />
-            <Route path="/professors" element={<ProfessorsPage />} />
-            <Route path="/professors/:id" element={<ProfessorMaterialsPage />} />
+            <Route path="/experts" element={<ProfessorsPage />} />
+            <Route path="/experts/:id" element={<ProfessorMaterialsPage />} />
             {practice && (
               <>
                 <Route path="/sprint" element={<SprintPage />} />

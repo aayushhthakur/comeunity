@@ -147,7 +147,7 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
 // database seeded before the professor lake existed.
 export async function seedProfessorLake(db: DB, opts: { embedder?: Embedder; cache?: LakeCache; now?: number } = {}) {
   if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(PROFESSOR)) return false;
-  db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)').run(PROFESSOR, PROFESSOR, 'Demo Professor', 'professor');
+  db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)').run(PROFESSOR, PROFESSOR, 'Demo Expert', 'professor');
   await ingestSource(db, {
     userId: PROFESSOR, lake: 'professor', type: 'slides',
     title: 'Lecture 6: Setting a price (synthetic)', text: demoProfessorText(),
@@ -160,7 +160,7 @@ export async function seedProfessorLake(db: DB, opts: { embedder?: Embedder; cac
 function seedUsers(db: DB) {
   const insert = db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)');
   insert.run(LAKE, LAKE, 'Generic lake', 'system');
-  insert.run(DEMO, DEMO, 'Demo Student', 'student');
+  insert.run(DEMO, DEMO, 'Demo User', 'student');
   db.prepare('INSERT INTO app_clock (user_id, day_offset) VALUES (?, 0)').run(DEMO);
   // The demo student arrives with interests chosen, so onboarding is already done.
   const at = new Date().toISOString();

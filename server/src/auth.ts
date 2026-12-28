@@ -94,7 +94,7 @@ export function ensureProfessor(db: DB, env: NodeJS.ProcessEnv = process.env) {
     db.prepare(`INSERT INTO accounts (user_id, email, password_hash, role, created_at) VALUES (?, ?, ?, 'professor', ?)`)
       .run(seeded, email, hashPassword(password), new Date().toISOString());
   } else {
-    createAccount(db, { name: env.PROFESSOR_NAME?.trim() || 'Professor', email, password, role: 'professor' });
+    createAccount(db, { name: env.PROFESSOR_NAME?.trim() || 'Expert', email, password, role: 'professor' });
   }
   return email;
 }
@@ -163,7 +163,7 @@ export const requireUser = (_req: Request, res: Response, next: NextFunction) =>
 
 export const requireStudent = (_req: Request, res: Response, next: NextFunction) => {
   if (!res.locals.user) return res.status(401).json({ error: 'Sign in first.' });
-  if (res.locals.studentId === undefined) return res.status(403).json({ error: 'This is for students.' });
+  if (res.locals.studentId === undefined) return res.status(403).json({ error: 'This is for users.' });
   next();
 };
 
@@ -175,7 +175,7 @@ export const requireAdmin = (_req: Request, res: Response, next: NextFunction) =
 
 export const requireProfessor = (_req: Request, res: Response, next: NextFunction) => {
   if (!res.locals.user) return res.status(401).json({ error: 'Sign in first.' });
-  if (res.locals.professorId === undefined) return res.status(403).json({ error: 'This is for professors.' });
+  if (res.locals.professorId === undefined) return res.status(403).json({ error: 'This is for experts.' });
   next();
 };
 

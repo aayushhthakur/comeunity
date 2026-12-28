@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { professorName } from '@/lib/professor';
 
 interface Tag { skillId: string; relevance: number }
 interface Professor { id: number; name: string; materials: number; subscribed: boolean; expertise: string[]; topics: string[] }
@@ -40,12 +39,12 @@ function SubscribeButton({ professor, onChange }: { professor: Professor; onChan
     setSaving(false);
     if (!body) return;
     onChange(body.professor);
-    if (professor.subscribed) toast.success(`Unsubscribed from ${professorName(professor.name)}`, { description: 'What you added to your library stays there.' });
-    else toast.success(`Subscribed to ${professorName(professor.name)}`);
+    if (professor.subscribed) toast.success(`Unsubscribed from ${professor.name}`, { description: 'What you added to your library stays there.' });
+    else toast.success(`Subscribed to ${professor.name}`);
   };
   return (
     <button type="button" onClick={toggle} disabled={saving} className={professor.subscribed ? secondary : primary}
-      aria-label={`${professor.subscribed ? 'Unsubscribe from' : 'Subscribe to'} ${professorName(professor.name)}`}>
+      aria-label={`${professor.subscribed ? 'Unsubscribe from' : 'Subscribe to'} ${professor.name}`}>
       {professor.subscribed ? 'Unsubscribe' : 'Subscribe'}
     </button>
   );
@@ -67,29 +66,29 @@ export default function ProfessorsPage() {
     setSaving(false);
     if (!body) return;
     setProfessors(body.professors);
-    toast.success('Subscribed to every professor');
+    toast.success('Subscribed to every expert');
   };
 
   if (error) return <p className="text-rose">{error}</p>;
-  if (!professors) return <p className="text-ink-tertiary">Loading professors…</p>;
+  if (!professors) return <p className="text-ink-tertiary">Loading experts…</p>;
 
   return (
     <section className="space-y-xl">
       <header className="space-y-sm border-b border-subtle pb-lg">
-        <h1 className="font-serif text-3xl">Professors</h1>
+        <h1 className="font-serif text-3xl">Experts</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Subscribe to a professor to read their notes and materials, and Ask will use them in your answers. Add the ones you want to your library, and each appears in your feed too.
+          Subscribe to an expert to read their notes and materials, and Ask will use them in your answers. Add the ones you want to your library, and each appears in your feed too.
         </p>
         {professors.length > 1 && professors.some(p => !p.subscribed) && (
           <button type="button" onClick={subscribeToAll} disabled={saving} className={secondary}>Subscribe to all {professors.length}</button>
         )}
       </header>
-      {professors.length === 0 && <p className="text-ink-tertiary">No professors have joined yet.</p>}
+      {professors.length === 0 && <p className="text-ink-tertiary">No experts have joined yet.</p>}
       <div className="grid gap-md md:grid-cols-2">
         {professors.map(p => (
           <article key={p.id} className="flex flex-col gap-md rounded-lg border border-subtle bg-surface p-lg">
             <div className="flex-1 space-y-xs">
-              <h2 className="font-serif text-xl">{professorName(p.name)}</h2>
+              <h2 className="font-serif text-xl">{p.name}</h2>
               <p className="font-mono text-xs text-ink-tertiary">
                 {p.materials ? plural(p.materials, 'material') : 'Nothing shared yet'}{p.subscribed && <span className="text-teal"> · Subscribed</span>}
               </p>
@@ -97,7 +96,7 @@ export default function ProfessorsPage() {
               {p.topics.length > 0 && <p className="text-base text-ink-secondary">{p.expertise.length > 0 && 'Materials on '}{p.topics.join(' · ')}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-sm">
-              {p.subscribed && <Link to={`/professors/${p.id}`} className={primary}>Open materials</Link>}
+              {p.subscribed && <Link to={`/experts/${p.id}`} className={primary}>Open materials</Link>}
               <SubscribeButton professor={p} onChange={next => setProfessors(list => list && list.map(x => (x.id === next.id ? next : x)))} />
             </div>
           </article>
@@ -144,7 +143,7 @@ export function ProfessorMaterialsPage() {
     toast.success('Added to your library and your feed', { description: m.title, action: { label: 'Open the feed', onClick: () => navigate('/') } });
   };
 
-  const back = <Link to="/professors" className="inline-flex items-center gap-xs text-base text-ink-secondary hover:text-teal"><ArrowLeft size={14} />All professors</Link>;
+  const back = <Link to="/experts" className="inline-flex items-center gap-xs text-base text-ink-secondary hover:text-teal"><ArrowLeft size={14} />All experts</Link>;
   if (error) return <section className="space-y-md">{back}<p role="alert" className="text-md text-ink-secondary">{error}</p></section>;
   if (!shelf) return <p className="text-ink-tertiary">Loading materials…</p>;
 
@@ -169,11 +168,11 @@ export function ProfessorMaterialsPage() {
         {back}
         <div className="flex flex-wrap items-end justify-between gap-md">
           <div className="space-y-xs">
-            <h1 className="font-serif text-3xl">{professorName(professor.name)}</h1>
+            <h1 className="font-serif text-3xl">{professor.name}</h1>
             {professor.expertise.length > 0 && <p className="break-words text-base text-ink-secondary">{professor.expertise.join(' · ')}</p>}
             <p className="font-mono text-xs text-ink-tertiary">{plural(professor.materials, 'material')}</p>
           </div>
-          <SubscribeButton professor={professor} onChange={next => { if (!next.subscribed) navigate('/professors'); }} />
+          <SubscribeButton professor={professor} onChange={next => { if (!next.subscribed) navigate('/experts'); }} />
         </div>
       </header>
 
@@ -204,7 +203,7 @@ export function ProfessorMaterialsPage() {
             <article className="space-y-lg p-xl pt-2xl">
               <SheetHeader className="space-y-sm border-b border-subtle pb-md text-left">
                 <SheetTitle className="font-serif text-2xl font-normal text-ink-primary">{reading.title}</SheetTitle>
-                <SheetDescription className="text-base text-ink-secondary">{professorName(professor.name)}{reading.description && ` · ${reading.description}`}</SheetDescription>
+                <SheetDescription className="text-base text-ink-secondary">{professor.name}{reading.description && ` · ${reading.description}`}</SheetDescription>
                 {about(reading)}
               </SheetHeader>
               <div className="flex flex-wrap items-center gap-md">
