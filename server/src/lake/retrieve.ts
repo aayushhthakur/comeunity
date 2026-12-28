@@ -3,6 +3,7 @@ import type { DB } from '../db';
 import { getEmbedder, localEmbed, localEmbedder, refusedBy, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { contextOf, readable } from './chunk';
+import { IN_USE } from './record';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -74,7 +75,7 @@ export async function retrieve(
            c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel,
            c.section, c.start_at AS start, c.end_at AS end, c.section_start AS sectionStart, c.section_end AS sectionEnd
     FROM chunks c JOIN sources s ON s.id = c.source_id JOIN users u ON u.id = c.user_id
-    WHERE s.review_status != 'rejected' AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
+    WHERE ${IN_USE} AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
 
   const tagStmt = db.prepare(`
     SELECT t.skill_id AS skillId, t.relevance, k.domain

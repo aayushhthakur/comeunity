@@ -1,6 +1,7 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import type { Embedder } from '../llm';
+import { IN_USE } from './record';
 import { cosine } from './vector';
 
 // A casebook case is stored as one document of plain "LABEL:" lines. Some blocks are written
@@ -100,7 +101,7 @@ export interface CaseView { sourceId: number; title: string; subject: string; se
 
 // The case as a student reads it: the solution is marked, so a page for practice can keep it closed.
 export function caseView(db: DB, sourceId: number): CaseView | null {
-  const source = db.prepare(`SELECT title, body FROM sources WHERE id = ? AND review_status != 'rejected'`).get(sourceId) as { title: string; body: string } | undefined;
+  const source = db.prepare(`SELECT title, body FROM sources s WHERE id = ? AND ${IN_USE}`).get(sourceId) as { title: string; body: string } | undefined;
   if (!source || !isCase(source.title)) return null;
   const b = blocks(source.body);
   const facts = readFacts(b.FACTS, b.HIDDEN);
@@ -124,7 +125,7 @@ const labels = new WeakMap<DB, Map<string, number[]>>();
 // name, type and industry. Always with the model on this machine: ask.caseMinScore means
 // nothing for another one.
 export async function closestCase(db: DB, wordings: string[], backup: Embedder): Promise<number | null> {
-  const rows = (db.prepare(`SELECT id, title, body FROM sources WHERE lake = 'generic' AND review_status != 'rejected' ORDER BY id`)
+  const rows = (db.prepare(`SELECT id, title, body FROM sources s WHERE lake = 'generic' AND ${IN_USE} ORDER BY id`)
     .all() as { id: number; title: string; body: string }[]).filter(r => isCase(r.title))
     .map(r => ({ id: r.id, label: [caseName(r.title), caseSubject(r.body)].filter(Boolean).join('. ') }));
   if (!rows.length) return null;

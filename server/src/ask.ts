@@ -5,6 +5,7 @@ import { now } from './clock';
 import { chatJSON, chatModel, getEmbedder, llmConfigured, tokenize, type Embedder } from './llm';
 import { backupEmbedder } from './lake/backup';
 import { caseEssence, caseName, caseQuote, closestCase, caseSubject, isCase, isInterviewerGuide } from './lake/cases';
+import { IN_USE } from './lake/record';
 import { retrieve, type RetrievalHit } from './lake/retrieve';
 import { matchCitedSources } from './sprint/match';
 
@@ -441,7 +442,7 @@ function openingOf(db: DB, sourceId: number, hits: RetrievalHit[]): RetrievalHit
 // Looked up when an answer is read, so a case that was removed is no longer offered.
 function offered(db: DB, caseId: number | null): AskResult['explore'] {
   if (caseId === null) return null;
-  const title = db.prepare(`SELECT title FROM sources WHERE id = ? AND review_status != 'rejected'`).pluck().get(caseId) as string | undefined;
+  const title = db.prepare(`SELECT title FROM sources s WHERE id = ? AND ${IN_USE}`).pluck().get(caseId) as string | undefined;
   return title ? { sourceId: caseId, title: caseName(title) } : null;
 }
 

@@ -160,7 +160,8 @@ auto-generated captions).
   spread by expected score on a difficulty 3 question, weakest skill first, and how many
   students are below the ready line (`batch.readyScore`). Students below the line on
   `batch.atRiskSkills` or more skills are listed. 30 of the 31 students are synthetic.
-- **Admin** (`/admin`): review the question bank and primers (approve, reject, send back
+- **Admin** (`/admin`): review the documents of the core curriculum and record where each came
+  from, list every student account (counts only, not what they saved or asked), review the question bank and primers (approve, reject, send back
   to review, filter by skill, bulk-approve), a coverage table of approved questions by
   skill and difficulty, and a read-only list of questions written from captures. Those
   are asked only of the student whose capture they came from and cannot be promoted to
@@ -397,12 +398,19 @@ after the Ansoff matrix was answered about market entry modes.
 
 ## Adding material to the core curriculum
 
-`npm run lake:import -- <folder>` adds every markdown file in a folder to the core
-curriculum (the generic lake), through the same store-and-tag pipeline as a capture. Each
-file starts with front-matter giving a `title:` and, optionally, a `skill:` id. It works on
-`lake.importParallel` documents at a time, skips a title that is already there (so a run
-that stops can be run again), and marks everything for admin review. The case-interviewer
-skill was imported this way into the live database from `server/data/imports/` (not
+`npm run lake:import -- <folder>` adds every markdown file in a folder to the waiting area of
+the core curriculum (the generic lake). Each file starts with front-matter: a `title:` and,
+optionally, a `skill:` id and the source record, which is `author:`, `permission:` (`own`,
+`granted` or `open`), `permission_note:` (which licence, or who agreed), `url:` and
+`review_by:` (YYYY-MM-DD). A title that is already there is skipped, and a mistake in one file
+stops the run before anything is added.
+
+Only the text is stored. Ask can't see the document, and nothing in it is sent to a model,
+until the admin approves it at Admin → Documents. Approving runs the same store-and-tag
+pipeline as a capture. It needs the author and the permission first. Documents stored before
+the waiting area existed stay in use until someone reviews them.
+
+The case-interviewer skill was imported into the live database from `server/data/imports/` (not
 committed); a copy of the database from before the import is kept as
 `server/data/comeunity-before-casebooks.db`.
 
