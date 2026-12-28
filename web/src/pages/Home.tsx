@@ -151,7 +151,7 @@ function Sources() {
     <section id="community" className="mx-auto grid max-w-6xl items-center gap-16 px-6 py-32 sm:px-10 md:grid-cols-[1.1fr_1fr]">
       <div>
         <p className={eyebrow} style={{ color: DIM }}>The community</p>
-        <h2 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] font-light leading-[1.05] tracking-[-0.03em]">One batch.<br />Three kinds of knowing.</h2>
+        <h2 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] font-light leading-[1.05] tracking-[-0.03em]">Three libraries.<br />You choose.</h2>
         <ul className="mt-12" onMouseLeave={() => setHeld(false)}>
           {SOURCES.map((s, i) => (
             <li
@@ -186,9 +186,9 @@ const FIGURES = [
 ];
 
 const ROLES: { role: Role; icon: LucideIcon; name: string; line: string }[] = [
-  { role: 'student', icon: UserRound, name: 'User', line: config.features.practice ? 'Keep what you study, ask questions, and get tested on what you can actually do.' : 'Keep what you study, and ask questions about it.' },
-  { role: 'professor', icon: GraduationCap, name: 'Expert', line: 'Add your material. Your subscribers can read it, and answers cite it under your name.' },
-  { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core curriculum and the question bank before they reach the batch.' },
+  { role: 'student', icon: UserRound, name: 'User', line: 'Build your library, choose your experts, and decide where each answer comes from.' },
+  { role: 'professor', icon: GraduationCap, name: 'Expert', line: 'Share what you know. Subscribers can read it, and answers cite it under your name.' },
+  { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core library before it reaches anyone.' },
 ];
 
 interface Props {
@@ -234,7 +234,7 @@ export default function Home({ user, onContinue, onChoose }: Props) {
             className="mt-5 max-w-sm text-2xl font-light leading-snug tracking-[-0.01em]"
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.2, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
-            Nobody gets placement-ready alone
+            Ask a library you trust
           </motion.p>
           <motion.div className="mt-9 flex flex-wrap gap-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 0.9 }}>
             {user
@@ -250,8 +250,8 @@ export default function Home({ user, onContinue, onChoose }: Props) {
 
       <section className="mx-auto max-w-6xl px-6 py-32 sm:px-10">
         <p className="max-w-4xl text-[clamp(1.5rem,3.2vw,2.5rem)] font-light leading-[1.2] tracking-[-0.02em]">
-          ComeUnity turns a batch into a study group that never loses its notes: what the experts taught,
-          what each user found, and what everyone has to know, <span style={{ color: DIM }}>{config.features.practice ? 'kept in one place and tested, not just read.' : 'kept in one place, ready to ask.'}</span>
+          Your answers come from a reviewed core, the experts you choose and your own notes. You set the boundary.{' '}
+          <span style={{ color: DIM }}>AI only finds and arranges what is already there.</span>
         </p>
       </section>
 
