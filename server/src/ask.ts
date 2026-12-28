@@ -53,7 +53,7 @@ const readBy = (hit: RetrievalHit) => hit.context ?? hit.text;
 const NOTHING = 'I don\'t have enough material to answer that. Nothing in the core curriculum, the experts you subscribe to or your own notes covers it yet. Try other words, subscribe to an expert who covers it, or capture something on it.';
 
 const nothingIn = (libraries: Library[]) => (libraries.length === LIBRARIES.length ? NOTHING
-  : `I don't have enough material to answer that. You limited this question to ${libraries.map(l => LIBRARY_NAME[l]).join(' and ')}, and nothing there covers it. Try other words, or switch on another library.`);
+  : `I don't have enough material to answer that. You limited this question to ${libraries.map(l => LIBRARY_NAME[l]).join(' and ')}, and I couldn't find anything there that covers it. Try other words, or switch on another library.`);
 
 // Words that say nothing about what a question is about.
 const FILLER = new Set(`about above after again all also any been before being below between both but can could did do does doing down each few
@@ -95,7 +95,7 @@ const ORIGIN: Record<RetrievalHit['lake'], string> = { generic: 'core curriculum
 
 // Logged with every answer. Change it whenever the prompt changes, so the evaluation
 // runs and the logs show which prompt an answer came from.
-export const PROMPT_VERSION = 'ask-v12';
+export const PROMPT_VERSION = 'ask-v13';
 
 // The kinds of question the quick model sorts a question into, each with a line for the
 // writer on the shape of a good answer to it.
@@ -127,7 +127,7 @@ const conversation = (earlier: Turn[]) => earlier.map(t => `Q: ${t.question}\nA:
 // When the passages do not answer, for every kind but a case.
 const DECLINE = `Answer only the question asked. If the passages fully answer one part of it but not another, answer the part they cover, then say in one last sentence which part the student's material does not cover. If they answer no part of it, return an empty answer: that includes passages on a related topic that do not give what the question needs, such as the figure, calculation or method it asks for. Never answer a different question instead, and never open with what the passages lack and then go on to other material.`;
 
-const NOT_THEIRS = `A case's facts are not the student's. Never say that the student's sales, costs, prices or customers did something unless the question says so: write "in that case, sales were steady", or ask the student to check ("if your sales are steady…").`;
+const NOT_THEIRS = `A case's facts are not the student's. Never say that the student's sales, costs, prices or customers did something unless the question says so: write "in that case, sales were steady", or ask the student to check ("if your sales are steady…"). The same goes for any other company a passage describes, such as one the student visited or read about: say whose it was ("the maker in your note").`;
 
 // A business situation is answered from the closest material there is, and declined only when
 // not even the general problem is covered.
@@ -185,10 +185,13 @@ const LEFT_OUT = '(left out: it used a library that is switched off now)';
 export function recentTurns(db: DB, userId: number, libraries: Library[] = LIBRARIES): Turn[] {
   const since = new Date(now(db, userId).getTime() - config.ask.memoryMinutes * 60_000).toISOString();
   const rows = db.prepare(`
-    SELECT id, question, answer, citations FROM asks WHERE user_id = ? AND asked_at >= ? AND answered_by != 'none'
-    ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, since, config.ask.memoryTurns) as (Turn & { citations: string })[];
-  return rows.reverse().map(({ citations, ...t }) => {
-    if ((JSON.parse(citations) as Citation[]).some(c => !libraries.includes(c.lake))) return { ...t, answer: LEFT_OUT };
+    SELECT id, question, answer, citations, case_id AS caseId, x.passages FROM asks LEFT JOIN ask_contexts x ON x.ask_id = asks.id WHERE asks.user_id = ? AND asked_at >= ? AND answered_by != 'none'
+    ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, since, config.ask.memoryTurns) as (Turn & { citations: string; caseId: number | null; passages: string | null })[];
+  return rows.reverse().map(({ citations, caseId, passages, ...t }) => {
+    // What the writer read counts, not only what it cited: it can use a passage without saying so.
+    const read = (JSON.parse(passages ?? '[]') as { lake: Library; sent: boolean }[]).filter(p => p.sent);
+    const used = [...(JSON.parse(citations) as Citation[]), ...read].map(p => p.lake);
+    if (used.some(l => !libraries.includes(l)) || (caseId !== null && !libraries.includes('generic'))) return { ...t, answer: LEFT_OUT };
     const answer = t.answer.replace(MARKER, '').replace(/\s+([.,;])/g, '$1').trim();
     return { ...t, answer: answer.length > config.ask.memoryAnswerChars ? `${answer.slice(0, config.ask.memoryAnswerChars).trimEnd()}…` : answer };
   });
@@ -532,8 +535,12 @@ export async function ask(
   const notes: string[] = scoredBy !== embedder.model && fellBack.size ? [`Searched with ${scoredBy}: ${[...fellBack].join('; ')}.`] : [];
   if (reading.failed) notes.push(`The question was not sorted: ${reading.failed}`);
   // Each meaning model has its own floor; shared words are no measure of meaning, so none.
-  const floor = scoredBy === embedder.model && embedder.live ? config.ask.minScore
+  // With a library switched off there is less to find, so a weaker match may reach the writer,
+  // which still declines when it does not answer.
+  const limited = libraries.length < LIBRARIES.length;
+  const strict = scoredBy === embedder.model && embedder.live ? config.ask.minScore
     : scoredBy === backup?.model ? config.ask.backupMinScore : null;
+  const floor = strict === null ? null : strict - (limited ? config.ask.limitedSlack : 0);
   const onCase = reading.kind === 'case';
   const kept = lists.map(list => list.filter(h => (floor === null || h.score >= floor) && !(onCase && isInterviewerGuide(h.sourceTitle))));
   // Without the model the answer is quoted, one sentence per source, from every candidate.
@@ -563,7 +570,9 @@ export async function ask(
         result = written;
         declined = written.declined;
         if (declined) notes.push('The model found the passages do not answer the question.');
-        else if (result.answer && result.cited.length) {
+        // An answer with no source number in it may be general knowledge with a source listed
+        // beside it. With a library switched off, that is likelier and is not accepted.
+        else if (result.answer && result.cited.length && (!limited || /\[\d/.test(result.answer))) {
           // A check that fails leaves the answer as it is: it is an extra, not the answer.
           outside = needsCheck(result.answer, reading.question, hits, earlier)
             ? await fromOutside(result.answer, reading.question, hits, earlier, chat).catch(err => { notes.push(`The answer was not checked: ${(err as Error).message}`); return ''; })
@@ -623,7 +632,7 @@ export async function ask(
     const cards = matchCitedSources(db, userId, sourceIds)
       .map(m => ({ cardId: m.cardId, moved: m.moved, title: (cardTitle.get(m.cardId) as { title: string }).title }));
     const follows = earlier.at(-1)?.question ?? null;
-    const lookedIn = libraries.length < LIBRARIES.length ? libraries : null;
+    const lookedIn = limited ? libraries : null;
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at, follows, case_id, ideas, looked_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt, follows, result.open, ideas && JSON.stringify(ideas), lookedIn && JSON.stringify(lookedIn));

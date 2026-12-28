@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, recentTurns, searchesFor, statedIn, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -132,6 +132,24 @@ describe('a question about a business situation', () => {
     expect(askHistory(db, 1)[0].lookedIn).toEqual(['personal']);
     expect(result.answer).not.toContain("I don't have a case close");
     if (result.answeredBy === 'none') expect(result.answer).toContain('You limited this question to your own notes');
+  });
+
+  it('leaves out an earlier answer whose writer read a switched-off library without citing it', async () => {
+    const uncited = (async () => ({ thinking: 'A jam maker had this [1].', lesson: '', checkFirst: '', citations: [], openCase: null })) as any;
+    const { id } = await ask(db, 1, QUESTION, { ...embedded, chat: uncited });
+    db.prepare(`UPDATE asks SET citations = '[]', case_id = NULL WHERE id = ?`).run(id);
+    expect(recentTurns(db, 1).at(-1)!.answer).toContain('jam maker');
+    expect(recentTurns(db, 1, ['personal']).at(-1)!.answer).toContain('left out');
+  });
+
+  it('accepts no answer without a source number when a library is switched off', async () => {
+    const vague = (async () => ({ answer: 'Barriers keep new firms out.', citations: [{ passage: 1, quote: '' }] })) as any;
+    const explain = (async () => ({ kind: 'explain', searches: ['profit'] })) as any;
+    const how = { ...embedded, split: explain, chat: vague };
+    expect((await ask(db, 1, 'What are barriers?', how)).answeredBy).toBe('gemini');
+    const limited = await ask(db, 1, 'What are barriers?', { ...how, libraries: ['generic'] });
+    expect(limited.answeredBy).toBe('none');
+    expect(limited.answer).toContain("I couldn't find anything there");
   });
 
   it('offers no case when the writer names none, or declines', async () => {
