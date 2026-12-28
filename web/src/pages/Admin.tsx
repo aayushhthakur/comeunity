@@ -18,7 +18,7 @@ interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: 
 interface Professor { id: number; name: string; email: string; createdAt: string; sources: number; emailVerifiedAt: string | null; expertise: string[] }
 type Kind = 'documents' | 'students' | 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
 
-const KINDS = [{ id: 'documents', label: 'Documents' }, { id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'students', label: 'Students' }, { id: 'ratings', label: 'Ask ratings' }];
+const KINDS = [{ id: 'documents', label: 'Documents' }, { id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Experts' }, { id: 'students', label: 'Users' }, { id: 'ratings', label: 'Ask ratings' }];
 // These load their own content and have no review status.
 const OWN = ['documents', 'professors', 'students', 'ratings'];
 // Fewer approved questions than this at a skill and difficulty is flagged as thin.
@@ -77,8 +77,8 @@ function Professors() {
     try {
       const res = await fetch('/api/admin/professors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
       const body = await res.json();
-      if (!res.ok) return setError(body.error ?? 'The professor was not added.');
-      setAdded(`${body.professor.name} can now sign in as a professor with ${body.professor.email} and the password you set.`);
+      if (!res.ok) return setError(body.error ?? 'The expert was not added.');
+      setAdded(`${body.professor.name} can now sign in as an expert with ${body.professor.email} and the password you set.`);
       setForm({ name: '', email: '', password: '' });
       load();
     } catch {
@@ -93,8 +93,8 @@ function Professors() {
   return (
     <div className="grid gap-lg lg:grid-cols-[minmax(0,22rem)_1fr]">
       <form onSubmit={submit} className="space-y-md self-start rounded-lg border border-subtle bg-surface p-lg">
-        <h2 className="font-serif text-xl">Onboard a professor</h2>
-        <p className="text-sm text-ink-secondary">Professors can create their own account from the home page. This makes one for them without checking their email. Pass the password on to them yourself: it is not emailed and cannot be shown again.</p>
+        <h2 className="font-serif text-xl">Onboard an expert</h2>
+        <p className="text-sm text-ink-secondary">Experts can create their own account from the home page. This makes one for them without checking their email. Pass the password on to them yourself: it is not emailed and cannot be shown again.</p>
         <label className="block space-y-xs text-sm">Name
           <input value={form.name} onChange={set('name')} required autoComplete="off" className={field} />
         </label>
@@ -106,14 +106,14 @@ function Professors() {
           <span className="block text-xs text-ink-tertiary">At least {config.auth.minPasswordLength} characters.</span>
         </label>
         <button type="submit" disabled={saving} className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas disabled:opacity-40">
-          {saving ? 'Adding…' : 'Add professor'}
+          {saving ? 'Adding…' : 'Add expert'}
         </button>
         {error && <p role="alert" className="text-sm text-rose">{error}</p>}
         {added && <p role="status" className="text-sm text-teal">{added}</p>}
       </form>
 
       <div className="space-y-sm">
-        {professors?.length === 0 && <p className="text-ink-tertiary">No professors yet.</p>}
+        {professors?.length === 0 && <p className="text-ink-tertiary">No experts yet.</p>}
         {professors?.map(p => (
           <article key={p.id} className="flex flex-wrap items-baseline justify-between gap-md rounded-lg border border-subtle bg-surface p-lg">
             <div>
@@ -184,7 +184,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
     <section className="space-y-lg">
       <header className="space-y-sm">
         <h1 className="font-serif text-3xl">Admin review</h1>
-        <p className="max-w-2xl text-md text-ink-secondary">What students get from the shared library is decided here: the documents Ask may use, and the questions in daily sets.</p>
+        <p className="max-w-2xl text-md text-ink-secondary">What users get from the shared library is decided here: the documents Ask may use, and the questions in daily sets.</p>
       </header>
 
       <details className="rounded-lg border border-subtle bg-surface p-lg">
@@ -248,7 +248,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
 
       {kind === 'generated' && (
         <p className="max-w-2xl text-sm text-ink-secondary">
-          Questions written from a student's own captures. They are asked only to that student and never enter the shared bank, so there is nothing to approve here.
+          Questions written from a user's own captures. They are asked only to that user and never enter the shared bank, so there is nothing to approve here.
         </p>
       )}
       {kind === 'documents' && <Documents />}

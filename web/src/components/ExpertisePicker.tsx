@@ -51,7 +51,7 @@ export default function ExpertisePicker({ suggestions, value, onChange }: { sugg
         <button type="button" onClick={add} disabled={!own.trim() || full}
           className="rounded-md border border-default px-md py-sm text-base text-ink-secondary hover:text-ink-primary disabled:opacity-40">Add</button>
       </div>
-      <p className="text-sm text-ink-tertiary">{full ? `That is the most you can list (${maxAreas}).` : 'Students see this when they choose professors.'}</p>
+      <p className="text-sm text-ink-tertiary">{full ? `That is the most you can list (${maxAreas}).` : 'Users see this when they choose experts.'}</p>
     </fieldset>
   );
 }

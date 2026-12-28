@@ -302,9 +302,9 @@ function Numbers() {
 
 function Lakes() {
   const lakes = [
-    { name: 'Core lake', tag: 'Shared', body: 'Original primers and a reviewed question bank that every student starts from. AI-drafted questions enter it only after a person approves them.' },
+    { name: 'Core lake', tag: 'Shared', body: 'Original primers and a reviewed question bank that every user starts from. AI-drafted questions enter it only after a person approves them.' },
     { name: 'Personal lake', tag: 'Yours', body: 'Everything you capture, tagged to your skills. It grounds your questions in the exact passage you studied and grows your share of personal practice.' },
-    { name: 'Professor lake', tag: 'Planned', body: 'Course material from your faculty, so practice follows what your class is actually teaching.' },
+    { name: 'Expert lake', tag: 'Yours to choose', body: 'Material from the experts you subscribe to, cited under their name.' },
   ];
   return (
     <section className="mx-auto max-w-6xl px-4 py-32 sm:px-8">
@@ -336,7 +336,7 @@ const SAMPLE_POS: Record<string, [number, number]> = {
 
 function SampleGraph() {
   return (
-    <svg viewBox="0 0 840 420" className="mx-auto mt-16 w-full max-w-4xl" role="img" aria-label="Sample skill graph for one student">
+    <svg viewBox="0 0 840 420" className="mx-auto mt-16 w-full max-w-4xl" role="img" aria-label="Sample skill graph for one user">
       <defs>
         <radialGradient id="node-glow">
           <stop offset="0%" stopColor={TEAL} stopOpacity="0.45" />

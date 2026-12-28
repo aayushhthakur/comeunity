@@ -67,7 +67,7 @@ describe('finding a professor', () => {
   it('lists every professor, without admins, emails or material titles', async () => {
     const { status, body } = await student('GET', '/api/professors');
     expect(status).toBe(200);
-    expect(body.professors.map((p: any) => p.name)).toEqual(['Asha Rao', 'Demo Professor']);
+    expect(body.professors.map((p: any) => p.name)).toEqual(['Asha Rao', 'Demo Expert']);
     expect(body.professors[0]).toMatchObject({ materials: 1, subscribed: false });
     expect(JSON.stringify(body)).not.toMatch(/example\.test|Lecture/);
   });

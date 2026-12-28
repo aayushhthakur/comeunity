@@ -39,7 +39,7 @@ function Expertise({ areas, suggestions, onSaved }: { areas: string[]; suggestio
   if (!draft) {
     return (
       <div className="flex flex-wrap items-center gap-md">
-        <p className="min-w-0 break-words text-base text-ink-secondary">{areas.length ? areas.join(' · ') : 'Students can’t see what you teach yet.'}</p>
+        <p className="min-w-0 break-words text-base text-ink-secondary">{areas.length ? areas.join(' · ') : 'Users can’t see your expertise yet.'}</p>
         <button type="button" onClick={() => setDraft(areas)} className={quiet}>{areas.length ? 'Edit expertise' : 'Add your expertise'}</button>
       </div>
     );
@@ -143,7 +143,7 @@ export default function ProfessorPage() {
     }
   };
   const remove = (m: Material) => {
-    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it, but students who added it to their library keep their copy. This cannot be undone.`)) change(m.id, 'DELETE');
+    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it, but users who added it to their library keep their copy. This cannot be undone.`)) change(m.id, 'DELETE');
   };
 
   if (!data) return error ? <p className="text-rose">{error}</p> : <p className="text-ink-tertiary">Loading your material…</p>;
@@ -152,9 +152,9 @@ export default function ProfessorPage() {
   return (
     <section className="space-y-xl">
       <header className="space-y-sm border-b border-subtle pb-lg">
-        <h1 className="font-serif text-3xl">Course material</h1>
+        <h1 className="font-serif text-3xl">Your material</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Students who subscribe to you can read the full text of what you add here and keep a copy in their library. It is
+          Users who subscribe to you can read the full text of what you add here and keep a copy in their library. It is
           also used to prepare answers for them.
         </p>
         <p className="font-mono text-xs text-ink-tertiary">{plural(data.subscribers, 'subscriber')}</p>
@@ -211,7 +211,7 @@ export default function ProfessorPage() {
           </label>
         </div>
         <label className="block space-y-xs">
-          <span className="text-base text-ink-secondary">Link for students (optional)</span>
+          <span className="text-base text-ink-secondary">Link for users (optional)</span>
           <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://…" className={field} />
         </label>
         <label className="block space-y-xs">
@@ -220,7 +220,7 @@ export default function ProfessorPage() {
         </label>
         <div className="flex flex-wrap items-center gap-md">
           <button type="submit" disabled={saving || !title.trim() || !text.trim()} className="rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
-            {saving ? 'Adding…' : 'Add to the professor lake'}
+            {saving ? 'Adding…' : 'Add to the expert lake'}
           </button>
           {error && <span role="alert" className="text-base text-rose">{error}</span>}
         </div>
@@ -247,7 +247,7 @@ export default function ProfessorPage() {
             </div>
             {m.description && editing !== m.id && <p className="text-base text-ink-secondary">{m.description}</p>}
             <p className="font-mono text-xs text-ink-tertiary">
-              {TYPES.find(t => t.id === m.type)?.label ?? m.type} · {day(m.addedAt)} · {plural(m.passages, 'passage')} · cited in answers to {plural(m.studentsReached, 'student')}
+              {TYPES.find(t => t.id === m.type)?.label ?? m.type} · {day(m.addedAt)} · {plural(m.passages, 'passage')} · cited in answers to {plural(m.studentsReached, 'user')}
               {m.createdBy === 'ai' && ' · AI-drafted sample, needs review'}
             </p>
             <p className="text-sm text-ink-secondary">
@@ -271,12 +271,12 @@ export default function ProfessorPage() {
                   <input name="title" defaultValue={m.title} maxLength={config.professor.titleMaxChars} required className={field} />
                 </label>
                 <label className="block space-y-xs">
-                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title)</span>
+                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to users under the title)</span>
                   <textarea name="description" defaultValue={m.description ?? ''} rows={2} maxLength={config.professor.descriptionMaxChars}
                     placeholder="Notes on how corporate strategy is done, prepared for a case competition." className={field} />
                 </label>
                 <label className="block space-y-xs">
-                  <span className="text-sm text-ink-secondary">Link students can open (optional)</span>
+                  <span className="text-sm text-ink-secondary">Link users can open (optional)</span>
                   <input name="url" type="url" defaultValue={m.url ?? ''} placeholder="https://…" className={field} />
                 </label>
                 {/* Removing sits at the far end from saving, so one can't be pressed for the other. */}

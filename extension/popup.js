@@ -145,7 +145,7 @@ function showSaved({ source, duplicate, skills, cards = [] }) {
     const user = res.ok ? (await res.json()).user : null;
     el('who').textContent = user?.role === 'student'
       ? `Saving to ${user.name}'s personal lake`
-      : 'Not signed in as a student: this goes to the demo student.';
+      : 'Not signed in as a user: this goes to the demo user.';
   } catch {
     el('who').textContent = 'ComeUnity is not running. Start it with npm run dev.';
   }

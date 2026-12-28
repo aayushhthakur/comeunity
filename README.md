@@ -7,6 +7,12 @@ shows. Learning apps track what you consumed; ComeUnity tracks what you can actu
 > Status: Phases 0 to 6 are built, and so is the professor lake (Phase 7): a professor
 > sign-in, three lakes with access rules, and Ask. Phase 8 (paid tiers) is not started.
 
+## Names on screen
+
+People see **User** and **Expert**. The code, the API, the database and the rest of this file
+keep the older names for the same two roles, `student` and `professor`. The labels are in
+`ROLE_LABEL` in `web/src/auth.tsx`; use User and Expert in any text a person reads.
+
 ## Run
 
 ```bash
@@ -126,7 +132,7 @@ auto-generated captions).
   Interests and goal are stored against their own `user_id`, and they start with an empty
   sprint board and Library.
 - **The demo student** has the seeded history and no password. **Continue as the demo
-  student** on the sign-in screen opens it (`auth.demoSignIn` in `config.ts`).
+  user** on the sign-in screen opens it (`auth.demoSignIn` in `config.ts`).
 - **The admin** is one account, created from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`
   by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
   It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
@@ -136,10 +142,10 @@ auto-generated captions).
   once they enter it (`auth.professorCode` in `config.ts` has the time and try limits). This
   proves they can read that inbox, not that they are a professor. The code goes through the
   `SMTP_*` account in `.env`; with none set it is printed in the server's terminal, which checks
-  nothing. The admin can also add one under Admin → Professors, without the check, and passes
+  nothing. The admin can also add one under Admin → Experts, without the check, and passes
   on the password. That list shows whose email is confirmed and what they teach. Students see a
   professor's expertise in their list, and the professor can change it on their page. The seeded demo professor is created from `PROFESSOR_EMAIL` and
-  `PROFESSOR_PASSWORD`. A professor sees one screen, Course material (`/professor`): attach files
+  `PROFESSOR_PASSWORD`. A professor sees one screen, Your material (`/expert`): attach files
   or paste text into the professor lake, and see how many students subscribe and how many an answer has cited it to.
   **Edit details** renames a material, adds a short note on what it is about (shown to
   students under the title, never searched) or sets its link.
@@ -180,10 +186,10 @@ auto-generated captions).
 | Lake | Holds | Who can list it | How a student reaches it |
 |---|---|---|---|
 | **Generic** | The skills map, primers in `server/seed/primers/` and the question bank in `server/seed/questions.json`. AI-drafted, starts as `needs_review`; approve it at `/admin`. | The admin only (`/lake`, `/api/lake`). | Answers in Ask, and bank questions in the Arena. |
-| **Professor** | What a professor adds at `/professor`. The seed adds one AI-drafted lecture, marked for review. | The professor who added it, and students who subscribe to them (`/professors`). | Reading it and adding it to their library once subscribed; answers in Ask once subscribed; passage tests in the Arena, for every student. |
+| **Professor** | What a professor adds at `/expert`. The seed adds one AI-drafted lecture, marked for review. | The professor who added it, and students who subscribe to them (`/experts`). | Reading it and adding it to their library once subscribed; answers in Ask once subscribed; passage tests in the Arena, for every student. |
 | **Personal** | What the student sends with the extension, uploads in the Library or adds from a professor. | That student (`/library`). | Directly: the student curates it. |
 
-- **Professors** (`/professors`, `/api/professors`): a student subscribes to a professor to read
+- **Experts** (`/experts`, `/api/professors`): a student subscribes to a professor to read
   their materials. **Add to library** puts a copy in the student's personal lake, and so in their
   feed. The copy stays if they unsubscribe or the professor removes the original. Ask and the
   Arena skip a copy while its original can be read, so the same passage is not used twice.
@@ -430,8 +436,8 @@ on the backup model.
 ## Uploading files
 
 The Library (`/library`) takes files straight into the student's personal lake: drop
-them on **Add your own files** or choose them. A professor does the same on Course
-material (`/professor`) under **Attach files**, and those go into the professor lake.
+them on **Add your own files** or choose them. A professor does the same on Your
+material (`/expert`) under **Attach files**, and those go into the professor lake.
 Both accept `.pdf`, `.pptx`, `.docx`, `.txt` and `.md` up to `upload.maxBytes` (20 MB).
 The bin on a capture in the Library removes it and its passages from the personal lake
 (`DELETE /api/library/:id`); the student's skill links are worked out again without it,

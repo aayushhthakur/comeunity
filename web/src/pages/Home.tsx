@@ -133,7 +133,7 @@ const ghost = 'inline-flex items-center gap-3 rounded-[2px] px-5 py-3 text-sm tr
 // The three places an answer is prepared from. One is lit at a time, in turn or on hover.
 const SOURCES = [
   { name: 'Core curriculum', line: 'What every candidate should know, reviewed before it reaches anyone' },
-  { name: 'Your professor', line: 'Course slides and readings, cited by the professor\'s name' },
+  { name: 'Your experts', line: 'Slides and readings from the experts you subscribe to, cited by name' },
   { name: 'Your own notes', line: 'Videos, articles and PDFs you chose to keep, one click at a time' },
 ];
 const RING = [{ cx: 200, cy: 150 }, { cx: 140, cy: 250 }, { cx: 260, cy: 250 }];
@@ -151,7 +151,7 @@ function Sources() {
     <section id="community" className="mx-auto grid max-w-6xl items-center gap-16 px-6 py-32 sm:px-10 md:grid-cols-[1.1fr_1fr]">
       <div>
         <p className={eyebrow} style={{ color: DIM }}>The community</p>
-        <h2 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] font-light leading-[1.05] tracking-[-0.03em]">One batch.<br />Three kinds of knowing.</h2>
+        <h2 className="mt-4 text-[clamp(2.25rem,5vw,3.75rem)] font-light leading-[1.05] tracking-[-0.03em]">Three libraries.<br />You choose.</h2>
         <ul className="mt-12" onMouseLeave={() => setHeld(false)}>
           {SOURCES.map((s, i) => (
             <li
@@ -165,7 +165,7 @@ function Sources() {
           ))}
         </ul>
       </div>
-      <svg viewBox="0 0 400 400" role="img" aria-label="Three overlapping circles: the core curriculum, the professor's material and the student's own notes" className="mx-auto w-full max-w-md">
+      <svg viewBox="0 0 400 400" role="img" aria-label="Three overlapping circles: the core curriculum, the experts' material and the user's own notes" className="mx-auto w-full max-w-md">
         {RING.map((c, i) => (
           <circle
             key={i} cx={c.cx} cy={c.cy} r={110} fill={TEAL} stroke={active === i ? TEAL : FAINT} strokeWidth={1}
@@ -186,9 +186,9 @@ const FIGURES = [
 ];
 
 const ROLES: { role: Role; icon: LucideIcon; name: string; line: string }[] = [
-  { role: 'student', icon: UserRound, name: 'Student', line: config.features.practice ? 'Keep what you study, ask questions, and get tested on what you can actually do.' : 'Keep what you study, and ask questions about it.' },
-  { role: 'professor', icon: GraduationCap, name: 'Professor', line: 'Add your course material. Your subscribers can read it, and answers cite it under your name.' },
-  { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core curriculum and the question bank before they reach the batch.' },
+  { role: 'student', icon: UserRound, name: 'User', line: 'Build your library, choose your experts, and decide where each answer comes from.' },
+  { role: 'professor', icon: GraduationCap, name: 'Expert', line: 'Share what you know. Subscribers can read it, and answers cite it under your name.' },
+  { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core library before it reaches anyone.' },
 ];
 
 interface Props {
@@ -234,7 +234,7 @@ export default function Home({ user, onContinue, onChoose }: Props) {
             className="mt-5 max-w-sm text-2xl font-light leading-snug tracking-[-0.01em]"
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.2, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
-            Nobody gets placement-ready alone
+            Ask a library you trust
           </motion.p>
           <motion.div className="mt-9 flex flex-wrap gap-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 0.9 }}>
             {user
@@ -244,14 +244,14 @@ export default function Home({ user, onContinue, onChoose }: Props) {
           </motion.div>
         </div>
         <p className="absolute bottom-10 left-6 z-10 flex gap-8 text-xs uppercase tracking-[0.4em] sm:left-10" style={{ color: DIM }}>
-          <span>Students</span><span>Professors</span><span>Admins</span>
+          <span>Users</span><span>Experts</span><span>Admins</span>
         </p>
       </header>
 
       <section className="mx-auto max-w-6xl px-6 py-32 sm:px-10">
         <p className="max-w-4xl text-[clamp(1.5rem,3.2vw,2.5rem)] font-light leading-[1.2] tracking-[-0.02em]">
-          ComeUnity turns a batch into a study group that never loses its notes: what the professor taught,
-          what each student found, and what everyone has to know, <span style={{ color: DIM }}>{config.features.practice ? 'kept in one place and tested, not just read.' : 'kept in one place, ready to ask.'}</span>
+          Your answers come from a reviewed core, the experts you choose and your own notes. You set the boundary.{' '}
+          <span style={{ color: DIM }}>AI only finds and arranges what is already there.</span>
         </p>
       </section>
 

@@ -1,13 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { config } from '@comeunity/shared';
 import { ArrowLeft } from 'lucide-react';
-import { useAuth } from '../auth';
+import { ROLE_LABEL, useAuth } from '../auth';
 import type { Role } from './Home';
 import ProfessorSignUp from './ProfessorSignUp';
 
 const field = 'block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal';
-
-const ROLE_LABEL: Record<Role, string> = { student: 'Student', professor: 'Professor', admin: 'Admin' };
 
 // `role` is the door picked on the home page. Students and professors can create an account; only
 // students can use the demo.
@@ -46,7 +44,7 @@ export default function SignInPage({ role, onBack, onDone }: { role: Role; onBac
         <header className="space-y-sm text-center">
           <p className="font-serif text-4xl">ComeUnity</p>
           <p className="font-mono text-xs uppercase tracking-wider text-teal">{ROLE_LABEL[role]}</p>
-          <p className="text-md text-ink-secondary">{mode === 'in' ? 'Sign in to pick up where you left off.' : isProfessor ? 'Create your account and say what you teach.' : 'Create your account. You choose your interests next.'}</p>
+          <p className="text-md text-ink-secondary">{mode === 'in' ? 'Sign in to pick up where you left off.' : isProfessor ? 'Create your account and say what your expertise is.' : 'Create your account. You choose your interests next.'}</p>
         </header>
 
         {isProfessor && mode === 'up' ? <ProfessorSignUp onDone={onDone} /> : <form onSubmit={submit} className="space-y-md rounded-lg border border-subtle bg-surface/40 p-lg">
@@ -89,7 +87,7 @@ export default function SignInPage({ role, onBack, onDone }: { role: Role; onBac
           {role === 'admin' && <p>Admin accounts are set up for you. Ask whoever runs ComeUnity for yours.</p>}
           {isStudent && config.auth.demoSignIn && (
             <button type="button" disabled={busy} onClick={() => run(() => demo(remember))} className="rounded-md border border-subtle px-lg py-sm text-ink-secondary hover:border-teal hover:text-teal disabled:opacity-50">
-              Continue as the demo student
+              Continue as the demo user
             </button>
           )}
         </div>

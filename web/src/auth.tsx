@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 export interface SessionUser { id: number; name: string; email: string | null; role: 'student' | 'admin' | 'professor'; onboarded: boolean }
 
+// What people see for each role. The code, the API and the database keep student and professor.
+export const ROLE_LABEL: Record<SessionUser['role'], string> = { student: 'User', professor: 'Expert', admin: 'Admin' };
+
 interface Auth {
   user: SessionUser | null;
   loading: boolean;

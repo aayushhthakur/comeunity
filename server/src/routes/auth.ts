@@ -62,7 +62,7 @@ export function authRoutes(db: DB, sendMail: SendMail) {
   // The seeded demo student, for the pitch. It holds only synthetic data.
   router.post('/demo', (req, res) => {
     const user = config.auth.demoSignIn ? loadUser(db, config.users.demoUserId) : null;
-    if (!user) return res.status(404).json({ error: 'The demo student is not available.' });
+    if (!user) return res.status(404).json({ error: 'The demo user is not available.' });
     const remember = req.body?.remember === true;
     setSessionCookie(res, createSession(db, user.id, remember), remember);
     res.json({ user });

@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { professorName } from '@/lib/professor';
 import BohoScene, { DriftPhoto, Sprig } from '@/components/BohoScene';
 
 interface Tag { skillId: string; relevance: number }
@@ -21,7 +20,7 @@ interface Opened { id: number; title: string; body: string; url: string | null; 
 const STATUS_LABEL: Record<string, string> = { backlog: 'Backlog', this_sprint: 'This sprint', in_progress: 'In progress', ready_to_verify: 'Ready to verify', done: 'Done' };
 const KIND_LABEL: Record<Item['kind'], string> = { capture: 'Your capture', card: 'Sprint card passed', arena: 'Arena' };
 // Where a story came from: a professor by name, for material the student added from one.
-const origin = (item: Item) => (item.kind === 'capture' && item.professor ? `From ${professorName(item.professor)}` : KIND_LABEL[item.kind]);
+const origin = (item: Item) => (item.kind === 'capture' && item.professor ? `From ${item.professor}` : KIND_LABEL[item.kind]);
 
 // The feed is laid out as a newspaper front page in the Bohemian style: a masthead set in a
 // layered landscape that parallaxes as the page scrolls, a lead story, briefs beside it and
@@ -166,7 +165,7 @@ export default function FeedPage() {
           <p className="font-body text-[16px] italic text-muted-foreground">
             {practice
               ? 'A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.'
-              : 'What you have captured or added from a professor, written up for you to read.'}
+              : 'What you have captured or added from an expert, written up for you to read.'}
           </p>
           {practice && (
             <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
@@ -188,14 +187,14 @@ export default function FeedPage() {
       {!lead && (
         <div className="mx-auto max-w-xl space-y-md py-3xl">
           <p className="font-body text-[17px] italic text-muted-foreground">
-            Nothing to report yet. Send something with the extension, {practice ? 'answer a set in the Arena' : 'upload a file to your library'}, or add a professor's notes.
+            Nothing to report yet. Send something with the extension, {practice ? 'answer a set in the Arena' : 'upload a file to your library'}, or add an expert's notes.
           </p>
           <div className="flex flex-wrap gap-lg">
             {skill !== 'all'
               ? <button onClick={() => setSkill('all')} className={link}>Back to the front page</button>
               : <>
                 <button onClick={() => navigate('/library')} className={link}>Add to your library →</button>
-                <button onClick={() => navigate('/professors')} className={link}>Find a professor →</button>
+                <button onClick={() => navigate('/experts')} className={link}>Find an expert →</button>
                 {practice && <button onClick={() => navigate('/arena')} className={link}>Answer today's Arena set →</button>}
               </>}
           </div>
