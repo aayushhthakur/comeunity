@@ -274,7 +274,7 @@ export default function AskPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Ask</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Answers are prepared from three places: the core curriculum, your professor's material and your own notes.
+          Answers are prepared from three places: the core curriculum, the <Link to="/professors" className="text-teal underline underline-offset-4">professors you subscribe to</Link> and your own notes.
           Each answer names its sources and quotes a line from each.
           {config.features.practice && ' A source cited in an answer can move a sprint card to Ready to verify. Only a test moves it to Done.'}
         </p>

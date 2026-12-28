@@ -55,10 +55,20 @@ function SubscribeButton({ professor, onChange }: { professor: Professor; onChan
 export default function ProfessorsPage() {
   const [professors, setProfessors] = useState<Professor[] | null>(null);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch('/api/professors').then(r => r.json()).then(res => setProfessors(res.professors)).catch(() => setError('The API is not reachable.'));
   }, []);
+
+  const subscribeToAll = async () => {
+    setSaving(true);
+    const body = await call('PUT', '/api/professors/subscriptions');
+    setSaving(false);
+    if (!body) return;
+    setProfessors(body.professors);
+    toast.success('Subscribed to every professor');
+  };
 
   if (error) return <p className="text-rose">{error}</p>;
   if (!professors) return <p className="text-ink-tertiary">Loading professors…</p>;
@@ -68,8 +78,11 @@ export default function ProfessorsPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Professors</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Subscribe to a professor to read their notes and materials. Add the ones you want to your library, and each appears in your feed too.
+          Subscribe to a professor to read their notes and materials, and Ask will use them in your answers. Add the ones you want to your library, and each appears in your feed too.
         </p>
+        {professors.length > 1 && professors.some(p => !p.subscribed) && (
+          <button type="button" onClick={subscribeToAll} disabled={saving} className={secondary}>Subscribe to all {professors.length}</button>
+        )}
       </header>
       {professors.length === 0 && <p className="text-ink-tertiary">No professors have joined yet.</p>}
       <div className="grid gap-md md:grid-cols-2">

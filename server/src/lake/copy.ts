@@ -6,9 +6,16 @@ import { summariseInBackground } from './summary';
 // SQL that is true for a passage `c` of a library copy whose professor's original can still
 // be read. A search over both lakes skips it, so the same text doesn't fill two places in an
 // answer and the professor stays named as its source.
-export const COPY_OF_READABLE = `EXISTS (
+const copyOfReadable = (original = '') => `EXISTS (
   SELECT 1 FROM library_copies k JOIN sources o ON o.id = k.original_id
-  WHERE k.source_id = c.source_id AND o.review_status != 'rejected')`;
+  WHERE k.source_id = c.source_id AND o.review_status != 'rejected'${original})`;
+export const COPY_OF_READABLE = copyOfReadable();
+
+// The same for a search that reads only the professors student @userId subscribes to: after
+// unsubscribing, the original is out of reach and the student's copy counts again.
+const subscribed = (professor: string) => `${professor} IN (SELECT professor_id FROM professor_subscriptions WHERE user_id = @userId)`;
+export const COPY_OF_SUBSCRIBED = copyOfReadable(` AND ${subscribed('o.user_id')}`);
+export const FROM_SUBSCRIBED = subscribed('c.user_id');
 
 // Everything about a stored passage except its id, its owner and its lake.
 const PASSAGE = 'ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model, section, start_at, end_at, section_start, section_end';

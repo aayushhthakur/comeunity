@@ -129,6 +129,8 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
   refreshPersonalEdges(db, DEMO);
 
   await seedProfessorLake(db, { embedder, cache, now: nowMs });
+  // The demo student arrives subscribed, so the demo's answers can draw on the lecture.
+  db.prepare('INSERT OR IGNORE INTO professor_subscriptions (user_id, professor_id, subscribed_at) VALUES (?, ?, ?)').run(DEMO, PROFESSOR, capturedAt);
 
   seedDemoHistory(db, nowMs);
   // The seeded capture links to its card through the real match stage.

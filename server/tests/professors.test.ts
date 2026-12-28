@@ -146,6 +146,17 @@ describe('a subscriber', () => {
   });
 });
 
+describe('subscribing to all', () => {
+  it('subscribes to every professor at once, and each can still be dropped', async () => {
+    const all = await student('PUT', '/api/professors/subscriptions');
+    expect(all.body.professors.map((p: any) => p.subscribed)).toEqual([true, true]);
+    expect((await student('PUT', '/api/professors/subscriptions')).status).toBe(200);
+    expect((await professor('PUT', '/api/professors/subscriptions')).status).toBe(403);
+    await student('DELETE', '/api/professors/2/subscription');
+    expect((await student('GET', '/api/professors')).body.professors.map((p: any) => p.subscribed)).toEqual([true, false]);
+  });
+});
+
 describe('what stays', () => {
   it('keeps the copy after unsubscribing', async () => {
     expect((await student('DELETE', at('/subscription'))).body.professor.subscribed).toBe(false);
@@ -160,9 +171,33 @@ describe('what stays', () => {
     expect(hits.filter(h => h.sourceTitle === TITLE).map(h => h.lake)).toEqual(['personal']);
   });
 
+  it('shuts Ask out of a professor the student no longer subscribes to', async () => {
+    const added = await professor('POST', '/api/professor/material', { title: 'Lecture 8: Lighthouse dues', text: 'Lighthouse dues are charged on each vessel by its net tonnage. '.repeat(3) });
+    expect(added.status).toBe(201);
+    const question = { question: 'How are lighthouse dues charged on a vessel by net tonnage?' };
+    const cited = async (who: typeof student) => ((await who('POST', '/api/ask', question)).body.citations as any[]).map(c => c.title);
+    expect(await cited(student)).not.toContain('Lecture 8: Lighthouse dues');
+    // The other student is still subscribed.
+    expect(await cited(other)).toContain('Lecture 8: Lighthouse dues');
+  });
+
+  it('answers from the student\'s own copy once they unsubscribe, and names the professor while they don\'t', async () => {
+    const found = async (userId: number) => (await retrieve(db, {
+      userId, owners: ['system', 'professor', 'student'], subscribedOnly: true, query: 'lighthouse dues net tonnage', embedder: localEmbedder,
+    })).filter(h => h.sourceTitle === 'Lecture 8: Lighthouse dues').map(h => h.lake);
+    const { id } = db.prepare(`SELECT id FROM sources WHERE title = 'Lecture 8: Lighthouse dues' AND lake = 'professor'`).get() as { id: number };
+    await student('PUT', at('/subscription'));
+    await student('POST', at(`/materials/${id}/library`));
+    expect(await found(studentUser)).toEqual(['professor']);
+    await student('DELETE', at('/subscription'));
+    expect(await found(studentUser)).toEqual(['personal']);
+  });
+
   it('keeps subscriptions, not copies, through a demo reset', async () => {
     await resetToDemo(db, { embedder: localEmbedder, cachePath: null });
-    expect(db.prepare('SELECT COUNT(*) FROM professor_subscriptions').pluck().get()).toBe(1);
+    // The other student's, and the one the demo student is seeded with.
+    expect(db.prepare('SELECT user_id FROM professor_subscriptions WHERE professor_id = ?').pluck().all(rao)).toHaveLength(1);
+    expect(db.prepare('SELECT professor_id FROM professor_subscriptions WHERE user_id = 1').pluck().all()).toEqual([2]);
     expect(db.prepare('SELECT COUNT(*) FROM library_copies').pluck().get()).toBe(0);
     expect(db.pragma('foreign_key_check')).toEqual([]);
   });
