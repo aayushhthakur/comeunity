@@ -113,6 +113,27 @@ describe('a question about a business situation', () => {
     expect(named.explore?.sourceId).toBe(jam);
   });
 
+  it('keeps a switched-off library out: no passage, no case, and no earlier answer that used it', async () => {
+    const seen: string[] = [];
+    const chat = (async (input: any) => { seen.push(input.user); return { thinking: 'Look at both sides [1].', lesson: '', checkFirst: '', citations: [], openCase: 1 }; }) as any;
+    // The question before this one was answered from the core curriculum.
+    await ask(db, 1, QUESTION, { ...embedded, chat });
+    const asked: string[] = [];
+    const follow = (async (input: any) => { asked.push(input.user); return { kind: 'case', followUp: true, question: QUESTION, searches: SEARCHES }; }) as any;
+    seen.length = 0;
+    // The picking model is on, as in the real app.
+    const result = await ask(db, 1, 'And what else?', { embedder: localEmbedder, backup: localEmbedder, split: follow, chat, libraries: ['personal'] });
+    expect(asked[0]).toContain('left out: it used a library that is switched off');
+    expect(asked[0]).not.toContain('Look at both sides');
+    for (const prompt of seen) expect(prompt).not.toMatch(/core curriculum|Jam Maker|Look at both sides/);
+    expect(result.explore).toBeNull();
+    expect(result.citations.every(c => c.lake === 'personal')).toBe(true);
+    expect(result.lookedIn).toEqual(['personal']);
+    expect(askHistory(db, 1)[0].lookedIn).toEqual(['personal']);
+    expect(result.answer).not.toContain("I don't have a case close");
+    if (result.answeredBy === 'none') expect(result.answer).toContain('You limited this question to your own notes');
+  });
+
   it('offers no case when the writer names none, or declines', async () => {
     const none = (async () => ({ answer: 'Look at both sides [1].', citations: [], openCase: null })) as any;
     expect((await ask(db, 1, QUESTION, { ...embedded, chat: none })).explore).toBeNull();

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
-import { ask, askHistory, REASONS } from '../ask';
+import { ask, askHistory, LIBRARIES, REASONS, type Library } from '../ask';
 import { now } from '../clock';
 import { studentId } from '../auth';
 import { caseView } from '../lake/cases';
@@ -20,8 +20,13 @@ export function askRoutes(db: DB) {
       if (question.length > config.ask.maxQuestionChars) {
         return res.status(400).json({ error: `Keep the question under ${config.ask.maxQuestionChars} characters.` });
       }
+      // Which libraries it may use. All of them, unless the student chose.
+      const { libraries } = req.body;
+      if (libraries !== undefined && (!Array.isArray(libraries) || !libraries.length || !libraries.every((l: Library) => LIBRARIES.includes(l)))) {
+        return res.status(400).json({ error: 'Choose at least one library to look in.' });
+      }
       // A new topic is asked without the student's earlier questions. General ideas come only when asked for.
-      res.status(201).json(await ask(db, studentId(res), question, { newTopic: req.body?.newTopic === true, ideas: req.body?.ideas === true }));
+      res.status(201).json(await ask(db, studentId(res), question, { newTopic: req.body?.newTopic === true, ideas: req.body?.ideas === true, libraries }));
     } catch (err) {
       next(err);
     }
