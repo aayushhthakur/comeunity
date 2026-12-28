@@ -135,9 +135,9 @@ auto-generated captions).
   a password, which the admin passes on (nothing is emailed, and a professor cannot sign
   themselves up). The seeded demo professor is created from `PROFESSOR_EMAIL` and
   `PROFESSOR_PASSWORD`. A professor sees one screen, Course material (`/professor`): attach files
-  or paste text into the professor lake and see how many students an answer has cited it to.
+  or paste text into the professor lake, and see how many students subscribe and how many an answer has cited it to.
   **Edit details** renames a material, adds a short note on what it is about (shown to
-  students under the title when an answer cites it, never searched) or sets its link.
+  students under the title, never searched) or sets its link.
   **Remove** deletes it and its passages; test questions written from it stay. It gets 403
   on every student and admin route.
 - **Sessions:** passwords are stored as salted scrypt hashes. A session is a random token
@@ -174,9 +174,13 @@ auto-generated captions).
 | Lake | Holds | Who can list it | How a student reaches it |
 |---|---|---|---|
 | **Generic** | The skills map, primers in `server/seed/primers/` and the question bank in `server/seed/questions.json`. AI-drafted, starts as `needs_review`; approve it at `/admin`. | The admin only (`/lake`, `/api/lake`). | Answers in Ask, and bank questions in the Arena. |
-| **Professor** | What a professor adds at `/professor`. The seed adds one AI-drafted lecture, marked for review. | The professor who added it. | Answers in Ask, and passage tests in the Arena. |
-| **Personal** | What the student sends with the extension or uploads in the Library. | That student (`/library`). | Directly: the student curates it. |
+| **Professor** | What a professor adds at `/professor`. The seed adds one AI-drafted lecture, marked for review. | The professor who added it, and students who subscribe to them (`/professors`). | Reading it and adding it to their library once subscribed; answers in Ask once subscribed; passage tests in the Arena, for every student. |
+| **Personal** | What the student sends with the extension, uploads in the Library or adds from a professor. | That student (`/library`). | Directly: the student curates it. |
 
+- **Professors** (`/professors`, `/api/professors`): a student subscribes to a professor to read
+  their materials. **Add to library** puts a copy in the student's personal lake, and so in their
+  feed. The copy stays if they unsubscribe or the professor removes the original. Ask and the
+  Arena skip a copy while its original can be read, so the same passage is not used twice.
 - **Ask** (`/ask`, `POST /api/ask`): the student asks a question and the answer is
   prepared from all three lakes (`server/src/ask.ts`). Every answer names its sources,
   says which lake each came from and quotes a line of each; a quote the passage does not
@@ -188,9 +192,9 @@ auto-generated captions).
   aligned on a waiting card's skill moves that card to Ready to verify. That is the only
   way generic and professor material moves a card. Done still takes a passed test.
 - **The Arena** writes passage tests from professor material as well as captures. A
-  professor passage is not shown before its test.
-- **Not built yet:** there are no classes, so every professor's material can reach every
-  student's answers. `ask.minScore` is a proposed value, not a calibrated one.
+  professor passage is not shown before its test, unless the student subscribed and read it.
+- **Ask reads only the professors a student subscribes to.** The demo student is seeded
+  subscribed to the demo professor. The Arena, hidden for now, still tests on every professor. `ask.minScore` is a proposed value, not a calibrated one.
 
 Generic rows belong to a reserved system user (`user_id = 0`). One function,
 `retrieve()` in `server/src/lake/retrieve.ts`, serves every reader: a student only
