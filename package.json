@@ -17,6 +17,7 @@
     "seed:reset": "npm run seed:reset -w server",
     "reembed": "npm run reembed -w server",
     "recut": "npm run recut -w server --",
+    "label": "npm run label -w server --",
     "seed:admin": "npm run seed:admin -w server",
     "demo:reset": "npm run demo:reset -w server",
     "demo:capture": "npm run demo:capture -w server",

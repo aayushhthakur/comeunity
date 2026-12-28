@@ -1,6 +1,7 @@
 import { config } from '@comeunity/shared';
 import { createApp } from './app';
 import { openDb } from './db';
+import { labelFromDocuments } from './lake/label';
 import { catchUpEmbeddings } from './lake/reembed';
 import { isSeeded } from './seed/seed';
 
@@ -12,3 +13,4 @@ createApp(db).listen(port, config.server.host, () => {
   console.log(`ComeUnity API listening on http://localhost:${port}`);
 });
 catchUpEmbeddings(db);
+labelFromDocuments(db);

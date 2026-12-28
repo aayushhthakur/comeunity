@@ -11,6 +11,7 @@
     "demo:reset": "tsx --env-file-if-exists=../.env src/seed/cli.ts --demo",
     "reembed": "tsx --env-file-if-exists=../.env src/seed/cli.ts --reembed",
     "recut": "tsx src/lake/recutCli.ts",
+    "label": "tsx --env-file-if-exists=../.env src/lake/labelCli.ts",
     "seed:admin": "tsx --env-file-if-exists=../.env src/seed/cli.ts --admin",
     "demo:capture": "tsx src/seed/demoCapture.ts",
     "eval:ask": "tsx --env-file-if-exists=../.env src/eval/cli.ts",

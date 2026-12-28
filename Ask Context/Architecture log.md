@@ -13,10 +13,36 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 2. Cut into passages | Documents with headings: by section. Everything else: even blocks of about 800 characters | 24 Dec 2026, change 1 |
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
 | 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
-| 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
+| 5. Store | SQLite: text, both vectors, skill tags, industry and problem labels, section, place in the document | 28 Dec 2026 |
 | 6. Search | The question is embedded and compared with every passage of the core curriculum, the professors the student subscribes to and their own notes. A library copy of a material already searched is skipped. A business situation is searched for in four widening steps | 28 Dec 2026 |
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 28 December 2026: passages are labelled with their industry and business problem
+
+**Why.** Ask should look at the closest businesses first and move outwards only when it finds nothing: pickles, food, consumer goods, then the problem in any industry. Nothing stored said which industry a passage was about, except the INDUSTRY line inside each case, and those are free text.
+
+**Answers don't change yet.** This adds the labels and a way to search by them. Ask starts to use them in a later change to `ask.ts`.
+
+| | Before | Now |
+|---|---|---|
+| Industry | Free text inside a case, nowhere else | One of 67 industries in 20 sectors, each inside a wider one: packaged food, food and drink, consumer goods |
+| Problem | Nine skills, some passages with none | One of 13 problems, such as profit, pricing or losing customers. The skill tags stay as they are, for the library and the feed |
+| A case | Found by meaning | Labelled from its own TYPE and INDUSTRY lines. Nothing is sent out |
+| New material | Tagged with skills when it is added | The same, then labelled in the background, so adding it takes no longer |
+| Search | Every passage | Can be limited to an industry, a problem and a word such as "pickle". It returns nothing when nothing matches, and never something else instead |
+| Passages with no problem label | Not known | Can be searched on their own and counted |
+
+- **To label what is already stored:** cases are done when the server starts. `npm run label` sends the rest to the writing model, about one request for six passages. It saves as it goes, stops after three failed requests in a row and carries on the next time. `npm run label -- --offline` sends nothing.
+- **Tested** with automatic tests and on a sample library made by the earlier version. The industry wordings on the real library's cases all map to at least one industry.
+- **Not tested:** the model's own labels, because the NVIDIA key is refusing requests. Check a sample by hand before Ask relies on them.
+- **Limit:** a pickle is not an industry of its own. The first step is packaged food with the word in the passage.
+- **Limit:** one more request for every six new passages.
+- **Limit:** a passage with a wrong label is missed by a step. That is why the unlabelled ones, and the problem in any industry, are searched before giving up.
+- **Limit:** the words that find an industry in a question are English.
+- **Database:** migration `026_passage_labels.sql`, one new table and `chunks.labelled_by`.
+- **Undo:** remove `labelFromDocuments` from `index.ts` and the calls to `labelInBackground`. The labels can stay: nothing else reads them.
+- **Code:** `lake/topics.ts` (the lists), `lake/label.ts`, `about` and `unlabelled` in `lake/retrieve.ts`.
 
 ## 28 December 2026: Ask answers directly when asked what happened or what to recommend
 

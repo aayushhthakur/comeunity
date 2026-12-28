@@ -1,6 +1,7 @@
 import type { DB } from '../db';
 import { matchSourceToCards } from '../sprint/match';
 import { refreshPersonalEdges } from './edges';
+import { labelInBackground } from './label';
 import { summariseInBackground } from './summary';
 
 // SQL that is true for a passage `c` of a library copy whose professor's original can still
@@ -18,10 +19,10 @@ export const COPY_OF_SUBSCRIBED = copyOfReadable(` AND ${subscribed('o.user_id')
 export const FROM_SUBSCRIBED = subscribed('c.user_id');
 
 // Everything about a stored passage except its id, its owner and its lake.
-const PASSAGE = 'ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model, section, start_at, end_at, section_start, section_end';
+const PASSAGE = 'ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model, section, start_at, end_at, section_start, section_end, labelled_by';
 
 // Puts a copy of a professor's material in a student's personal lake. The passages, their
-// fingerprints and their tags are copied as stored, so nothing is sent to a model for it.
+// fingerprints, tags and labels are copied as stored, so nothing is sent to a model for it.
 // The caller has checked that the student may read the original.
 export function copyToLibrary(db: DB, userId: number, originalId: number): { sourceId: number; duplicate: boolean } {
   const copy = db.transaction(() => {
@@ -38,9 +39,11 @@ export function copyToLibrary(db: DB, userId: number, originalId: number): { sou
 
     const passage = db.prepare(`INSERT INTO chunks (user_id, source_id, lake, ${PASSAGE}) SELECT ?, ?, 'personal', ${PASSAGE} FROM chunks WHERE id = ?`);
     const tags = db.prepare('INSERT INTO chunk_skill_tags (user_id, chunk_id, skill_id, relevance) SELECT ?, ?, skill_id, relevance FROM chunk_skill_tags WHERE chunk_id = ?');
+    const labels = db.prepare('INSERT INTO chunk_labels (user_id, chunk_id, kind, label) SELECT ?, ?, kind, label FROM chunk_labels WHERE chunk_id = ?');
     for (const id of db.prepare('SELECT id FROM chunks WHERE source_id = ? ORDER BY ord').pluck().all(originalId) as number[]) {
       const { lastInsertRowid } = passage.run(userId, sourceId, id);
       tags.run(userId, lastInsertRowid, id);
+      labels.run(userId, lastInsertRowid, id);
     }
 
     // The feed's article is the same for every student, so one already written is reused.
@@ -55,6 +58,8 @@ export function copyToLibrary(db: DB, userId: number, originalId: number): { sou
     refreshPersonalEdges(db, userId);
     matchSourceToCards(db, userId, copy.sourceId);
     summariseInBackground(db, userId, [copy.sourceId]);
+    // For an original copied before its own labels were in.
+    labelInBackground(db, copy.sourceId);
   }
   return copy;
 }
