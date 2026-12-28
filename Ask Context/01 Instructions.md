@@ -88,6 +88,7 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v9.5` | Only a method or figure that nothing Ask was given contains is checked, and the code looks for it before the answer is thrown out | The check refused good answers: it called methods missing that the sources state |
 | `ask-v9.6` | After a rewrite, an answer is thrown away only for a method nothing given names, not for a plain step such as "multiply". A figure from nowhere costs only its sentence | In one demo exam run, a market-sizing answer was refused for steps its passage lists |
 | `ask-v10` | The code picks the closest case, or none, and tells the writer which one it is | The same pickle question got three different cases |
+| `ask-v11` | A student who only asks how to do better is not told that something of theirs fell | Asked how to increase profit, Ask wrote about "your profit decline", taken from the case |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 
