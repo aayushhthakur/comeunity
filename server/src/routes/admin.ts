@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createAccount, validateSignUp } from '../auth';
 import { expertiseOf } from '../professorSignUp';
 import type { DB } from '../db';
+import { documentRoutes } from './documents';
 import { hasOwnLibrary, OWN_LIBRARY, resetToDemo } from '../seed/seed';
 
 const STATUSES = ['approved', 'needs_review', 'rejected'];
@@ -39,6 +40,8 @@ export function adminRoutes(db: DB) {
       WHERE s.type = 'primer' ORDER BY k.name, s.difficulty, s.id`).all();
     res.json({ primers, counts: counts(db, 'sources', `type = 'primer'`) });
   });
+
+  router.use('/documents', documentRoutes(db));
 
   // Approved bank questions per skill and difficulty, so a reviewer can see where
   // the bank is thin before a daily set runs short.
@@ -102,6 +105,19 @@ export function adminRoutes(db: DB) {
       FROM accounts a JOIN users u ON u.id = a.user_id
       WHERE a.role = 'professor' ORDER BY a.created_at DESC, u.id DESC`).all() as any[];
     res.json({ professors: professors.map(p => ({ ...p, expertise: expertiseOf(db, p.id) })) });
+  });
+
+  // Everyone with a student account; the made-up students of the batch view have none. Counts
+  // only: what a student saves and asks is not shown.
+  router.get('/students', (_req, res) => {
+    const students = db.prepare(`
+      SELECT u.id, u.name, a.email, a.created_at AS joinedAt,
+             (SELECT MAX(created_at) FROM sessions WHERE user_id = u.id AND expires_at > @now) AS signedInSince,
+             (SELECT COUNT(*) FROM sources WHERE user_id = u.id AND lake = 'personal') AS saved,
+             (SELECT COUNT(*) FROM asks WHERE user_id = u.id) AS asked
+      FROM accounts a JOIN users u ON u.id = a.user_id
+      WHERE a.role = 'student' ORDER BY a.created_at DESC, u.id DESC`).all({ now: new Date().toISOString() });
+    res.json({ students });
   });
 
   router.post('/professors', (req, res) => {

@@ -8,6 +8,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 | Step | How it works | Last changed |
 |---|---|---|
+| 0. Approve | A document added to the core curriculum waits, unseen by Ask, until the admin approves it | 28 Dec 2026 |
 | 1. Read the file | Text is taken from the page, file or video captions | – |
 | 2. Cut into passages | Documents with headings: by section. Everything else: even blocks of about 800 characters | 24 Dec 2026, change 1 |
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
@@ -70,6 +71,29 @@ Scores and questions that come from someone's own notes are kept out of this rep
 - **Database:** migration `021_professor_subscriptions.sql`, two new tables.
 - **Undo:** remove the Professors tab from `web/src/App.tsx` and `/api/professors` from `app.ts`. Copies already added stay in libraries.
 - **Code:** `routes/professors.ts`, `lake/copy.ts`, `web/src/pages/Professors.tsx`.
+
+## 28 December 2026: new documents wait for approval, with a record of where they came from
+
+**Why.** Imported documents were marked "needs review", but Ask used them at once, and the admin page could only review the primers. Nothing said where a document came from or why it may be used.
+
+| | Before | Now |
+|---|---|---|
+| A new document | In Ask's search as soon as it is imported | In a waiting area. No search, case offer or case page reads it |
+| When it is cut, tagged and embedded | On import | On approval, so nothing in a document is sent out before a person has read it |
+| Where it came from | Not kept | Author, permission (own work, given by the owner, or an open licence), a note, a link and a date to check it again |
+| Reviewing it | Primers only | **Admin → Documents** lists every document but the primers: read, record, approve, reject, send back |
+
+- **Approving needs the author and the permission,** and for anything but your own work, the licence or who agreed.
+- **Documents already stored stay in use** and are listed as "In use, not reviewed". Rejecting one, or sending it back, takes it out of Ask at once.
+- **Many at once:** a source record can be saved on every ticked document, such as one casebook. Approval is one at a time on purpose.
+- **Also new:** **Admin → Students** lists every student account with counts, not what they saved or asked.
+- **Tested** on a sample library made by the earlier version and then opened by this one: all 228 of its documents stayed in use. Not run on the real library, or with NVIDIA's model.
+- **Limit:** a passed review date is only shown under "Check again". The document stays in use.
+- **Limit:** nothing checks for duplicates, personal details or unsupported figures yet.
+- **Limit:** a new version of a document doesn't replace the old one: the import skips a title it already has.
+- **Database:** migration `022_source_records.sql`, six new columns on `sources`.
+- **Undo:** in `lake/import.ts`, drop `held: true`, and approve what is waiting first. The columns can stay.
+- **Code:** `lake/record.ts` (`IN_USE`), `releaseSource` in `lake/ingest.ts`, `routes/documents.ts`, `web/src/pages/Documents.tsx`.
 
 ## 26 December 2026: students can rate an answer
 

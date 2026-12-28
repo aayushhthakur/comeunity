@@ -43,8 +43,6 @@ export const config = {
   lake: {
     // A source counts as aligned if any skill scores at or above this.
     alignmentThreshold: 0.6,
-    // Documents `npm run lake:import` adds at the same time.
-    importParallel: 3,
     chunkSize: 800,
     chunkOverlap: 120,
     // A table stays in one passage up to this many times chunkSize. A passage shorter than

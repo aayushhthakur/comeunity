@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, RotateCcw, Undo2, X } from 'lucide-react';
 import { config } from '@comeunity/shared';
 import AskRatings from './AskRatings';
+import Documents from './Documents';
+import Students from './Students';
 import AnimatedTabs from '../ported/stratedge/components/AnimatedTabs';
 
 type Status = 'approved' | 'needs_review' | 'rejected';
@@ -14,11 +16,11 @@ interface Primer { id: number; title: string; skillName: string; difficulty: num
 interface Generated extends Omit<Question, 'reviewStatus' | 'storyPoints'> { studentName: string; sourceTitle: string | null; createdBy: string }
 interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: number; approved: number; needsReview: number; rejected: number }[] }
 interface Professor { id: number; name: string; email: string; createdAt: string; sources: number; emailVerifiedAt: string | null; expertise: string[] }
-type Kind = 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
+type Kind = 'documents' | 'students' | 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
 
-const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'ratings', label: 'Ask ratings' }];
+const KINDS = [{ id: 'documents', label: 'Documents' }, { id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'students', label: 'Students' }, { id: 'ratings', label: 'Ask ratings' }];
 // These load their own content and have no review status.
-const OWN = ['professors', 'ratings'];
+const OWN = ['documents', 'professors', 'students', 'ratings'];
 // Fewer approved questions than this at a skill and difficulty is flagged as thin.
 const THIN = 1;
 const FILTERS = [
@@ -130,7 +132,7 @@ function Professors() {
 }
 
 export default function AdminPage({ onReset }: { onReset?: () => void }) {
-  const [kind, setKind] = useState<Kind>('questions');
+  const [kind, setKind] = useState<Kind>('documents');
   const [filter, setFilter] = useState<Status>('needs_review');
   const [skill, setSkill] = useState('');
   const [items, setItems] = useState<(Question | Primer)[]>([]);
@@ -182,7 +184,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
     <section className="space-y-lg">
       <header className="space-y-sm">
         <h1 className="font-serif text-3xl">Admin review</h1>
-        <p className="max-w-2xl text-md text-ink-secondary">All generic content is AI-drafted and starts as needs review. Only what a person approves here goes into students' daily question sets.</p>
+        <p className="max-w-2xl text-md text-ink-secondary">What students get from the shared library is decided here: the documents Ask may use, and the questions in daily sets.</p>
       </header>
 
       <details className="rounded-lg border border-subtle bg-surface p-lg">
@@ -249,7 +251,9 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
           Questions written from a student's own captures. They are asked only to that student and never enter the shared bank, so there is nothing to approve here.
         </p>
       )}
+      {kind === 'documents' && <Documents />}
       {kind === 'professors' && <Professors />}
+      {kind === 'students' && <Students />}
       {kind === 'ratings' && <AskRatings />}
       {error && <p className="text-rose">{error}</p>}
       {!error && empty && !OWN.includes(kind) && <p className="text-ink-tertiary">Nothing here.</p>}

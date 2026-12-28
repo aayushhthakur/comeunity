@@ -5,9 +5,10 @@ import { backupEmbedder } from './backup';
 import { placeOf, splitDocument, type Passage } from './chunk';
 import { passageHash, type LakeCache } from './cache';
 import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
+import type { SourceRecord } from './record';
 import { fromBlob, toBlob } from './vector';
 
-export interface IngestInput {
+export interface IngestInput extends Partial<Omit<SourceRecord, 'url'>> {
   userId: number;
   lake: 'generic' | 'personal' | 'professor';
   title: string;
@@ -20,6 +21,9 @@ export interface IngestInput {
   reviewStatus: 'approved' | 'needs_review' | 'rejected';
   createdBy: 'human' | 'ai' | 'student' | 'professor';
   capturedAt: string;
+  // Goes to the waiting area: only the text is stored, and nothing is sent to a model
+  // until `releaseSource`.
+  held?: boolean;
 }
 
 // How far adding one source has got, for a progress bar: passages tagged so far, then
@@ -31,13 +35,45 @@ export function loadSkills(db: DB): SkillRef[] {
     .map(s => ({ ...s, keywords: JSON.parse(s.keywords) }));
 }
 
+interface IngestDeps { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache; onProgress?: (progress: IngestProgress) => void; backup?: Embedder | null }
+
 // The one store-and-tag pipeline: chunk, embed, tag, write. Generic primers and
 // captured content both go through it, so the lake is built by the real code.
-export async function ingestSource(
-  db: DB,
-  input: IngestInput,
-  deps: { embedder: Embedder; skills: SkillRef[]; cache?: LakeCache; onProgress?: (progress: IngestProgress) => void; backup?: Embedder | null },
-) {
+export async function ingestSource(db: DB, input: IngestInput, deps: IngestDeps) {
+  const insert = () => Number(db.prepare(`
+    INSERT INTO sources (user_id, lake, url, slug, title, type, primary_skill, difficulty, body, review_status, created_by, captured_at,
+                         held, author, permission, permission_note, review_by)
+    VALUES (@userId, @lake, @url, @slug, @title, @type, @primarySkill, @difficulty, @text, @reviewStatus, @createdBy, @capturedAt,
+            @held, @author, @permission, @permissionNote, @reviewBy)
+  `).run({
+    url: null, slug: null, primarySkill: null, difficulty: null, author: null, permission: null, permissionNote: null, reviewBy: null,
+    ...input, held: input.held ? 1 : 0,
+  }).lastInsertRowid);
+  if (input.held) return insert();
+
+  const write = await preparePassages(db, input, deps);
+  return db.transaction(() => {
+    const sourceId = insert();
+    write(sourceId);
+    return sourceId;
+  })();
+}
+
+// Approves a document and takes it out of the waiting area. One that was never cut into
+// passages goes through the pipeline first, and only then does Ask see it, all at once.
+export async function releaseSource(db: DB, sourceId: number, deps: IngestDeps) {
+  const source = db.prepare('SELECT user_id AS userId, lake, title, body AS text, primary_skill AS primarySkill FROM sources WHERE id = ?')
+    .get(sourceId) as Pick<IngestInput, 'userId' | 'lake' | 'title' | 'text' | 'primarySkill'>;
+  const cut = db.prepare('SELECT 1 FROM chunks WHERE source_id = ? LIMIT 1').get(sourceId);
+  const write = cut ? null : await preparePassages(db, source, deps);
+  db.transaction(() => {
+    write?.(sourceId);
+    db.prepare(`UPDATE sources SET review_status = 'approved', held = 0, reviewed_at = ? WHERE id = ?`).run(new Date().toISOString(), sourceId);
+  })();
+}
+
+// Cuts, tags and embeds a document's text, and returns the write that stores the passages.
+async function preparePassages(db: DB, input: Pick<IngestInput, 'userId' | 'lake' | 'title' | 'text' | 'primarySkill'>, deps: IngestDeps) {
   const { embedder, skills, cache, onProgress } = deps;
   const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
   const passages = splitDocument(input.text);
@@ -99,12 +135,7 @@ export async function ingestSource(
   }
 
   onProgress?.({ stage: 'saving', done: 0, total: 1 });
-  const write = db.transaction(() => {
-    const { lastInsertRowid: sourceId } = db.prepare(`
-      INSERT INTO sources (user_id, lake, url, slug, title, type, primary_skill, difficulty, body, review_status, created_by, captured_at)
-      VALUES (@userId, @lake, @url, @slug, @title, @type, @primarySkill, @difficulty, @text, @reviewStatus, @createdBy, @capturedAt)
-    `).run({ url: null, slug: null, primarySkill: null, difficulty: null, ...input });
-
+  return (sourceId: number) => {
     const insertChunk = db.prepare(`
       INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model,
                           section, start_at, end_at, section_start, section_end)
@@ -127,10 +158,7 @@ export async function ingestSource(
         };
       }
     });
-    return Number(sourceId);
-  });
-
-  return write();
+  };
 }
 
 // Best relevance per skill across a source's passages; the source is aligned if
