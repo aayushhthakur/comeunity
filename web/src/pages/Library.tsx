@@ -6,14 +6,15 @@ import { config } from '@comeunity/shared';
 import { Badge } from '@/components/ui/badge';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import { professorName } from '@/lib/professor';
 
 interface Tag { skillId: string; relevance: number }
-interface Captured { id: number; title: string; type: string; url: string | null; capturedAt: string; passages: number; tags: Tag[]; aligned: boolean }
+interface Captured { id: number; title: string; type: string; url: string | null; capturedAt: string; passages: number; professor: string | null; tags: Tag[]; aligned: boolean }
 interface Library { captured: Captured[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
 
 interface Uploaded { name: string; state: 'reading' | 'saved' | 'duplicate' | 'failed'; note: string }
 
-const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF', doc: 'Document', slides: 'Slides' };
+const TYPE_LABEL: Record<string, string> = { youtube: 'Video', article: 'Article', pdf: 'PDF', doc: 'Document', slides: 'Slides', video: 'Video' };
 const FILE_TYPES = config.upload.extensions.map(e => `.${e}`);
 const MAX_MB = config.upload.maxBytes / 1024 / 1024;
 
@@ -101,7 +102,7 @@ export default function LibraryPage() {
   const aligned = (t: Tag) => t.relevance >= data.alignmentThreshold;
   const topSkill = (source: Captured) => source.tags[0]?.skillId;
   const meta = (source: Captured) =>
-    `${TYPE_LABEL[source.type] ?? source.type} · ${day(source.capturedAt)} · ${source.passages} ${source.passages === 1 ? 'passage' : 'passages'}`;
+    `${source.professor ? `From ${professorName(source.professor)} · ` : ''}${TYPE_LABEL[source.type] ?? source.type} · ${day(source.capturedAt)} · ${source.passages} ${source.passages === 1 ? 'passage' : 'passages'}`;
 
   const capturedSkills = [...new Set(data.captured.flatMap(s => s.tags.filter(aligned).map(t => t.skillId)))];
   // Skills the student has captured on come first, so the hero's big filters are their own.
@@ -154,7 +155,7 @@ export default function LibraryPage() {
       <header className="flex flex-wrap items-center justify-between gap-md">
         <p className="font-display text-[13px] font-medium uppercase tracking-wide">Your library</p>
         <Badge className="rounded-full border-0 bg-pastel-lavender px-md py-[4px] text-[12px] font-medium text-foreground shadow-none hover:bg-pastel-lavender">
-          {data.captured.length} {data.captured.length === 1 ? 'capture' : 'captures'}
+          {data.captured.length} {data.captured.length === 1 ? 'item' : 'items'}
         </Badge>
       </header>
 
@@ -162,9 +163,9 @@ export default function LibraryPage() {
         <div className="space-y-lg">
           <h1 className="font-display text-[72px] font-semibold uppercase leading-[0.92] tracking-tight xl:text-[104px]">Your<br />shelf</h1>
           <p className="max-w-[36ch] text-[14px] leading-relaxed text-muted-foreground">
-            What you sent with the extension or uploaded here, tagged against the skills map. A source is aligned when a skill
-            scores {Math.round(data.alignmentThreshold * 100)}% or higher. The core curriculum and your professor's
-            material are not listed here: ask a question and the answer draws on them.
+            What you sent with the extension, uploaded here or added from a professor, tagged against the skills map. A source is aligned when a skill
+            scores {Math.round(data.alignmentThreshold * 100)}% or higher. The core curriculum
+            is not listed here: ask a question and the answer draws on it.
           </p>
         </div>
 
@@ -177,7 +178,7 @@ export default function LibraryPage() {
               <>
                 <div className="relative">
                   <Cover skillId={topSkill(latest)} label={topSkill(latest) ? name(topSkill(latest)!) : 'Capture'} size="lg" className="aspect-[5/4] bg-white/60" />
-                  <Badge className={cn(pill, 'absolute left-sm top-sm')}>Latest capture</Badge>
+                  <Badge className={cn(pill, 'absolute left-sm top-sm')}>Latest</Badge>
                   <Aligned source={latest} className="absolute right-sm top-sm bg-white ring-0" />
                 </div>
                 <div className="space-y-sm px-sm">
@@ -199,7 +200,7 @@ export default function LibraryPage() {
                 <p className="px-sm text-[13px] leading-relaxed">
                   {skill === 'all'
                     ? 'Nothing here yet. Upload a file below, or open a video, article or PDF and click Send to ComeUnity in the extension.'
-                    : `No capture is aligned on ${name(skill)} yet.`}
+                    : `Nothing is aligned on ${name(skill)} yet.`}
                 </p>
               </>
             )}
@@ -259,7 +260,7 @@ export default function LibraryPage() {
 
       {captured.length > 0 && (
         <div className="space-y-lg pt-2xl">
-          <SectionTitle count={captured.length}>Your captures</SectionTitle>
+          <SectionTitle count={captured.length}>Everything you saved</SectionTitle>
           <div className="grid gap-lg md:grid-cols-2">
             {captured.map(source => (
               <article key={source.id} className="flex items-center gap-md">

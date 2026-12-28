@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, RotateCcw, Undo2, X } from 'lucide-react';
 import { config } from '@comeunity/shared';
 import AskRatings from './AskRatings';
+import Documents from './Documents';
+import Students from './Students';
 import AnimatedTabs from '../ported/stratedge/components/AnimatedTabs';
 
 type Status = 'approved' | 'needs_review' | 'rejected';
@@ -13,12 +15,12 @@ interface Question {
 interface Primer { id: number; title: string; skillName: string; difficulty: number; body: string; reviewStatus: Status }
 interface Generated extends Omit<Question, 'reviewStatus' | 'storyPoints'> { studentName: string; sourceTitle: string | null; createdBy: string }
 interface Coverage { skillId: string; name: string; byDifficulty: { difficulty: number; approved: number; needsReview: number; rejected: number }[] }
-interface Professor { id: number; name: string; email: string; createdAt: string; sources: number }
-type Kind = 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
+interface Professor { id: number; name: string; email: string; createdAt: string; sources: number; emailVerifiedAt: string | null; expertise: string[] }
+type Kind = 'documents' | 'students' | 'questions' | 'primers' | 'generated' | 'professors' | 'ratings';
 
-const KINDS = [{ id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'ratings', label: 'Ask ratings' }];
+const KINDS = [{ id: 'documents', label: 'Documents' }, { id: 'questions', label: 'Question bank' }, { id: 'primers', label: 'Primers' }, { id: 'generated', label: 'From captures' }, { id: 'professors', label: 'Professors' }, { id: 'students', label: 'Students' }, { id: 'ratings', label: 'Ask ratings' }];
 // These load their own content and have no review status.
-const OWN = ['professors', 'ratings'];
+const OWN = ['documents', 'professors', 'students', 'ratings'];
 // Fewer approved questions than this at a skill and difficulty is flagged as thin.
 const THIN = 1;
 const FILTERS = [
@@ -53,7 +55,8 @@ function ReviewButtons({ current, onReview }: { current: Status; onReview: (stat
 
 const field = 'block w-full rounded-md border border-subtle bg-surface px-md py-sm text-base outline-none focus:border-teal';
 
-// Professors cannot create their own account. The admin adds each one here and passes on the password.
+// Professors create their own account by confirming their email. The admin can also add one
+// here, which skips that check, and passes on the password.
 function Professors() {
   const [professors, setProfessors] = useState<Professor[] | null>(null);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
@@ -91,7 +94,7 @@ function Professors() {
     <div className="grid gap-lg lg:grid-cols-[minmax(0,22rem)_1fr]">
       <form onSubmit={submit} className="space-y-md self-start rounded-lg border border-subtle bg-surface p-lg">
         <h2 className="font-serif text-xl">Onboard a professor</h2>
-        <p className="text-sm text-ink-secondary">This creates their sign-in. Pass the password on to them yourself: it is not emailed and cannot be shown again.</p>
+        <p className="text-sm text-ink-secondary">Professors can create their own account from the home page. This makes one for them without checking their email. Pass the password on to them yourself: it is not emailed and cannot be shown again.</p>
         <label className="block space-y-xs text-sm">Name
           <input value={form.name} onChange={set('name')} required autoComplete="off" className={field} />
         </label>
@@ -115,7 +118,8 @@ function Professors() {
           <article key={p.id} className="flex flex-wrap items-baseline justify-between gap-md rounded-lg border border-subtle bg-surface p-lg">
             <div>
               <p className="text-md">{p.name}</p>
-              <p className="font-mono text-xs text-ink-tertiary">{p.email}</p>
+              <p className="font-mono text-xs text-ink-tertiary">{p.email} · {p.emailVerifiedAt ? <span className="text-teal">email confirmed</span> : 'email not confirmed'}</p>
+              <p className="break-words text-sm text-ink-secondary">{p.expertise.length ? p.expertise.join(' · ') : 'No expertise given'}</p>
             </div>
             <p className="font-mono text-xs text-ink-tertiary">
               {p.sources} {p.sources === 1 ? 'source' : 'sources'} · added {new Date(p.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -128,7 +132,7 @@ function Professors() {
 }
 
 export default function AdminPage({ onReset }: { onReset?: () => void }) {
-  const [kind, setKind] = useState<Kind>('questions');
+  const [kind, setKind] = useState<Kind>('documents');
   const [filter, setFilter] = useState<Status>('needs_review');
   const [skill, setSkill] = useState('');
   const [items, setItems] = useState<(Question | Primer)[]>([]);
@@ -180,7 +184,7 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
     <section className="space-y-lg">
       <header className="space-y-sm">
         <h1 className="font-serif text-3xl">Admin review</h1>
-        <p className="max-w-2xl text-md text-ink-secondary">All generic content is AI-drafted and starts as needs review. Only what a person approves here goes into students' daily question sets.</p>
+        <p className="max-w-2xl text-md text-ink-secondary">What students get from the shared library is decided here: the documents Ask may use, and the questions in daily sets.</p>
       </header>
 
       <details className="rounded-lg border border-subtle bg-surface p-lg">
@@ -247,7 +251,9 @@ export default function AdminPage({ onReset }: { onReset?: () => void }) {
           Questions written from a student's own captures. They are asked only to that student and never enter the shared bank, so there is nothing to approve here.
         </p>
       )}
+      {kind === 'documents' && <Documents />}
       {kind === 'professors' && <Professors />}
+      {kind === 'students' && <Students />}
       {kind === 'ratings' && <AskRatings />}
       {error && <p className="text-rose">{error}</p>}
       {!error && empty && !OWN.includes(kind) && <p className="text-ink-tertiary">Nothing here.</p>}

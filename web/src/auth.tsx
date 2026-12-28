@@ -9,6 +9,8 @@ interface Auth {
   // `remember` keeps the session after the browser closes.
   signIn: (email: string, password: string, remember: boolean) => Promise<string | null>;
   signUp: (name: string, email: string, password: string, remember: boolean) => Promise<string | null>;
+  // The emailed code, which creates a professor's account and signs them in.
+  verifyProfessor: (signupId: string, code: string, remember: boolean) => Promise<string | null>;
   demo: (remember: boolean) => Promise<string | null>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user, loading, refresh,
     signIn: (email, password, remember) => post('sign-in', { email, password, remember }),
     signUp: (name, email, password, remember) => post('sign-up', { name, email, password, remember }),
+    verifyProfessor: (signupId, code, remember) => post('professor/verify', { signupId, code, remember }),
     demo: remember => post('demo', { remember }),
     signOut: async () => { await post('sign-out'); setUser(null); },
   };

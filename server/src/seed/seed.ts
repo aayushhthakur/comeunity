@@ -60,7 +60,7 @@ export function wipe(db: DB) {
 // The state the demo script starts from: a fresh seed, clock at day 0, and the
 // AI-drafted bank and primers approved. That approval stands in for the human
 // review a real deployment needs; the Admin screen says so.
-// People who signed up keep their sign-in, interests and goal. Everything else
+// People who signed up keep their sign-in, interests, goal and professors. Everything else
 // they did (captures, cards, answers) goes with the rest of the reset.
 export async function resetToDemo(db: DB, opts: SeedOptions = {}) {
   const kept = keepAccounts(db);
@@ -75,7 +75,7 @@ export async function resetToDemo(db: DB, opts: SeedOptions = {}) {
 }
 
 // Tables that make up a signed-up person, in insert order.
-const ACCOUNT_TABLES = ['users', 'accounts', 'app_clock', 'student_interests', 'student_goals', 'student_goal_skills', 'sessions'];
+const ACCOUNT_TABLES = ['users', 'accounts', 'app_clock', 'student_interests', 'student_goals', 'student_goal_skills', 'sessions', 'professor_subscriptions', 'professor_expertise'];
 
 function keepAccounts(db: DB) {
   const mine = `user_id IN (SELECT user_id FROM accounts WHERE email IS NOT NULL)`;
@@ -129,6 +129,8 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
   refreshPersonalEdges(db, DEMO);
 
   await seedProfessorLake(db, { embedder, cache, now: nowMs });
+  // The demo student arrives subscribed, so the demo's answers can draw on the lecture.
+  db.prepare('INSERT OR IGNORE INTO professor_subscriptions (user_id, professor_id, subscribed_at) VALUES (?, ?, ?)').run(DEMO, PROFESSOR, capturedAt);
 
   seedDemoHistory(db, nowMs);
   // The seeded capture links to its card through the real match stage.
@@ -141,7 +143,7 @@ export async function seedAll(db: DB, opts: SeedOptions = {}) {
 }
 
 // Professor lake: the seeded professor and one AI-drafted lecture note. Students
-// never list it; it reaches them through answers and tests. Safe to run on a
+// list it once they subscribe; it also reaches them through answers and tests. Safe to run on a
 // database seeded before the professor lake existed.
 export async function seedProfessorLake(db: DB, opts: { embedder?: Embedder; cache?: LakeCache; now?: number } = {}) {
   if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(PROFESSOR)) return false;

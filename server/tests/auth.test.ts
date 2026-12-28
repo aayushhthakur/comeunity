@@ -172,6 +172,21 @@ describe('admin', () => {
     expect((await professor('POST', '/api/admin/professors', { name: 'X', email: 'x@example.test', password: PASSWORD })).status).toBe(403);
   });
 
+  it('lists every student account for the admin only, without what they asked', async () => {
+    const student = client();
+    await student('POST', '/api/auth/sign-up', { name: 'Listed Student', email: 'listed@example.test', password: PASSWORD });
+    expect((await student('GET', '/api/admin/students')).status).toBe(403);
+    expect((await student('GET', '/api/admin/documents')).status).toBe(403);
+    const admin = client();
+    await admin('POST', '/api/auth/sign-in', { email: 'admin@example.test', password: PASSWORD });
+    const { students } = (await admin('GET', '/api/admin/students')).body;
+    const listed = students.find((s: any) => s.email === 'listed@example.test');
+    expect(listed).toMatchObject({ name: 'Listed Student', saved: 0, asked: 0 });
+    expect(listed.signedInSince).toBeTruthy();
+    expect(Object.keys(listed).sort()).toEqual(['asked', 'email', 'id', 'joinedAt', 'name', 'saved', 'signedInSince']);
+    expect(students.some((s: any) => s.email === 'admin@example.test')).toBe(false);
+  });
+
   it('keeps the admin out of student screens', async () => {
     const admin = client();
     await admin('POST', '/api/auth/sign-in', { email: 'admin@example.test', password: PASSWORD });

@@ -11,16 +11,16 @@ import { loadStudent } from '../student';
 type Tag = { skillId: string; relevance: number };
 interface Base { key: string; title: string; date: string; excerpt: string; skillIds: string[] }
 export type FeedItem =
-  | Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] }
+  | Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; professor: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] }
   | Base & { kind: 'card'; cardId: number; storyPoints: number; answers: number; score: number }
   | Base & { kind: 'arena'; answers: number; correct: number; score: number; xp: number };
 
 const clip = (text: string) => (text.length > config.feed.excerptChars ? `${text.slice(0, config.feed.excerptChars).trimEnd()}…` : text);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// The personal feed is a record of what the student has done: what they captured,
-// the sprint cards they passed and their days in the Arena. Nothing from the
-// generic or professor lake is listed here; those reach a student through answers.
+// The personal feed is a record of what the student has done: what they captured or added
+// from a professor, the sprint cards they passed and their days in the Arena. Nothing from
+// the generic lake is listed here, nor a professor's material the student hasn't added.
 export function buildFeed(db: DB, userId: number): FeedItem[] {
   const skillName = new Map((db.prepare('SELECT id, name FROM skills').all() as { id: string; name: string }[]).map(s => [s.id, s.name]));
   const names = (ids: string[]) => ids.map(id => skillName.get(id) ?? id).join(', ');
@@ -31,12 +31,13 @@ export function buildFeed(db: DB, userId: number): FeedItem[] {
     SELECT DISTINCT c.id, c.title, c.status FROM card_content_links l JOIN sprint_cards c ON c.id = l.card_id
     WHERE l.source_id = ? AND l.user_id = ? ORDER BY c.id`);
   const captures: FeedItem[] = (db.prepare(`
-    SELECT id, title, type, url, captured_at AS capturedAt FROM sources
-    WHERE user_id = ? AND lake = 'personal' AND review_status != 'rejected'
-    ORDER BY captured_at DESC, id DESC LIMIT ?`).all(userId, config.feed.limit) as any[]).map(s => {
+    SELECT s.id, s.title, s.type, s.url, s.captured_at AS capturedAt, p.name AS professor
+    FROM sources s LEFT JOIN library_copies k ON k.source_id = s.id LEFT JOIN users p ON p.id = k.professor_id
+    WHERE s.user_id = ? AND s.lake = 'personal' AND s.review_status != 'rejected'
+    ORDER BY s.captured_at DESC, s.id DESC LIMIT ?`).all(userId, config.feed.limit) as any[]).map(s => {
     const { tags } = sourceAlignment(db, s.id);
     return {
-      key: `capture-${s.id}`, kind: 'capture', sourceId: s.id, title: s.title, type: s.type, url: s.url, date: s.capturedAt,
+      key: `capture-${s.id}`, kind: 'capture', sourceId: s.id, title: s.title, type: s.type, url: s.url, professor: s.professor, date: s.capturedAt,
       // The opening of its article once one is written, of its own text until then.
       excerpt: clip(storedSummary(db, s.id) ?? (opening.get(s.id) as { text: string } | undefined)?.text ?? ''),
       tags, skillIds: tags.filter(t => t.relevance >= config.lake.alignmentThreshold).map(t => t.skillId),

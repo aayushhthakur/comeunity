@@ -4,6 +4,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from './db';
 import { authenticate, requireAdmin, requireProfessor, requireStudent, requireUser } from './auth';
 import { llmConfigured } from './llm';
+import { sendMail as smtp, type SendMail } from './mail';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { arenaRoutes } from './routes/arena';
@@ -16,12 +17,13 @@ import { graphRoutes } from './routes/graph';
 import { lakeRoutes } from './routes/lake';
 import { libraryRoutes } from './routes/library';
 import { professorRoutes } from './routes/professor';
+import { professorsRoutes } from './routes/professors';
 import { sprintRoutes } from './routes/sprint';
 import { studentRoutes } from './routes/student';
 
 // The Express app, built separately from listen() so route tests can mount it.
-// `openAccess` skips sign-in for those tests; the real server never sets it.
-export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean } = {}) {
+// `openAccess` skips sign-in for those tests and `sendMail` catches their email; the real server sets neither.
+export function createApp(db: DB, { openAccess = false, sendMail = smtp }: { openAccess?: boolean; sendMail?: SendMail } = {}) {
   const app = express();
   // The web app reaches the API through the Vite proxy. Only the extension calls it
   // cross-origin, so an ordinary website can't post into a student's lake.
@@ -34,7 +36,7 @@ export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean
   });
 
   app.use(authenticate(db, openAccess));
-  app.use('/api/auth', authRoutes(db));
+  app.use('/api/auth', authRoutes(db, sendMail));
 
   // A capture goes to the signed-in student. The extension has no sign-in of its
   // own, so one that arrives without a student's session goes to the demo student.
@@ -45,10 +47,12 @@ export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean
   }, captureRoutes(db));
 
   app.use('/api/admin', requireAdmin, adminRoutes(db));
-  // The generic lake can be browsed by the admin only. A student reaches it, and the
-  // professor lake, through answers and tests; the one lake they can browse is their own.
+  // The generic lake can be browsed by the admin only: a student reaches it through answers
+  // and tests. They can browse their own lake, and what the professors they subscribe to share.
   app.use('/api/lake', requireAdmin, lakeRoutes(db));
   app.use('/api/professor', requireProfessor, professorRoutes(db));
+  // The student's side of it: find professors, subscribe, read and add to the library.
+  app.use('/api/professors', requireStudent, professorsRoutes(db));
   app.use('/api/ask', requireStudent, askRoutes(db));
   app.use('/api/batch', requireUser, batchRoutes(db));
   app.use('/api/student', requireStudent, studentRoutes(db));

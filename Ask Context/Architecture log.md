@@ -8,14 +8,92 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 | Step | How it works | Last changed |
 |---|---|---|
+| 0. Approve | A document added to the core curriculum waits, unseen by Ask, until the admin approves it | 28 Dec 2026 |
 | 1. Read the file | Text is taken from the page, file or video captions | – |
 | 2. Cut into passages | Documents with headings: by section. Everything else: even blocks of about 800 characters | 24 Dec 2026, change 1 |
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
 | 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
 | 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
-| 6. Search | The question is embedded and compared with every passage. A business situation is searched for in four widening steps | 25 Dec 2026 |
+| 6. Search | The question is embedded and compared with every passage of the core curriculum, the professors the student subscribes to and their own notes. A library copy of a material already searched is skipped. A business situation is searched for in four widening steps | 28 Dec 2026 |
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 28 December 2026: professors create their own account
+
+**Why.** Only the admin could add a professor, and nothing checked their email or said what they teach.
+
+| | Before | Now |
+|---|---|---|
+| Creating the account | The admin types the details and passes on a password | The professor does it from the home page. The admin's form still works |
+| Checking the email | Not done | A 6-digit code is emailed. The account exists only once it is entered |
+| Subject expertise | Not stored | At least one area, picked from the skills or written in. Students see it in the list of professors |
+
+- **Ask is unchanged:** expertise is only shown. Search and answers don't use it.
+- **Limit:** the code proves someone can read the inbox, not that they are a professor. Any address is accepted.
+- **Limit:** with no email account in `.env` (`SMTP_*`), the code is printed in the server's terminal, so nothing is checked.
+- **Safety:** a code works for 15 minutes and 5 tries, one address gets at most 5 an hour, and only hashes of the code and password are stored.
+- **New dependency:** `nodemailer`, which sends the email.
+- **Database:** migration `023_professor_sign_up.sql`, three new tables and `accounts.email_verified_at`.
+- **Undo:** remove the `/professor/…` routes from `routes/auth.ts` and `ProfessorSignUp` from `web/src/pages/SignIn.tsx`. Accounts already made keep working.
+- **Code:** `professorSignUp.ts`, `mail.ts`, `web/src/pages/ProfessorSignUp.tsx`.
+
+## 28 December 2026: Ask uses only the professors a student subscribes to
+
+| | Before | Now |
+|---|---|---|
+| Professor material in an answer | From every professor | Only from professors the student subscribes to |
+| A copy in the student's library | Skipped while the original exists | Skipped only while the student is subscribed. After unsubscribing, Ask answers from the copy, as their own notes |
+| Nothing found | "your professor's material" | Suggests subscribing to a professor who teaches it |
+
+- **Subscribe to all:** one button on the Professors tab subscribes to every professor there is at that moment. One who joins later has to be subscribed to separately.
+- **Limit:** a student who subscribes to nobody gets answers from the core curriculum and their own notes only. That includes every student who signed up before this, until they subscribe.
+- **Limit:** past answers keep what they cited. The Arena, hidden for now, still tests on every professor.
+- **The demo student** is seeded subscribed to the demo professor, so the demo exam reads the same material as before. A database seeded earlier needs that subscription made by hand.
+- **Undo:** remove `subscribedOnly` from the two calls in `ask.ts` and `routes/student.ts`.
+- **Code:** `subscribedOnly` in `lake/retrieve.ts`, `lake/copy.ts`.
+
+## 28 December 2026: students subscribe to professors and add their materials
+
+**Why.** A professor's material reached students only through answers. Students can now find professors, read what they share and keep it.
+
+| | Before | Now |
+|---|---|---|
+| Finding a professor | Not possible | A **Professors** tab lists every professor, with how much they shared and on which skills |
+| Reading a professor's material | Never listed to students | A student who subscribes can list it and read its full text |
+| Keeping it | Not possible | **Add to library** stores a copy in the student's own library. It shows in their feed with its summary, like a capture |
+| Search | The professor's passages and the student's own | The same, but a copy is skipped while the original can be read, so one text doesn't fill two places in an answer and the professor stays named |
+
+- **Nothing is sent out to add a copy:** the passages, fingerprints and tags are copied as stored. The feed's summary is written by the AI service as for any capture, once per material: the next student who adds it gets the one already written, if it is ready.
+- **What stays:** a copy survives unsubscribing, and the professor removing the original. Ask then answers from the copy, as the student's own notes.
+- **Limit:** only the text of a file is kept, so a student reads text, not the slides. The original opens only if the professor set a link.
+- **Limit:** a title, note or link the professor changes later doesn't reach copies already added.
+- **Limit:** a text of 700 words or fewer has no summary (`feed.summarySkipWords`): the feed opens with its own first lines.
+- **Database:** migration `021_professor_subscriptions.sql`, two new tables.
+- **Undo:** remove the Professors tab from `web/src/App.tsx` and `/api/professors` from `app.ts`. Copies already added stay in libraries.
+- **Code:** `routes/professors.ts`, `lake/copy.ts`, `web/src/pages/Professors.tsx`.
+
+## 28 December 2026: new documents wait for approval, with a record of where they came from
+
+**Why.** Imported documents were marked "needs review", but Ask used them at once, and the admin page could only review the primers. Nothing said where a document came from or why it may be used.
+
+| | Before | Now |
+|---|---|---|
+| A new document | In Ask's search as soon as it is imported | In a waiting area. No search, case offer or case page reads it |
+| When it is cut, tagged and embedded | On import | On approval, so nothing in a document is sent out before a person has read it |
+| Where it came from | Not kept | Author, permission (own work, given by the owner, or an open licence), a note, a link and a date to check it again |
+| Reviewing it | Primers only | **Admin → Documents** lists every document but the primers: read, record, approve, reject, send back |
+
+- **Approving needs the author and the permission,** and for anything but your own work, the licence or who agreed.
+- **Documents already stored stay in use** and are listed as "In use, not reviewed". Rejecting one, or sending it back, takes it out of Ask at once.
+- **Many at once:** a source record can be saved on every ticked document, such as one casebook. Approval is one at a time on purpose.
+- **Also new:** **Admin → Students** lists every student account with counts, not what they saved or asked.
+- **Tested** on a sample library made by the earlier version and then opened by this one: all 228 of its documents stayed in use. Not run on the real library, or with NVIDIA's model.
+- **Limit:** a passed review date is only shown under "Check again". The document stays in use.
+- **Limit:** nothing checks for duplicates, personal details or unsupported figures yet.
+- **Limit:** a new version of a document doesn't replace the old one: the import skips a title it already has.
+- **Database:** migration `022_source_records.sql`, six new columns on `sources`.
+- **Undo:** in `lake/import.ts`, drop `held: true`, and approve what is waiting first. The columns can stay.
+- **Code:** `lake/record.ts` (`IN_USE`), `releaseSource` in `lake/ingest.ts`, `routes/documents.ts`, `web/src/pages/Documents.tsx`.
 
 ## 26 December 2026: asking for more profit isn't read as a fall in profit
 

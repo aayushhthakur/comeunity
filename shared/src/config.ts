@@ -24,6 +24,16 @@ export const config = {
     // Without it the cookie ends with the browser, and the server forgets the session after this long.
     briefSessionHours: 12,
     minPasswordLength: 8,
+    // The code a professor is emailed to confirm their address when they create an account.
+    professorCode: {
+      minutes: 15,
+      // Wrong tries before a new code is needed.
+      attempts: 5,
+      resendSeconds: 60,
+      // The most codes sent in an hour to one address, and in all.
+      perAddressPerHour: 5,
+      perHour: 50,
+    },
     // The sign-in screen offers the seeded demo student without a password.
     demoSignIn: true,
     // The extension has no sign-in of its own. A capture that arrives without a
@@ -33,8 +43,6 @@ export const config = {
   lake: {
     // A source counts as aligned if any skill scores at or above this.
     alignmentThreshold: 0.6,
-    // Documents `npm run lake:import` adds at the same time.
-    importParallel: 3,
     chunkSize: 800,
     chunkOverlap: 120,
     // A table stays in one passage up to this many times chunkSize. A passage shorter than
@@ -80,6 +88,10 @@ export const config = {
     // Longest title, and longest note on what a material is about, a professor can set.
     titleMaxChars: 200,
     descriptionMaxChars: 600,
+    // Skills named under a professor in the student's list, the most taught first.
+    topicsShown: 4,
+    // Areas of expertise a professor can list, and the longest one.
+    expertise: { maxAreas: 8, maxChars: 60 },
   },
   backup: {
     // A small open meaning model that runs on this machine. Every passage also gets its

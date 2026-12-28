@@ -3,6 +3,8 @@ import type { DB } from '../db';
 import { getEmbedder, localEmbed, localEmbedder, refusedBy, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { contextOf, readable } from './chunk';
+import { COPY_OF_READABLE, COPY_OF_SUBSCRIBED, FROM_SUBSCRIBED } from './copy';
+import { IN_USE } from './record';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -11,7 +13,10 @@ export interface RetrievalRequest {
   userId: number;
   // Which owners to read from. Professor material is shared with every student, but
   // only when a caller asks for it: answers and tests do, nothing that lists content does.
+  // With it, a student's library copy of a material gives way to the original.
   owners?: OwnerType[];
+  // Read only the professors this student subscribes to. Ask does; without it, every professor.
+  subscribedOnly?: boolean;
   // Accepted so callers can pass it now. Has no effect until Phase 8 adds tiers.
   tier?: 'free' | 'paid';
   domain?: string;
@@ -57,15 +62,15 @@ type TagRow = RetrievalHit['tags'][number] & { domain: string };
 export async function retrieve(
   db: DB,
   {
-    userId, owners = ['system', 'student'], domain, interests = [], goal = null, query, skillId,
+    userId, owners = ['system', 'student'], subscribedOnly = false, domain, interests = [], goal = null, query, skillId,
     limit = config.lake.searchLimit, embedder = getEmbedder(), backup = backupEmbedder(), onFallback,
     contextChars = config.ask.contextChars,
   }: RetrievalRequest,
 ): Promise<RetrievalHit[]> {
   const allowed = [
     ...(owners.includes('system') ? [`u.owner_type = 'system'`] : []),
-    ...(owners.includes('student') ? [`(u.owner_type = 'student' AND c.user_id = @userId)`] : []),
-    ...(owners.includes('professor') ? [`c.lake = 'professor'`] : []),
+    ...(owners.includes('student') ? [`(u.owner_type = 'student' AND c.user_id = @userId${owners.includes('professor') ? ` AND NOT ${subscribedOnly ? COPY_OF_SUBSCRIBED : COPY_OF_READABLE}` : ''})`] : []),
+    ...(owners.includes('professor') ? [`(c.lake = 'professor'${subscribedOnly ? ` AND ${FROM_SUBSCRIBED}` : ''})`] : []),
   ];
   if (!allowed.length) return [];
 
@@ -74,7 +79,7 @@ export async function retrieve(
            c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel,
            c.section, c.start_at AS start, c.end_at AS end, c.section_start AS sectionStart, c.section_end AS sectionEnd
     FROM chunks c JOIN sources s ON s.id = c.source_id JOIN users u ON u.id = c.user_id
-    WHERE s.review_status != 'rejected' AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
+    WHERE ${IN_USE} AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
 
   const tagStmt = db.prepare(`
     SELECT t.skill_id AS skillId, t.relevance, k.domain
