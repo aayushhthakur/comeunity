@@ -64,7 +64,7 @@ async function sendCode(db: DB, signup: { id: string; email: string }, send: Sen
     delivery = await send({
       to: signup.email,
       subject: `${code} is your ComeUnity code`,
-      text: `Your ComeUnity code is ${code}\n\nEnter it on the page where you are creating your professor account. It works for ${rules.minutes} minutes.\n\nIf you did not ask for this, ignore this email: no account is created without the code.`,
+      text: `Your ComeUnity code is ${code}\n\nEnter it on the page where you are creating your expert account. It works for ${rules.minutes} minutes.\n\nIf you did not ask for this, ignore this email: no account is created without the code.`,
     });
   } catch (err) {
     console.error('The confirmation email was not sent:', err instanceof Error ? err.message : err);

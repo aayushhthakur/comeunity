@@ -15,12 +15,12 @@ function Distribution({ skill, batch }: { skill: SkillRow; batch: Batch }) {
   const tallest = Math.max(...skill.distribution, 1);
   return (
     <div className="flex h-10 items-end gap-[2px]" role="img"
-      aria-label={`${skill.name}: ${skill.below} of ${batch.students} students below the ready line`}>
+      aria-label={`${skill.name}: ${skill.below} of ${batch.students} users below the ready line`}>
       {skill.distribution.map((n, i) => {
         const from = i * batch.binWidth;
         const below = from + batch.binWidth / 2 < batch.readyScore;
         return (
-          <div key={i} title={`${pct(from)} to ${pct(from + batch.binWidth)}: ${n} student${n === 1 ? '' : 's'}`}
+          <div key={i} title={`${pct(from)} to ${pct(from + batch.binWidth)}: ${n} user${n === 1 ? '' : 's'}`}
             className={`w-3 rounded-t-sm ${n === 0 ? 'bg-raised' : below ? 'bg-amber' : 'bg-teal'}`}
             style={{ height: n === 0 ? 2 : `${Math.max(10, (n / tallest) * 100)}%` }} />
         );
@@ -47,11 +47,11 @@ export default function BatchPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Batch readiness</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Where the whole batch stands on each skill, weakest skill first. A student is ready on a skill when the adaptive rating model
+          Where the whole batch stands on each skill, weakest skill first. A user is ready on a skill when the adaptive rating model
           expects at least {pct(batch.readyScore)} from them on a difficulty {batch.referenceDifficulty} question.
         </p>
         <p className="font-mono text-xs text-ink-tertiary">
-          {batch.students} students · {batch.synthetic} are synthetic, with seeded ratings and no real answers
+          {batch.students} users · {batch.synthetic} are synthetic, with seeded ratings and no real answers
         </p>
       </header>
 
@@ -68,7 +68,7 @@ export default function BatchPage() {
           <thead>
             <tr className="border-b border-subtle text-left font-mono text-xs text-ink-tertiary">
               <th className="py-xs font-normal">Skill</th>
-              <th className="py-xs font-normal">Students by expected score</th>
+              <th className="py-xs font-normal">Users by expected score</th>
               <th className="py-xs text-right font-normal">Median</th>
               <th className="py-xs text-right font-normal">Range</th>
               <th className="py-xs text-right font-normal">Below the line</th>
@@ -90,7 +90,7 @@ export default function BatchPage() {
 
       <div className="space-y-md">
         <div className="space-y-[2px]">
-          <h2 className="font-serif text-2xl">Students who need attention</h2>
+          <h2 className="font-serif text-2xl">Users who need attention</h2>
           <p className="font-mono text-xs text-ink-tertiary">below the ready line on {batch.atRiskSkills} or more of {batch.skills.length} skills</p>
         </div>
         {batch.atRisk.length === 0
@@ -99,7 +99,7 @@ export default function BatchPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-subtle text-left font-mono text-xs text-ink-tertiary">
-                  <th className="py-xs font-normal">Student</th>
+                  <th className="py-xs font-normal">User</th>
                   <th className="py-xs text-right font-normal">Skills below</th>
                   <th className="py-xs text-right font-normal">Average</th>
                   <th className="py-xs pl-lg font-normal">Weakest skill</th>

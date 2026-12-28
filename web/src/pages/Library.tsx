@@ -6,7 +6,6 @@ import { config } from '@comeunity/shared';
 import { Badge } from '@/components/ui/badge';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { professorName } from '@/lib/professor';
 
 interface Tag { skillId: string; relevance: number }
 interface Captured { id: number; title: string; type: string; url: string | null; capturedAt: string; passages: number; professor: string | null; tags: Tag[]; aligned: boolean }
@@ -102,7 +101,7 @@ export default function LibraryPage() {
   const aligned = (t: Tag) => t.relevance >= data.alignmentThreshold;
   const topSkill = (source: Captured) => source.tags[0]?.skillId;
   const meta = (source: Captured) =>
-    `${source.professor ? `From ${professorName(source.professor)} · ` : ''}${TYPE_LABEL[source.type] ?? source.type} · ${day(source.capturedAt)} · ${source.passages} ${source.passages === 1 ? 'passage' : 'passages'}`;
+    `${source.professor ? `From ${source.professor} · ` : ''}${TYPE_LABEL[source.type] ?? source.type} · ${day(source.capturedAt)} · ${source.passages} ${source.passages === 1 ? 'passage' : 'passages'}`;
 
   const capturedSkills = [...new Set(data.captured.flatMap(s => s.tags.filter(aligned).map(t => t.skillId)))];
   // Skills the student has captured on come first, so the hero's big filters are their own.
@@ -163,7 +162,7 @@ export default function LibraryPage() {
         <div className="space-y-lg">
           <h1 className="font-display text-[72px] font-semibold uppercase leading-[0.92] tracking-tight xl:text-[104px]">Your<br />shelf</h1>
           <p className="max-w-[36ch] text-[14px] leading-relaxed text-muted-foreground">
-            What you sent with the extension, uploaded here or added from a professor, tagged against the skills map. A source is aligned when a skill
+            What you sent with the extension, uploaded here or added from an expert, tagged against the skills map. A source is aligned when a skill
             scores {Math.round(data.alignmentThreshold * 100)}% or higher. The core curriculum
             is not listed here: ask a question and the answer draws on it.
           </p>

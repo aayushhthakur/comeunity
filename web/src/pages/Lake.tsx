@@ -46,7 +46,7 @@ export default function LakePage() {
       <header className="space-y-sm">
         <h1 className="font-serif text-3xl">Generic lake</h1>
         <p className="text-md text-ink-secondary">
-          What every MBA placement candidate should know, shared by all students: {data.skills.length} skills,{' '}
+          What every MBA placement candidate should know, shared by all users: {data.skills.length} skills,{' '}
           {data.edges.length} shared links, {data.primers.length} primers, {chunkCount} tagged passages.
         </p>
         {!data.llmConfigured && (

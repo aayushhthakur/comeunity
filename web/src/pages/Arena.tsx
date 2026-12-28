@@ -154,7 +154,7 @@ function Runner({ title, items, xp, onExit, onXp }: { title: string; items: Item
           {item.part ? `${PART_LABEL[item.part]} · ` : ''}{q.skillName} · difficulty {q.difficulty} · {q.storyPoints} pt
         </p>
         <h2 className="whitespace-pre-line font-serif text-xl">{q.prompt}</h2>
-        {q.source && <p className="text-xs text-ink-tertiary">Written from {q.source.lake === 'professor' ? "your professor's material" : 'your capture'}: {q.source.title}</p>}
+        {q.source && <p className="text-xs text-ink-tertiary">Written from {q.source.lake === 'professor' ? "an expert's material" : 'your capture'}: {q.source.title}</p>}
 
         {q.format === 'mcq' && (
           <div className="space-y-xs" role="radiogroup" aria-label="Options">
@@ -344,8 +344,8 @@ export default function ArenaPage() {
 
       <div className="space-y-md">
         <div className="space-y-[2px]">
-          <h2 className="font-serif text-2xl">Test what you captured and what your professor set</h2>
-          <p className="text-sm text-ink-secondary">Each source is split into passages. A professor's passage is not shown before its test. Every passage gets its own short test: quick checks, then one question to explain in your own words.</p>
+          <h2 className="font-serif text-2xl">Test what you captured and what your experts set</h2>
+          <p className="text-sm text-ink-secondary">Each source is split into passages. An expert's passage is not shown before its test. Every passage gets its own short test: quick checks, then one question to explain in your own words.</p>
         </div>
         {runs.length === 0 && (
           <p className="text-ink-tertiary">
@@ -358,7 +358,7 @@ export default function ArenaPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-sm">
               <h3 className="font-serif text-xl">
                 {run.title}
-                {run.lake === 'professor' && <span className="ml-sm font-mono text-xs text-teal">From your professor</span>}
+                {run.lake === 'professor' && <span className="ml-sm font-mono text-xs text-teal">From an expert</span>}
               </h3>
               <span className="font-mono text-xs text-ink-tertiary">{run.sections.filter(s => s.passed).length} of {run.sections.length} passages passed</span>
             </div>

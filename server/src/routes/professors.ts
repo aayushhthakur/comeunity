@@ -48,7 +48,7 @@ export function professorsRoutes(db: DB) {
   router.put('/:id/subscription', (req, res) => {
     const userId = studentId(res);
     const id = Number(req.params.id);
-    if (!professor(userId, id)) return res.status(404).json({ error: 'There is no such professor.' });
+    if (!professor(userId, id)) return res.status(404).json({ error: 'There is no such expert.' });
     db.prepare('INSERT OR IGNORE INTO professor_subscriptions (user_id, professor_id, subscribed_at) VALUES (?, ?, ?)').run(userId, id, new Date().toISOString());
     res.json({ professor: professor(userId, id) });
   });
@@ -57,7 +57,7 @@ export function professorsRoutes(db: DB) {
   router.delete('/:id/subscription', (req, res) => {
     const userId = studentId(res);
     const id = Number(req.params.id);
-    if (!professor(userId, id)) return res.status(404).json({ error: 'There is no such professor.' });
+    if (!professor(userId, id)) return res.status(404).json({ error: 'There is no such expert.' });
     db.prepare('DELETE FROM professor_subscriptions WHERE user_id = ? AND professor_id = ?').run(userId, id);
     res.json({ professor: professor(userId, id) });
   });
@@ -65,7 +65,7 @@ export function professorsRoutes(db: DB) {
   // Everything below is for subscribers.
   router.use('/:id/materials', (req, res, next) => {
     const found = professor(studentId(res), Number(req.params.id));
-    if (!found) return res.status(404).json({ error: 'There is no such professor.' });
+    if (!found) return res.status(404).json({ error: 'There is no such expert.' });
     if (!found.subscribed) return res.status(403).json({ error: `Subscribe to ${found.name} to see their materials.` });
     next();
   });
