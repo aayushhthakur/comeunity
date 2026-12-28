@@ -29,6 +29,17 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | Similar case | From the core curriculum | The same, and none is offered when the core curriculum is off |
 | Follow-ups | The writer sees the last answers | An earlier answer that used a library now switched off is left out, so it can't bring that library back in |
 
+**With fewer libraries on, there is less to find,** so four rules apply only then (`ask-v13`, `ask-v14`):
+
+| Rule | Why |
+|---|---|
+| The minimum match score is 0.1 lower | A note that half answered a question fell just under it |
+| Up to two places go to passages that hold a word of the question no better match has | That note then ranked 10th, and only six passages are sent |
+| An answer without a source number in it is not accepted | One came from general knowledge, with a source listed beside it |
+| When a word of the question is in none of the passages, the AI must copy the words that answer it and the code looks for them. If they aren't there, Ask says it has nothing. One extra AI call, only then, and not for a business situation | The writer put every source number at the end of a general-knowledge answer, which got past the rule above |
+
+Two rules apply whichever libraries are on: an earlier answer is left out if its writer was sent a passage from a library that is now off, cited or not; and on a business situation the writer is told, beside the question, that a business described in the user's own notes is not theirs.
+
 - **Where the limit is enforced:** in the search itself. A passage from a library that is off never reaches the AI model.
 - **An expert's material copied to your library** counts as your notes, so it is still used when experts are off.
 - **The choice stays** on that device until it is changed. Each past answer shows what it was limited to.

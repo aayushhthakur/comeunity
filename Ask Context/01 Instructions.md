@@ -90,6 +90,8 @@ After a decline, Ask does not fall back to quoting passages. Quoting is only for
 | `ask-v10` | The code picks the closest case, or none, and tells the writer which one it is | The same pickle question got three different cases |
 | `ask-v11` | A student who only asks how to do better is not told that something of theirs fell | Asked how to increase profit, Ask wrote about "your profit decline", taken from the case |
 | `ask-v12` | A recommendation comes first when the student asks for one. Why people in charge did something is explained, not coached | On the real library, both kinds got a way of thinking instead of an answer |
+| `ask-v13` | Any other company a passage describes is named as such, not only a case's | A maker visited by the student was written about as the student's own business |
+| `ask-v14` | On a business situation, the same is said again beside the question, closer to what the writer acts on | Told only among the other instructions, it was ignored in 6 of 9 answers |
 
 What each change did to the exam score is in [Exam results](Exam%20results.md).
 

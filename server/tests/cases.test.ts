@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, recentTurns, searchesFor, statedIn, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, recentTurns, searchesFor, statedIn, withNamed, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -150,6 +150,37 @@ describe('a question about a business situation', () => {
     const limited = await ask(db, 1, 'What are barriers?', { ...how, libraries: ['generic'] });
     expect(limited.answeredBy).toBe('none');
     expect(limited.answer).toContain("I couldn't find anything there");
+  });
+
+  it('sends the passage that names what is asked, though others score higher', () => {
+    const hit = (chunkId: number, text: string, score: number) => ({ chunkId, sourceId: chunkId, sourceTitle: 'Note', lake: 'personal', text, section: null, score, scoredBy: 'm', tags: [] }) as any;
+    const close = [1, 2, 3].map(i => hit(i, 'How a price is agreed in a negotiation.', 0.7 - i / 100));
+    const named = hit(9, 'The floor is what it costs; the ceiling is what it is worth.', 0.51);
+    const ids = (question: string, all: any[]) => withNamed(question, close, all, 3).map(h => h.chunkId);
+    expect(ids('What are the floor and ceiling of a price?', [...close, named])).toEqual([1, 2, 9]);
+    expect(ids('How is a price agreed?', [...close, named])).toEqual([1, 2, 3]);
+    expect(ids('What are the barriers?', [...close, named])).toEqual([1, 2, 3]);
+  });
+
+  it('declines general knowledge when a library is off: a passage has to hold the answer', async () => {
+    const split = (async () => ({ kind: 'explain', searches: ['profit'] })) as any;
+    const run = (quote: unknown, libraries?: any) => ask(db, 1, 'What are zebra barriers?', { ...embedded, split, libraries,
+      chat: (async (input: any) => (input.system.startsWith('You check whether') ? { quote } : { answer: 'Barriers keep new firms out [1].', citations: [] })) as any });
+    expect((await run('')).answeredBy).toBe('gemini');
+    expect((await run('', ['generic'])).answeredBy).toBe('none');
+    expect((await run('Zebras keep firms out of the market.', ['generic'])).answeredBy).toBe('none');
+    // Words that really are in a passage let the answer through.
+    const copied = (async (input: any) => (input.system.startsWith('You check whether')
+      ? { quote: input.user.split(/\n\n\[1\] \(from "[^"]*"\) /)[1].split(/(?<=[.!?])\s/)[0] } : { answer: 'Barriers keep new firms out [1].', citations: [] })) as any;
+    expect((await ask(db, 1, 'What are zebra barriers?', { ...embedded, split, chat: copied, libraries: ['generic'] })).answeredBy).toBe('gemini');
+    // A check that fails leaves the answer alone.
+    expect((await run(undefined, ['generic'])).answeredBy).toBe('gemini');
+  });
+
+  it('says beside the question that a business in the student\'s notes is not theirs', () => {
+    const note = { chunkId: 1, sourceId: 1, sourceTitle: 'Visit', lake: 'personal', text: 'One lid in fifteen leaked.', section: null, score: 1, scoredBy: 'm', tags: [] } as any;
+    expect(askPrompt(QUESTION, [note], [], 'case').user).toContain('the maker in your note');
+    expect(askPrompt(QUESTION, [{ ...note, lake: 'generic' }], [], 'case').user).not.toContain('the maker in your note');
   });
 
   it('offers no case when the writer names none, or declines', async () => {
