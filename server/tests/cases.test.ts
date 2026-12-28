@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -283,6 +283,17 @@ describe('an answer that brings in something no passage states', () => {
     expect(told('How can I increase the profit of my jam company?')).toBe(true);
     expect(told('How can I increase it?', [{ id: 1, question: 'Why did my profit fall?', answer: 'A' }])).toBe(false);
     expect(told('How can I increase profit?', [], 'how-to')).toBe(false);
+  });
+
+  it('puts the recommendation first when the student asks for one', () => {
+    expect(asksAdvice('What would you recommend to the jam maker?')).toBe(true);
+    expect(asksAdvice('How can I increase the profit of my jam company?')).toBe(false);
+    expect(asksAdvice('Otis charges more than Mitsubishi. Why does it make less money?')).toBe(false);
+    const hit = { lake: 'generic', sourceTitle: 'Tree', text: 'Profit is revenue minus cost.' } as any;
+    const system = (q: string, kind: any) => askPrompt(q, [hit], [], kind).system;
+    expect(system('What would you recommend to the jam maker?', 'case')).toContain('{ "answer": string, "thinking": string');
+    expect(system('How can I increase profit?', 'case')).toContain('{ "thinking": string');
+    expect(system('What would you recommend reading?', 'explain')).not.toContain('asks for a recommendation');
   });
 
   it('sorts the question again after a failure, and keeps a case\'s facts apart even unsorted', async () => {
