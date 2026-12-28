@@ -36,6 +36,14 @@ export function professorsRoutes(db: DB) {
     res.json({ professors: professors(studentId(res)) });
   });
 
+  // Subscribes to every professor there is now. One who joins later is not included.
+  router.put('/subscriptions', (_req, res) => {
+    const userId = studentId(res);
+    const insert = db.prepare('INSERT OR IGNORE INTO professor_subscriptions (user_id, professor_id, subscribed_at) VALUES (?, ?, ?)');
+    db.transaction(() => { for (const p of professors(userId)) insert.run(userId, p.id, new Date().toISOString()); })();
+    res.json({ professors: professors(userId) });
+  });
+
   router.put('/:id/subscription', (req, res) => {
     const userId = studentId(res);
     const id = Number(req.params.id);

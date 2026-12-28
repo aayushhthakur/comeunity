@@ -25,6 +25,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | A copy in the student's library | Skipped while the original exists | Skipped only while the student is subscribed. After unsubscribing, Ask answers from the copy, as their own notes |
 | Nothing found | "your professor's material" | Suggests subscribing to a professor who teaches it |
 
+- **Subscribe to all:** one button on the Professors tab subscribes to every professor there is at that moment. One who joins later has to be subscribed to separately.
 - **Limit:** a student who subscribes to nobody gets answers from the core curriculum and their own notes only. That includes every student who signed up before this, until they subscribe.
 - **Limit:** past answers keep what they cited. The Arena, hidden for now, still tests on every professor.
 - **The demo student** is seeded subscribed to the demo professor, so the demo exam reads the same material as before. A database seeded earlier needs that subscription made by hand.

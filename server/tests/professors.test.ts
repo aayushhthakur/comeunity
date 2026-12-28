@@ -146,6 +146,17 @@ describe('a subscriber', () => {
   });
 });
 
+describe('subscribing to all', () => {
+  it('subscribes to every professor at once, and each can still be dropped', async () => {
+    const all = await student('PUT', '/api/professors/subscriptions');
+    expect(all.body.professors.map((p: any) => p.subscribed)).toEqual([true, true]);
+    expect((await student('PUT', '/api/professors/subscriptions')).status).toBe(200);
+    expect((await professor('PUT', '/api/professors/subscriptions')).status).toBe(403);
+    await student('DELETE', '/api/professors/2/subscription');
+    expect((await student('GET', '/api/professors')).body.professors.map((p: any) => p.subscribed)).toEqual([true, false]);
+  });
+});
+
 describe('what stays', () => {
   it('keeps the copy after unsubscribing', async () => {
     expect((await student('DELETE', at('/subscription'))).body.professor.subscribed).toBe(false);
