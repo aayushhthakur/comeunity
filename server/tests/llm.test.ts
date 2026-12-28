@@ -143,6 +143,11 @@ describe('NVIDIA NIM', () => {
     expect(bodies[1].chat_template_kwargs).toBeUndefined();
   });
 
+  it('reads a reply that writes a key twice', () => {
+    expect(extractJSON('{ "a": "x", "checkFirst": "checkFirst": "Check cost." }')).toEqual({ a: 'x', checkFirst: 'Check cost.' });
+    expect(extractJSON('{ "a": "a", "b": "b" }')).toEqual({ a: 'a', b: 'b' });
+  });
+
   it('reads JSON out of a chat reply and reports a failed call', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');

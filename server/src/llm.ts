@@ -194,7 +194,8 @@ export function extractJSON<T>(text: string): T {
   const start = body.search(/[{[]/);
   const end = Math.max(body.lastIndexOf('}'), body.lastIndexOf(']'));
   if (start < 0 || end < start) throw new Error('The LLM did not return JSON');
-  const json = body.slice(start, end + 1);
+  // A key is sometimes written twice: {"answer": "answer": "…"}.
+  const json = body.slice(start, end + 1).replace(/([{,]\s*)"(\w+)"\s*:\s*"\2"\s*:/g, '$1"$2":');
   try {
     return JSON.parse(json) as T;
   } catch (err) {
