@@ -41,7 +41,7 @@ export interface Turn { id: number; question: string; answer: string }
 const clip = (text: string) => (text.length > config.ask.quoteChars ? `${text.slice(0, config.ask.quoteChars).trimEnd()}…` : text);
 // What the writer is given for a passage: the section around it, when that is stored.
 const readBy = (hit: RetrievalHit) => hit.context ?? hit.text;
-const NOTHING = 'I don\'t have enough material to answer that. Nothing in the core curriculum, your professor\'s material or your own notes covers it yet. Try other words, or capture something on it.';
+const NOTHING = 'I don\'t have enough material to answer that. Nothing in the core curriculum, the professors you subscribe to or your own notes covers it yet. Try other words, subscribe to a professor who teaches it, or capture something on it.';
 
 // Words that say nothing about what a question is about.
 const FILLER = new Set(`about above after again all also any been before being below between both but can could did do does doing down each few
@@ -330,7 +330,7 @@ const declines = (answer: string) => {
   return /\bpassages?\b/i.test(first) && /\b(not|cannot|can't|don't|doesn't|no|none|never)\b/i.test(first);
 };
 
-// The only way a student reaches the generic and professor lakes: ask, and get an
+// How a student reaches the generic lake, and the professors they subscribe to: ask, and get an
 // answer that names its sources and quotes a line of each. What the answer cites
 // counts as consumed, and can move a sprint card to Ready to verify.
 const SPLIT = `A student asked a question about MBA study material. Write the searches needed to find the passages that answer it.
@@ -467,7 +467,7 @@ export async function ask(
   // so the student still gets an answer. Why is kept in the log.
   const fellBack = new Set<string>();
   const lists = await Promise.all(searches.map(query => retrieve(db, {
-    userId, owners: ['system', 'professor', 'student'], query, embedder, backup,
+    userId, owners: ['system', 'professor', 'student'], subscribedOnly: true, query, embedder, backup,
     limit: chat ? config.ask.passages * config.ask.candidatesPerSlot : config.ask.offlineCandidates,
     onFallback: why => fellBack.add(why),
   })));

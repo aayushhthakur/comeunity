@@ -7,6 +7,7 @@ import { extractFile, UploadError } from '../lake/extract';
 import { ingestSource, loadSkills, removeSource, sourceAlignment } from '../lake/ingest';
 import { textProblem } from '../lake/personal';
 import { retitled } from '../lake/reembed';
+import { expertiseOf, readExpertise, saveExpertise } from '../professorSignUp';
 import { fileBody, uploadedFile } from './upload';
 
 const TYPES = ['slides', 'article', 'pdf', 'video'] as const;
@@ -14,7 +15,8 @@ const TYPES = ['slides', 'article', 'pdf', 'video'] as const;
 const isLink = (url: unknown): url is string => typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim());
 
 // The professor lake. A professor adds material here and sees only their own.
-// Students never list it: it reaches them through answers and tests.
+// Students who subscribe can read it and add it to their library (routes/professors.ts).
+// It also reaches every student through answers and tests.
 export function professorRoutes(db: DB) {
   const router = Router();
 
@@ -26,11 +28,22 @@ export function professorRoutes(db: DB) {
     .map(s => ({ ...s, ...sourceAlignment(db, s.id) }));
 
   router.get('/material', (_req, res) => {
+    const userId = professorId(res);
     res.json({
-      material: material(professorId(res)),
+      material: material(userId),
+      expertise: expertiseOf(db, userId),
+      subscribers: db.prepare('SELECT COUNT(*) FROM professor_subscriptions WHERE professor_id = ?').pluck().get(userId),
       skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
       alignmentThreshold: config.lake.alignmentThreshold,
     });
+  });
+
+  // Shown to students in the list of professors. Replaces the whole list.
+  router.put('/expertise', (req, res) => {
+    const areas = readExpertise(req.body?.expertise);
+    if ('error' in areas) return res.status(400).json({ error: areas.error });
+    saveExpertise(db, professorId(res), areas);
+    res.json({ expertise: areas });
   });
 
   router.post('/material', async (req, res, next) => {
@@ -92,7 +105,7 @@ export function professorRoutes(db: DB) {
     res.json({ material: material(userId) });
   });
 
-  // Removes a material and its passages. Test questions already written from it stay,
+  // Removes a material and its passages. A copy a student added to their library stays theirs. Test questions already written from it stay,
   // without the link to the passage, so students' past answers keep their history.
   router.delete('/material/:id', (req, res) => {
     const userId = professorId(res);

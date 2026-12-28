@@ -3,15 +3,18 @@ import { config } from '@comeunity/shared';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../auth';
 import type { Role } from './Home';
+import ProfessorSignUp from './ProfessorSignUp';
 
 const field = 'block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal';
 
 const ROLE_LABEL: Record<Role, string> = { student: 'Student', professor: 'Professor', admin: 'Admin' };
 
-// `role` is the door picked on the home page. Only students can create an account or use the demo.
+// `role` is the door picked on the home page. Students and professors can create an account; only
+// students can use the demo.
 export default function SignInPage({ role, onBack, onDone }: { role: Role; onBack: () => void; onDone: () => void }) {
   const { signIn, signUp, demo } = useAuth();
   const isStudent = role === 'student';
+  const isProfessor = role === 'professor';
   const [remember, setRemember] = useState(false);
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [name, setName] = useState('');
@@ -43,10 +46,10 @@ export default function SignInPage({ role, onBack, onDone }: { role: Role; onBac
         <header className="space-y-sm text-center">
           <p className="font-serif text-4xl">ComeUnity</p>
           <p className="font-mono text-xs uppercase tracking-wider text-teal">{ROLE_LABEL[role]}</p>
-          <p className="text-md text-ink-secondary">{mode === 'in' ? 'Sign in to pick up where you left off.' : 'Create your account. You choose your interests next.'}</p>
+          <p className="text-md text-ink-secondary">{mode === 'in' ? 'Sign in to pick up where you left off.' : isProfessor ? 'Create your account and say what you teach.' : 'Create your account. You choose your interests next.'}</p>
         </header>
 
-        <form onSubmit={submit} className="space-y-md rounded-lg border border-subtle bg-surface/40 p-lg">
+        {isProfessor && mode === 'up' ? <ProfessorSignUp onDone={onDone} /> : <form onSubmit={submit} className="space-y-md rounded-lg border border-subtle bg-surface/40 p-lg">
           {mode === 'up' && (
             <label className="block space-y-xs">
               <span className="text-base text-ink-secondary">Your name</span>
@@ -74,16 +77,16 @@ export default function SignInPage({ role, onBack, onDone }: { role: Role; onBac
           <button type="submit" disabled={busy} className="w-full rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
             {mode === 'in' ? 'Sign in' : 'Create account'}
           </button>
-        </form>
+        </form>}
 
         <div className="space-y-md text-center text-base text-ink-secondary">
-          {isStudent && <p>
+          {role !== 'admin' && <p>
             {mode === 'in' ? 'New here?' : 'Already have an account?'}{' '}
             <button type="button" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setError(''); }} className="text-teal hover:underline">
               {mode === 'in' ? 'Create an account' : 'Sign in'}
             </button>
           </p>}
-          {!isStudent && <p>{ROLE_LABEL[role]} accounts are set up for you. Ask whoever runs ComeUnity for yours.</p>}
+          {role === 'admin' && <p>Admin accounts are set up for you. Ask whoever runs ComeUnity for yours.</p>}
           {isStudent && config.auth.demoSignIn && (
             <button type="button" disabled={busy} onClick={() => run(() => demo(remember))} className="rounded-md border border-subtle px-lg py-sm text-ink-secondary hover:border-teal hover:text-teal disabled:opacity-50">
               Continue as the demo student

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { config } from '@comeunity/shared';
+import ExpertisePicker from '../components/ExpertisePicker';
 
 interface Tag { skillId: string; relevance: number }
 interface Material {
@@ -7,7 +8,7 @@ interface Material {
   passages: number; studentsReached: number; tags: Tag[]; aligned: boolean;
 }
 interface Attached { name: string; state: 'reading' | 'added' | 'duplicate' | 'failed'; note: string }
-interface Data { material: Material[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
+interface Data { material: Material[]; expertise: string[]; subscribers: number; skills: { id: string; name: string }[]; alignmentThreshold: number }
 
 const TYPES = [{ id: 'slides', label: 'Slides or lecture notes' }, { id: 'article', label: 'Article' }, { id: 'pdf', label: 'PDF text' }, { id: 'video', label: 'Video transcript' }];
 const FILE_TYPES = config.upload.extensions.map(e => `.${e}`);
@@ -17,8 +18,46 @@ const field = 'block w-full rounded-md border border-default bg-surface px-md py
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// The professor lake. What is added here is never listed to students: it reaches
-// them through answers in Ask and questions in the Arena.
+// What students see under the professor's name. Someone who has given none yet is asked for it.
+function Expertise({ areas, suggestions, onSaved }: { areas: string[]; suggestions: string[]; onSaved: (areas: string[]) => void }) {
+  // The list being edited, or null when it is only shown.
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [error, setError] = useState('');
+  const save = async () => {
+    setError('');
+    try {
+      const res = await fetch('/api/professor/expertise', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expertise: draft }) });
+      const body = await res.json();
+      if (!res.ok) return setError(body.error ?? 'That change was not saved.');
+      onSaved(body.expertise);
+      setDraft(null);
+    } catch {
+      setError('The API is not reachable.');
+    }
+  };
+  const quiet = 'press rounded-md border border-default px-md py-xs text-sm text-ink-secondary hover:text-ink-primary';
+  if (!draft) {
+    return (
+      <div className="flex flex-wrap items-center gap-md">
+        <p className="min-w-0 break-words text-base text-ink-secondary">{areas.length ? areas.join(' · ') : 'Students can’t see what you teach yet.'}</p>
+        <button type="button" onClick={() => setDraft(areas)} className={quiet}>{areas.length ? 'Edit expertise' : 'Add your expertise'}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-2xl space-y-md rounded-sm border border-subtle bg-surface p-lg">
+      <ExpertisePicker suggestions={suggestions} value={draft} onChange={setDraft} />
+      {error && <p role="alert" className="text-sm text-rose">{error}</p>}
+      <div className="flex gap-sm">
+        <button type="button" onClick={save} disabled={!draft.length} className="rounded-md bg-teal px-lg py-sm text-base font-semibold text-canvas disabled:opacity-50">Save expertise</button>
+        <button type="button" onClick={() => { setDraft(null); setError(''); }} className={quiet}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// The professor lake. Students who subscribe can read what is added here and keep a copy in
+// their library. It also reaches them through answers in Ask, and every student through questions in the Arena.
 export default function ProfessorPage() {
   const [data, setData] = useState<Data | null>(null);
   const [title, setTitle] = useState('');
@@ -104,7 +143,7 @@ export default function ProfessorPage() {
     }
   };
   const remove = (m: Material) => {
-    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it. This cannot be undone.`)) change(m.id, 'DELETE');
+    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it, but students who added it to their library keep their copy. This cannot be undone.`)) change(m.id, 'DELETE');
   };
 
   if (!data) return error ? <p className="text-rose">{error}</p> : <p className="text-ink-tertiary">Loading your material…</p>;
@@ -115,9 +154,11 @@ export default function ProfessorPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Course material</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          What you add here goes into the professor lake. Students cannot browse it. It is used to prepare answers to
-          their questions and to write test questions, so a test covers the course and not only what a student saved.
+          Students who subscribe to you can read the full text of what you add here and keep a copy in their library. It is
+          also used to prepare answers for them.
         </p>
+        <p className="font-mono text-xs text-ink-tertiary">{plural(data.subscribers, 'subscriber')}</p>
+        <Expertise areas={data.expertise} suggestions={data.skills.map(s => s.name)} onSaved={expertise => setData(d => d && { ...d, expertise })} />
       </header>
 
       <div
@@ -230,7 +271,7 @@ export default function ProfessorPage() {
                   <input name="title" defaultValue={m.title} maxLength={config.professor.titleMaxChars} required className={field} />
                 </label>
                 <label className="block space-y-xs">
-                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title when an answer cites it)</span>
+                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title)</span>
                   <textarea name="description" defaultValue={m.description ?? ''} rows={2} maxLength={config.professor.descriptionMaxChars}
                     placeholder="Notes on how corporate strategy is done, prepared for a case competition." className={field} />
                 </label>

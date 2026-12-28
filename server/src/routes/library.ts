@@ -11,11 +11,12 @@ import { fileBody, uploadedFile } from './upload';
 export function libraryRoutes(db: DB) {
   const router = Router();
 
-  // What this student captured, newest first. Their personal lake is the only lake a student can browse.
+  // What this student captured or added from a professor, newest first.
   const library = (userId: number) => {
     const captured = db.prepare(`
-      SELECT s.id, s.title, s.type, s.url, s.captured_at AS capturedAt, COUNT(c.id) AS passages
+      SELECT s.id, s.title, s.type, s.url, s.captured_at AS capturedAt, COUNT(c.id) AS passages, p.name AS professor
       FROM sources s LEFT JOIN chunks c ON c.source_id = s.id
+      LEFT JOIN library_copies k ON k.source_id = s.id LEFT JOIN users p ON p.id = k.professor_id
       WHERE s.user_id = ? AND s.lake = 'personal'
       GROUP BY s.id ORDER BY s.captured_at DESC, s.id DESC`).all(userId) as { id: number }[];
     return {

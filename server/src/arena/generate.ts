@@ -1,5 +1,6 @@
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
+import { COPY_OF_READABLE } from '../lake/copy';
 import { questionStartRating } from '../engine/elo';
 import { chatJSON, llmConfigured, tokenize } from '../llm';
 import type { QuestionRow } from './questions';
@@ -231,7 +232,7 @@ export function testableChunks(db: DB, userId: number, sourceId?: number) {
     SELECT c.id AS chunkId, c.source_id AS sourceId, c.lake, c.ord, c.text, s.title, s.captured_at AS capturedAt,
            (SELECT t.skill_id FROM chunk_skill_tags t WHERE t.chunk_id = c.id ORDER BY t.relevance DESC, t.skill_id LIMIT 1) AS skillId
     FROM chunks c JOIN sources s ON s.id = c.source_id
-    WHERE ((c.user_id = @userId AND c.lake = 'personal') OR (c.lake = 'professor' AND s.review_status != 'rejected'))
+    WHERE ((c.user_id = @userId AND c.lake = 'personal' AND NOT ${COPY_OF_READABLE}) OR (c.lake = 'professor' AND s.review_status != 'rejected'))
       AND length(c.text) >= @minChars
       AND (@sourceId IS NULL OR c.source_id = @sourceId)
       AND EXISTS (SELECT 1 FROM chunk_skill_tags t WHERE t.chunk_id = c.id AND t.relevance >= @threshold)

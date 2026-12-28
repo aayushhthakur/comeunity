@@ -85,10 +85,12 @@ describe('two lakes, one retrieval path', () => {
     expect(asOwner[0].sourceTitle).toBe('Private zebra notes');
   });
 
+  // Except the two that hold a professor's sign-up before any user exists.
+  const BEFORE_A_USER = ['professor_signups', 'verification_sends'];
   it('carries user_id on every table', () => {
     const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations'`).all() as { name: string }[]).map(t => t.name);
     expect(tables.length).toBeGreaterThan(10);
-    for (const name of tables) {
+    for (const name of tables.filter(t => !BEFORE_A_USER.includes(t))) {
       const columns = (db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map(c => c.name);
       expect(columns, name).toContain('user_id');
     }

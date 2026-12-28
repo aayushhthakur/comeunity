@@ -16,6 +16,7 @@ import OnboardingPage from './pages/Onboarding';
 import AdminPage from './pages/Admin';
 import AskPage from './pages/Ask';
 import ProfessorPage from './pages/Professor';
+import ProfessorsPage, { ProfessorMaterialsPage } from './pages/Professors';
 import GraphPage from './pages/Graph';
 import BatchPage from './pages/Batch';
 import DayControl from './components/DayControl';
@@ -24,18 +25,20 @@ import SignInPage from './pages/SignIn';
 import Home, { type Role } from './pages/Home';
 import { AuthProvider, useAuth } from './auth';
 
-// Everything but Feed, Ask and Library is hidden from students in the first version.
+// Everything but Feed, Ask, Library and Professors is hidden from students in the first version.
 const { practice } = config.features;
 const PRACTICE = practice ? ['student'] : [];
 
 // Brain games and Progress are still the ported StratEdge pages on stub data. Every other screen is wired to the API.
-// `roles` lists who sees a tab. The generic lake is the admin's alone, and the professor
-// lake its professor's: a student reaches both only through Ask and the Arena.
+// `roles` lists who sees a tab. The generic lake is the admin's alone: a student reaches it only
+// through Ask and the Arena. Course material is where a professor adds to their own lake, and
+// Professors is where a student subscribes to one and reads it.
 const TABS = [
   // The feed is the student's home screen.
   { id: '/', label: 'Feed', icon: Rss, roles: ['student'] },
   { id: '/ask', label: 'Ask', icon: MessageCircle, roles: ['student'] },
   { id: '/library', label: 'Library', icon: Library, roles: ['student'] },
+  { id: '/professors', label: 'Professors', icon: GraduationCap, roles: ['student'] },
   { id: '/sprint', label: 'Sprint board', icon: Columns, roles: PRACTICE },
   { id: '/arena', label: 'Arena', icon: Swords, roles: PRACTICE },
   { id: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
@@ -130,6 +133,8 @@ function Shell() {
             <Route path="/preferences" element={<OnboardingPage />} />
             <Route path="/ask" element={<AskPage />} />
             <Route path="/library" element={<LibraryPage />} />
+            <Route path="/professors" element={<ProfessorsPage />} />
+            <Route path="/professors/:id" element={<ProfessorMaterialsPage />} />
             {practice && (
               <>
                 <Route path="/sprint" element={<SprintPage />} />
