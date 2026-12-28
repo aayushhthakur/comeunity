@@ -13,9 +13,23 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
 | 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
 | 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
-| 6. Search | The question is embedded and compared with every passage, except a library copy of a professor's material that is already searched. A business situation is searched for in four widening steps | 28 Dec 2026 |
+| 6. Search | The question is embedded and compared with every passage of the core curriculum, the professors the student subscribes to and their own notes. A library copy of a material already searched is skipped. A business situation is searched for in four widening steps | 28 Dec 2026 |
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 28 December 2026: Ask uses only the professors a student subscribes to
+
+| | Before | Now |
+|---|---|---|
+| Professor material in an answer | From every professor | Only from professors the student subscribes to |
+| A copy in the student's library | Skipped while the original exists | Skipped only while the student is subscribed. After unsubscribing, Ask answers from the copy, as their own notes |
+| Nothing found | "your professor's material" | Suggests subscribing to a professor who teaches it |
+
+- **Limit:** a student who subscribes to nobody gets answers from the core curriculum and their own notes only. That includes every student who signed up before this, until they subscribe.
+- **Limit:** past answers keep what they cited. The Arena, hidden for now, still tests on every professor.
+- **The demo student** is seeded subscribed to the demo professor, so the demo exam reads the same material as before. A database seeded earlier needs that subscription made by hand.
+- **Undo:** remove `subscribedOnly` from the two calls in `ask.ts` and `routes/student.ts`.
+- **Code:** `subscribedOnly` in `lake/retrieve.ts`, `lake/copy.ts`.
 
 ## 28 December 2026: students subscribe to professors and add their materials
 
@@ -30,7 +44,6 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 - **Nothing is sent out to add a copy:** the passages, fingerprints and tags are copied as stored. The feed's summary is written by the AI service as for any capture, once per material: the next student who adds it gets the one already written, if it is ready.
 - **What stays:** a copy survives unsubscribing, and the professor removing the original. Ask then answers from the copy, as the student's own notes.
-- **Limit:** subscribing doesn't change Ask. Every professor's material still reaches every student's answers.
 - **Limit:** only the text of a file is kept, so a student reads text, not the slides. The original opens only if the professor set a link.
 - **Limit:** a title, note or link the professor changes later doesn't reach copies already added.
 - **Limit:** a text of 700 words or fewer has no summary (`feed.summarySkipWords`): the feed opens with its own first lines.

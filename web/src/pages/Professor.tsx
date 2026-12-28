@@ -18,7 +18,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'n
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // The professor lake. Students who subscribe can read what is added here and keep a copy in
-// their library. It also reaches every student through answers in Ask and questions in the Arena.
+// their library. It also reaches them through answers in Ask, and every student through questions in the Arena.
 export default function ProfessorPage() {
   const [data, setData] = useState<Data | null>(null);
   const [title, setTitle] = useState('');
@@ -116,7 +116,7 @@ export default function ProfessorPage() {
         <h1 className="font-serif text-3xl">Course material</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
           Students who subscribe to you can read the full text of what you add here and keep a copy in their library. It is
-          also used to prepare answers for every student, subscribed or not.
+          also used to prepare answers for them.
         </p>
         <p className="font-mono text-xs text-ink-tertiary">{plural(data.subscribers, 'subscriber')}</p>
       </header>

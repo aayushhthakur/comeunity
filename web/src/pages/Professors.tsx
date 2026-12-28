@@ -68,7 +68,7 @@ export default function ProfessorsPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Professors</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Subscribe to a professor to read their notes and materials. Add the ones you want to your library, and each appears in your feed too.
+          Subscribe to a professor to read their notes and materials, and Ask will use them in your answers. Add the ones you want to your library, and each appears in your feed too.
         </p>
       </header>
       {professors.length === 0 && <p className="text-ink-tertiary">No professors have joined yet.</p>}
