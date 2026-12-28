@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
-import { professorName } from '@/lib/professor';
 
 type Lake = 'generic' | 'professor' | 'personal';
 interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null; about?: string | null }
@@ -20,7 +19,7 @@ interface Answer {
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'An expert', personal: 'Your notes' };
 const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secondary', professor: 'border-teal text-teal', personal: 'border-amber text-amber' };
 // Whose the source is: the professor by name, so their material reads apart from the student's own.
-const from = (c: Citation) => (c.lake === 'professor' && c.owner ? professorName(c.owner) : LAKE_LABEL[c.lake]);
+const from = (c: Citation) => (c.lake === 'professor' && c.owner ? c.owner : LAKE_LABEL[c.lake]);
 // What each library is called where the student chooses which ones a question may use.
 const LIBRARIES: [Lake, string][] = [['generic', 'Core curriculum'], ['professor', 'Experts you subscribe to'], ['personal', 'Your notes']];
 const libraryNames = (lakes: Lake[]) => LIBRARIES.filter(([id]) => lakes.includes(id)).map(([, label]) => label).join(' and ');
@@ -297,7 +296,7 @@ export default function AskPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Ask</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Answers are prepared from three places: the core curriculum, the <Link to="/professors" className="text-teal underline underline-offset-4">experts you subscribe to</Link> and your own notes.
+          Answers are prepared from three places: the core curriculum, the <Link to="/experts" className="text-teal underline underline-offset-4">experts you subscribe to</Link> and your own notes.
           Each answer names its sources and quotes a line from each.
           {config.features.practice && ' A source cited in an answer can move a sprint card to Ready to verify. Only a test moves it to Done.'}
         </p>
