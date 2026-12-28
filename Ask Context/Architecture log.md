@@ -17,6 +17,25 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 28 December 2026: professors create their own account
+
+**Why.** Only the admin could add a professor, and nothing checked their email or said what they teach.
+
+| | Before | Now |
+|---|---|---|
+| Creating the account | The admin types the details and passes on a password | The professor does it from the home page. The admin's form still works |
+| Checking the email | Not done | A 6-digit code is emailed. The account exists only once it is entered |
+| Subject expertise | Not stored | At least one area, picked from the skills or written in. Students see it in the list of professors |
+
+- **Ask is unchanged:** expertise is only shown. Search and answers don't use it.
+- **Limit:** the code proves someone can read the inbox, not that they are a professor. Any address is accepted.
+- **Limit:** with no email account in `.env` (`SMTP_*`), the code is printed in the server's terminal, so nothing is checked.
+- **Safety:** a code works for 15 minutes and 5 tries, one address gets at most 5 an hour, and only hashes of the code and password are stored.
+- **New dependency:** `nodemailer`, which sends the email.
+- **Database:** migration `023_professor_sign_up.sql`, three new tables and `accounts.email_verified_at`.
+- **Undo:** remove the `/professor/…` routes from `routes/auth.ts` and `ProfessorSignUp` from `web/src/pages/SignIn.tsx`. Accounts already made keep working.
+- **Code:** `professorSignUp.ts`, `mail.ts`, `web/src/pages/ProfessorSignUp.tsx`.
+
 ## 28 December 2026: Ask uses only the professors a student subscribes to
 
 | | Before | Now |

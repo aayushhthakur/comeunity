@@ -4,6 +4,7 @@ import { config } from '@comeunity/shared';
 import type { DB } from './db';
 import { authenticate, requireAdmin, requireProfessor, requireStudent, requireUser } from './auth';
 import { llmConfigured } from './llm';
+import { sendMail as smtp, type SendMail } from './mail';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { arenaRoutes } from './routes/arena';
@@ -21,8 +22,8 @@ import { sprintRoutes } from './routes/sprint';
 import { studentRoutes } from './routes/student';
 
 // The Express app, built separately from listen() so route tests can mount it.
-// `openAccess` skips sign-in for those tests; the real server never sets it.
-export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean } = {}) {
+// `openAccess` skips sign-in for those tests and `sendMail` catches their email; the real server sets neither.
+export function createApp(db: DB, { openAccess = false, sendMail = smtp }: { openAccess?: boolean; sendMail?: SendMail } = {}) {
   const app = express();
   // The web app reaches the API through the Vite proxy. Only the extension calls it
   // cross-origin, so an ordinary website can't post into a student's lake.
@@ -35,7 +36,7 @@ export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean
   });
 
   app.use(authenticate(db, openAccess));
-  app.use('/api/auth', authRoutes(db));
+  app.use('/api/auth', authRoutes(db, sendMail));
 
   // A capture goes to the signed-in student. The extension has no sign-in of its
   // own, so one that arrives without a student's session goes to the demo student.

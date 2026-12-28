@@ -44,13 +44,14 @@ export function validateSignUp(body: any): { name: string; email: string; passwo
 
 // A new person: their users row, their account and, for a student, their clock.
 // Admins and professors are stored with owner_type 'professor', so student lookups never match one.
-export function createAccount(db: DB, input: { name: string; email: string; password: string; role: Role }): SessionUser {
+// `passwordHash` is for a professor whose password was hashed while they confirmed their email.
+export function createAccount(db: DB, input: { name: string; email: string; role: Role } & ({ password: string } | { passwordHash: string })): SessionUser {
   return db.transaction(() => {
     const { next } = db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS next FROM users').get() as { next: number };
     db.prepare('INSERT INTO users (id, user_id, name, owner_type) VALUES (?, ?, ?, ?)')
       .run(next, next, input.name, input.role === 'student' ? 'student' : 'professor');
     db.prepare('INSERT INTO accounts (user_id, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(next, input.email.toLowerCase(), hashPassword(input.password), input.role, new Date().toISOString());
+      .run(next, input.email.toLowerCase(), 'password' in input ? hashPassword(input.password) : input.passwordHash, input.role, new Date().toISOString());
     if (input.role === 'student') db.prepare('INSERT INTO app_clock (user_id, day_offset) VALUES (?, 0)').run(next);
     return loadUser(db, next)!;
   })();

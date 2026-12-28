@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createAccount, validateSignUp } from '../auth';
+import { expertiseOf } from '../professorSignUp';
 import type { DB } from '../db';
 import { hasOwnLibrary, OWN_LIBRARY, resetToDemo } from '../seed/seed';
 
@@ -92,15 +93,15 @@ export function adminRoutes(db: DB) {
     res.json({ questions: rows });
   });
 
-  // Professors do not sign themselves up: the admin onboards each one here and
-  // passes on the password. The password is stored hashed and never sent back.
+  // Professors can create their own account by confirming their email. The admin can also add
+  // one here, without that check, and passes on the password. The password is stored hashed and never sent back.
   router.get('/professors', (_req, res) => {
     const professors = db.prepare(`
-      SELECT u.id, u.name, a.email, a.created_at AS createdAt,
+      SELECT u.id, u.name, a.email, a.created_at AS createdAt, a.email_verified_at AS emailVerifiedAt,
              (SELECT COUNT(*) FROM sources s WHERE s.user_id = u.id AND s.lake = 'professor') AS sources
       FROM accounts a JOIN users u ON u.id = a.user_id
-      WHERE a.role = 'professor' ORDER BY a.created_at DESC, u.id DESC`).all();
-    res.json({ professors });
+      WHERE a.role = 'professor' ORDER BY a.created_at DESC, u.id DESC`).all() as any[];
+    res.json({ professors: professors.map(p => ({ ...p, expertise: expertiseOf(db, p.id) })) });
   });
 
   router.post('/professors', (req, res) => {

@@ -7,6 +7,7 @@ import { extractFile, UploadError } from '../lake/extract';
 import { ingestSource, loadSkills, removeSource, sourceAlignment } from '../lake/ingest';
 import { textProblem } from '../lake/personal';
 import { retitled } from '../lake/reembed';
+import { expertiseOf, readExpertise, saveExpertise } from '../professorSignUp';
 import { fileBody, uploadedFile } from './upload';
 
 const TYPES = ['slides', 'article', 'pdf', 'video'] as const;
@@ -30,10 +31,19 @@ export function professorRoutes(db: DB) {
     const userId = professorId(res);
     res.json({
       material: material(userId),
+      expertise: expertiseOf(db, userId),
       subscribers: db.prepare('SELECT COUNT(*) FROM professor_subscriptions WHERE professor_id = ?').pluck().get(userId),
       skills: db.prepare('SELECT id, name FROM skills ORDER BY name').all(),
       alignmentThreshold: config.lake.alignmentThreshold,
     });
+  });
+
+  // Shown to students in the list of professors. Replaces the whole list.
+  router.put('/expertise', (req, res) => {
+    const areas = readExpertise(req.body?.expertise);
+    if ('error' in areas) return res.status(400).json({ error: areas.error });
+    saveExpertise(db, professorId(res), areas);
+    res.json({ expertise: areas });
   });
 
   router.post('/material', async (req, res, next) => {
