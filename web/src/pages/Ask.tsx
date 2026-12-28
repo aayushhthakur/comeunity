@@ -14,12 +14,26 @@ interface Answer {
   explore?: { sourceId: number; title: string } | null;
   ideas?: string[] | null;
   rating?: Rating | null;
+  lookedIn?: Lake[] | null;
 }
 
-const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
+const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'An expert', personal: 'Your notes' };
 const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secondary', professor: 'border-teal text-teal', personal: 'border-amber text-amber' };
 // Whose the source is: the professor by name, so their material reads apart from the student's own.
 const from = (c: Citation) => (c.lake === 'professor' && c.owner ? professorName(c.owner) : LAKE_LABEL[c.lake]);
+// What each library is called where the student chooses which ones a question may use.
+const LIBRARIES: [Lake, string][] = [['generic', 'Core curriculum'], ['professor', 'Experts you subscribe to'], ['personal', 'Your notes']];
+const libraryNames = (lakes: Lake[]) => LIBRARIES.filter(([id]) => lakes.includes(id)).map(([, label]) => label).join(' and ');
+// The choice stays on this device until it is changed.
+const CHOICE = 'ask-libraries';
+const savedChoice = (): Lake[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHOICE) ?? '[]');
+    const known = LIBRARIES.map(([id]) => id).filter(id => Array.isArray(saved) && saved.includes(id));
+    if (known.length) return known;
+  } catch { /* An unreadable choice counts as none. */ }
+  return LIBRARIES.map(([id]) => id);
+};
 const chip = 'rounded-sm border px-sm py-[1px] font-mono text-xs';
 
 // The answer, with each [n] marker turned into a chip that names where that claim came from.
@@ -203,6 +217,7 @@ function AnswerCard({ item, fresh, onRemove }: { item: Answer; fresh: boolean; o
       <RateAnswer item={item} />
       <p className="font-mono text-xs text-ink-tertiary">
         {new Date(item.askedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+        {item.lookedIn && ` · Looked only in: ${libraryNames(item.lookedIn)}`}
         {item.answeredBy === 'offline' && ' · This answer is quoted from the sources, not written.'}
       </p>
     </article>
@@ -222,7 +237,15 @@ export default function AskPage() {
   const [newTopic, setNewTopic] = useState(false);
   // Adds ideas from outside the three libraries, in a part of their own. A new topic switches it off.
   const [ideas, setIdeas] = useState(false);
+  // The libraries the next question may use. At least one stays on.
+  const [libraries, setLibraries] = useState<Lake[]>(savedChoice);
   const navigate = useNavigate();
+  const toggleLibrary = (id: Lake) => {
+    const next = LIBRARIES.map(([l]) => l).filter(l => (l === id) !== libraries.includes(l));
+    if (!next.length) return;
+    setLibraries(next);
+    localStorage.setItem(CHOICE, JSON.stringify(next));
+  };
 
   useEffect(() => {
     fetch('/api/ask').then(r => r.json()).then(res => setHistory(res.asks)).catch(() => setError('The API is not reachable.'));
@@ -248,7 +271,7 @@ export default function AskPage() {
     setAsking(true);
     setError('');
     try {
-      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, newTopic, ideas }) });
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, newTopic, ideas, libraries }) });
       const body = await res.json();
       if (!res.ok) return setError(body.error ?? 'That question could not be answered.');
       setHistory(h => [body, ...(h ?? [])]);
@@ -274,7 +297,7 @@ export default function AskPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Ask</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          Answers are prepared from three places: the core curriculum, the <Link to="/professors" className="text-teal underline underline-offset-4">professors you subscribe to</Link> and your own notes.
+          Answers are prepared from three places: the core curriculum, the <Link to="/professors" className="text-teal underline underline-offset-4">experts you subscribe to</Link> and your own notes.
           Each answer names its sources and quotes a line from each.
           {config.features.practice && ' A source cited in an answer can move a sprint card to Ready to verify. Only a test moves it to Done.'}
         </p>
@@ -287,6 +310,18 @@ export default function AskPage() {
           placeholder="How do I find the floor and the ceiling for a price?"
           className="block w-full rounded-md border border-default bg-surface px-md py-sm text-md outline-none placeholder:text-ink-quaternary focus:border-teal"
         />
+        <fieldset className="flex flex-wrap items-center gap-sm">
+          <legend className="float-left mr-xs text-sm text-ink-secondary">Look in</legend>
+          {LIBRARIES.map(([id, label]) => {
+            const on = libraries.includes(id);
+            return (
+              <button key={id} type="button" aria-pressed={on} disabled={on && libraries.length === 1} onClick={() => toggleLibrary(id)}
+                className={`press rounded-md border px-md py-xs text-sm ${on ? 'border-teal text-teal' : 'border-subtle text-ink-tertiary line-through'}`}>
+                {label}
+              </button>
+            );
+          })}
+        </fieldset>
         <div className="flex flex-wrap items-center gap-md">
           <button type="submit" disabled={asking || !question.trim()} className="press rounded-md bg-teal px-lg py-sm text-md font-semibold text-canvas disabled:opacity-50">
             {asking ? 'Preparing the answer…' : 'Ask'}

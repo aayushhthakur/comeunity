@@ -30,10 +30,19 @@ export interface AskResult {
   // them or the material did not answer; empty when there were none to add.
   ideas: string[] | null;
   rating: Rating | null;
+  // The libraries the student limited the question to. Null when it could use all three.
+  lookedIn: Library[] | null;
 }
 // What the student thought of an answer. Kept for people to read; Ask never uses it.
 export const REASONS = ['wrong', 'not_answered', 'too_general', 'wrong_case'] as const;
 export interface Rating { liked: boolean; reason: (typeof REASONS)[number] | null }
+
+// The three libraries an answer can come from, and who owns the material in each. A student
+// chooses which of them a question may use.
+const OWNER = { generic: 'system', professor: 'professor', personal: 'student' } as const;
+export type Library = keyof typeof OWNER;
+export const LIBRARIES = Object.keys(OWNER) as Library[];
+const LIBRARY_NAME: Record<Library, string> = { generic: 'the core curriculum', professor: 'the experts you subscribe to', personal: 'your own notes' };
 
 // An earlier question and its answer, which a follow-up is read with.
 export interface Turn { id: number; question: string; answer: string }
@@ -41,7 +50,10 @@ export interface Turn { id: number; question: string; answer: string }
 const clip = (text: string) => (text.length > config.ask.quoteChars ? `${text.slice(0, config.ask.quoteChars).trimEnd()}…` : text);
 // What the writer is given for a passage: the section around it, when that is stored.
 const readBy = (hit: RetrievalHit) => hit.context ?? hit.text;
-const NOTHING = 'I don\'t have enough material to answer that. Nothing in the core curriculum, the professors you subscribe to or your own notes covers it yet. Try other words, subscribe to a professor who teaches it, or capture something on it.';
+const NOTHING = 'I don\'t have enough material to answer that. Nothing in the core curriculum, the experts you subscribe to or your own notes covers it yet. Try other words, subscribe to an expert who covers it, or capture something on it.';
+
+const nothingIn = (libraries: Library[]) => (libraries.length === LIBRARIES.length ? NOTHING
+  : `I don't have enough material to answer that. You limited this question to ${libraries.map(l => LIBRARY_NAME[l]).join(' and ')}, and nothing there covers it. Try other words, or switch on another library.`);
 
 // Words that say nothing about what a question is about.
 const FILLER = new Set(`about above after again all also any been before being below between both but can could did do does doing down each few
@@ -166,14 +178,17 @@ Return JSON: { ${advice ? '"answer": string, ' : ''}${kind === 'case' ? '"thinki
   };
 }
 
+const LEFT_OUT = '(left out: it used a library that is switched off now)';
 // The student's latest questions from the past `ask.memoryMinutes`, oldest first, each answer
 // without its citation markers and cut short. A question nothing answered is left out.
-export function recentTurns(db: DB, userId: number): Turn[] {
+// An answer that used a library which is now off is left out, so it can't bring that library back in.
+export function recentTurns(db: DB, userId: number, libraries: Library[] = LIBRARIES): Turn[] {
   const since = new Date(now(db, userId).getTime() - config.ask.memoryMinutes * 60_000).toISOString();
   const rows = db.prepare(`
-    SELECT id, question, answer FROM asks WHERE user_id = ? AND asked_at >= ? AND answered_by != 'none'
-    ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, since, config.ask.memoryTurns) as Turn[];
-  return rows.reverse().map(t => {
+    SELECT id, question, answer, citations FROM asks WHERE user_id = ? AND asked_at >= ? AND answered_by != 'none'
+    ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, since, config.ask.memoryTurns) as (Turn & { citations: string })[];
+  return rows.reverse().map(({ citations, ...t }) => {
+    if ((JSON.parse(citations) as Citation[]).some(c => !libraries.includes(c.lake))) return { ...t, answer: LEFT_OUT };
     const answer = t.answer.replace(MARKER, '').replace(/\s+([.,;])/g, '$1').trim();
     return { ...t, answer: answer.length > config.ask.memoryAnswerChars ? `${answer.slice(0, config.ask.memoryAnswerChars).trimEnd()}…` : answer };
   });
@@ -488,8 +503,10 @@ function offered(db: DB, caseId: number | null): AskResult['explore'] {
 
 export async function ask(
   db: DB, userId: number, question: string,
-  deps: { embedder?: Embedder; chat?: Chat | null; backup?: Embedder | null; split?: Chat | null; newTopic?: boolean; ideas?: boolean } = {},
+  deps: { embedder?: Embedder; chat?: Chat | null; backup?: Embedder | null; split?: Chat | null; newTopic?: boolean; ideas?: boolean; libraries?: Library[] } = {},
 ): Promise<AskResult> {
+  const libraries = LIBRARIES.filter(l => deps.libraries?.includes(l) ?? true);
+  if (!libraries.length) throw new Error('no library to look in');
   const embedder = deps.embedder ?? getEmbedder();
   const backup = deps.backup === undefined ? backupEmbedder() : deps.backup;
   const chat = deps.chat === undefined ? (llmConfigured() ? chatJSON : null) : deps.chat;
@@ -498,7 +515,7 @@ export async function ask(
   const started = Date.now();
   // The student's recent questions, unless they started a new topic. Only a question the
   // quick model reads as a follow-up is searched for and answered with them.
-  const recent = chat && split && !deps.newTopic ? recentTurns(db, userId) : [];
+  const recent = chat && split && !deps.newTopic ? recentTurns(db, userId, libraries) : [];
   const reading: Awaited<ReturnType<typeof searchesFor>> = chat ? await searchesFor(question, split, recent) : { searches: [question], followUp: false, question, kind: null };
   const { searches } = reading;
   const earlier = reading.followUp ? recent : [];
@@ -507,7 +524,7 @@ export async function ask(
   // so the student still gets an answer. Why is kept in the log.
   const fellBack = new Set<string>();
   const lists = await Promise.all(searches.map(query => retrieve(db, {
-    userId, owners: ['system', 'professor', 'student'], subscribedOnly: true, query, embedder, backup,
+    userId, owners: libraries.map(l => OWNER[l]), subscribedOnly: true, query, embedder, backup,
     limit: chat ? config.ask.passages * config.ask.candidatesPerSlot : config.ask.offlineCandidates,
     onFallback: why => fellBack.add(why),
   })));
@@ -522,7 +539,8 @@ export async function ask(
   // Without the model the answer is quoted, one sentence per source, from every candidate.
   // The question itself and the search for the same kind of business, which each miss what
   // the other catches. Without the model on this machine the writer chooses, as before.
-  const near = onCase && chat && backup
+  // The cases it picks from are in the core curriculum, so it picks none when that is off.
+  const near = onCase && chat && backup && libraries.includes('generic')
     ? await closestCase(db, reading.failed ? [reading.question] : [reading.question, businessOf(searches[1] ?? searches[0])], backup).catch(err => { notes.push(`No case was picked: ${(err as Error).message}`); return undefined; })
     : undefined;
   const hits = chat ? withEssence(db, onCase ? pickPassages(kept, config.ask.casePassages, config.ask.caseMaxPerSource) : pickPassages(kept), onCase, near) : kept[0];
@@ -590,7 +608,7 @@ export async function ask(
     result = { ...offlineAnswer(question, hits), open: null };
     if (result.cited.length) answeredBy = 'offline';
   }
-  if (answeredBy === 'none') result = { answer: NOTHING, cited: [], open: null };
+  if (answeredBy === 'none') result = { answer: nothingIn(libraries), cited: [], open: null };
 
   const citations: Citation[] = result.cited.map((c, i) => ({ n: i + 1, sourceId: c.hit.sourceId, title: c.hit.sourceTitle, lake: c.hit.lake, quote: clip(c.quote),
     // A case is read by opening it, which leaves out the interviewer's notes.
@@ -605,9 +623,10 @@ export async function ask(
     const cards = matchCitedSources(db, userId, sourceIds)
       .map(m => ({ cardId: m.cardId, moved: m.moved, title: (cardTitle.get(m.cardId) as { title: string }).title }));
     const follows = earlier.at(-1)?.question ?? null;
+    const lookedIn = libraries.length < LIBRARIES.length ? libraries : null;
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at, follows, case_id, ideas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt, follows, result.open, ideas && JSON.stringify(ideas));
+      INSERT INTO asks (user_id, question, answer, citations, cards, answered_by, asked_at, follows, case_id, ideas, looked_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(userId, question, result.answer, JSON.stringify(citations), JSON.stringify(cards), answeredBy, askedAt, follows, result.open, ideas && JSON.stringify(ideas), lookedIn && JSON.stringify(lookedIn));
     const sent = new Set(hits.map(h => h.chunkId));
     const cited = new Set(result.cited.map(c => c.hit.chunkId));
     const prompt = prompted ? askPrompt(reading.question, hits, earlier, reading.kind) : null;
@@ -618,7 +637,7 @@ export async function ask(
         JSON.stringify(found.map(h => ({ chunkId: h.chunkId, sourceId: h.sourceId, lake: h.lake, score: Math.round(h.score * 1000) / 1000, sent: sent.has(h.chunkId), cited: cited.has(h.chunkId) }))),
         prompt ? prompt.system.length + prompt.user.length : 0, retrieved - started, answered - retrieved, notes.join(' · ') || null, JSON.stringify(searches),
         JSON.stringify(earlier.map(t => t.id)), reading.question !== question ? reading.question : null, reading.kind);
-    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows, explore: offered(db, result.open), ideas, rating: null };
+    return { id: Number(lastInsertRowid), question, answer: result.answer, answeredBy, citations: withOrigin(db, citations), cards, askedAt, follows, explore: offered(db, result.open), ideas, rating: null, lookedIn };
   })();
 }
 
@@ -651,7 +670,7 @@ function withOrigin(db: DB, citations: Citation[]): Citation[] {
 
 export function askHistory(db: DB, userId: number): AskResult[] {
   return (db.prepare(`
-    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt, follows, case_id AS caseId, ideas, r.liked, r.reason
+    SELECT id, question, answer, citations, cards, answered_by AS answeredBy, asked_at AS askedAt, follows, case_id AS caseId, ideas, looked_in AS lookedIn, r.liked, r.reason
     FROM asks LEFT JOIN ask_ratings r ON r.ask_id = asks.id WHERE asks.user_id = ? ORDER BY asked_at DESC, id DESC LIMIT ?`).all(userId, config.ask.historyLimit) as any[])
-    .map(({ caseId, liked, reason, ...r }) => ({ ...r, rating: liked === null ? null : { liked: liked === 1, reason }, explore: offered(db, caseId), citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards), ideas: r.ideas ? JSON.parse(r.ideas) : null }));
+    .map(({ caseId, liked, reason, ...r }) => ({ ...r, rating: liked === null ? null : { liked: liked === 1, reason }, explore: offered(db, caseId), citations: withOrigin(db, JSON.parse(r.citations)), cards: JSON.parse(r.cards), ideas: r.ideas ? JSON.parse(r.ideas) : null, lookedIn: r.lookedIn ? JSON.parse(r.lookedIn) : null }));
 }
