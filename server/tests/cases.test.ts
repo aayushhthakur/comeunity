@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed, withoutUndoing } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -301,9 +301,17 @@ describe('an answer that brings in something no passage states', () => {
     expect(asksAdvice('Otis charges more than Mitsubishi. Why does it make less money?')).toBe(false);
     const hit = { lake: 'generic', sourceTitle: 'Tree', text: 'Profit is revenue minus cost.' } as any;
     const system = (q: string, kind: any) => askPrompt(q, [hit], [], kind).system;
-    expect(system('What would you recommend to the jam maker?', 'case')).toContain('{ "answer": string, "thinking": string');
+    expect(system('What would you recommend to the jam maker?', 'case')).toContain('{ "answer": string, "thinking": string, "lesson": string, "citations"');
     expect(system('How can I increase profit?', 'case')).toContain('{ "thinking": string');
     expect(system('What would you recommend reading?', 'explain')).not.toContain('asks for a recommendation');
+  });
+
+  it('does not tell a student to undo what only the case\'s company did', () => {
+    const q = 'What would you recommend to raise my profit?';
+    expect(withoutUndoing('If waste is high, switch back to a stronger jar.', q)).toBe('If waste is high, switch to a stronger jar.');
+    expect(withoutUndoing('Return to a stronger jar, or try moving back to glass.', q)).toBe('Use a stronger jar, or try moving to glass.');
+    expect(withoutUndoing('Switch back to the old jar.', 'We changed jars and profit fell. What would you recommend?')).toBe('Switch back to the old jar.');
+    expect(withoutUndoing('Work out the return to investors.', q)).toBe('Work out the return to investors.');
   });
 
   it('sorts the question again after a failure, and keeps a case\'s facts apart even unsorted', async () => {

@@ -139,9 +139,9 @@ const ONLY_MORE = `The student asks how to do better and has not said that anyth
 // Someone who asks for a recommendation gets it first, and the thinking after it.
 const WANTS_ADVICE = /\b(recommend\w*|advi[sc]e|suggest\w*|what would you do)\b/i;
 export const asksAdvice = (question: string) => WANTS_ADVICE.test(question);
-const ADVICE_FIRST = `The student asks for a recommendation, so a part named "answer" comes before the three others: one or two sentences that say what to do, starting with the action, and why it answers the problem. It comes from the passages and is cited like the rest.
-If the question is about the company in the passages, give what they say that company should do. If it is about another business, such as the student's own, recommend first the step that would show where the problem or the gain is, then what to do depending on what it shows: "Find out what each jar costs you first. If waste is high, …; if price is the gap, …". Another company's cause may not be theirs, so never tell them to go back to, or undo, something they did not say they did.
-The recommendation is said once. "thinking" gives the reasons for it and what could change it, "lesson" says what the case was about without listing its fix again, and "checkFirst" is empty if the recommendation already says it. If the passages support no recommendation, leave "answer" empty.`;
+const ADVICE_FIRST = `The student asks for a recommendation, so a part named "answer" comes before the others: one or two sentences that say what to do, starting with the action, and why it answers the problem. It comes from the passages and is cited like the rest.
+If the question is about the company in the passages, give what they say that company should do. If it is about another business, such as the student's own, recommend first the step that would show where the problem or the gain is, then what to do depending on what it shows ("First find out …. If it is …, then …; if it is …, then …"). Name things from this business, and use only fixes that would make sense in it. Another company's cause may not be theirs, so never tell them to go back to, or undo, something they did not say they did.
+The recommendation is said once. "thinking" gives the reasons for it and what could change it, and "lesson" says what the case was about without listing its fix again. There is no "checkFirst": the recommendation says where to start. If the passages support no recommendation, leave "answer" empty.`;
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   const advice = kind === 'case' && asksAdvice(question);
@@ -161,7 +161,7 @@ ${kind === 'case' ? WIDEN + (hits.some(h => h.subject !== undefined) ? '' : NO_C
 This question: ${KINDS[kind]}` : ''}${advice ? `
 ${ADVICE_FIRST}` : ''}${earlier.length ? `
 The question follows on from the earlier conversation given. Use the conversation only to understand what the question refers to; every claim still comes from a numbered passage.` : ''}
-Return JSON: { ${advice ? '"answer": string, ' : ''}${kind === 'case' ? '"thinking": string, "lesson": string, "checkFirst": string' : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
+Return JSON: { ${advice ? '"answer": string, ' : ''}${kind === 'case' ? '"thinking": string, "lesson": string' + (advice ? '' : ', "checkFirst": string') : '"answer": string'}, "citations": [{ "passage": number, "quote": string }]${kind === 'case' ? ', "openCase": number | null' : ''} }. Each quote is one short sentence copied exactly from that passage.${kind === 'case' ? ' "openCase" is the number of the passage from the case closest to the question, or null unless it is about the same kind of business or the same underlying problem.' : ''}`,
     user: `${earlier.length ? `Earlier in this conversation:\n${conversation(earlier)}\n\n` : ''}Question: ${question}${kind === 'case' && onlyWantsMore([question, ...earlier.map(t => t.question)].join('\n')) ? `\n${ONLY_MORE}` : ''}\n\n${hits.map((h, i) => `[${i + 1}] (${ORIGIN[h.lake]}, from "${h.sourceTitle}"${h.section ? `, section "${h.section}"` : ''}${h.subject === undefined ? '' : h.subject ? `, a case on ${h.subject}` : ', a case'}${h.subject === undefined && kind === 'case' && isCase(h.sourceTitle) ? ', another business: use its ideas, but never name it as a case close to the question' : ''}) ${readBy(h)}`).join('\n\n')}`,
   };
 }
@@ -188,7 +188,10 @@ async function llmAnswer(question: string, hits: RetrievalHit[], chat: Chat, ear
   // The lesson stays only if it is about a case the writer was given, so none is made up.
   const lesson = typeof out.lesson === 'string' ? out.lesson : '';
   const taught = caseIn(lesson, hits);
-  const parts = [out.answer, out.thinking, taught ? lesson : '', out.checkFirst];
+  // Advice already says where to start, so it has no last part about what to check first.
+  const said = [question, ...earlier.map(t => t.question)].join('\n');
+  const own = (part: unknown) => (kind === 'case' && typeof part === 'string' ? withoutUndoing(part, said) : part);
+  const parts = [own(out.answer), own(out.thinking), taught ? lesson : '', kind === 'case' && asksAdvice(question) && out.answer ? '' : own(out.checkFirst)];
   const answer = parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').map(p => p.trim()).join('\n\n');
   // An empty answer, or one that opens by saying the passages do not answer, is the
   // writer declining; what follows such an opening is padding from other passages.
@@ -625,6 +628,13 @@ const STEADY = /\b(steady|stable|flat|unchanged|constant|not moved|n't moved)\b/
 const ASSUMED = /(^|\n|[.!?](?:\s?\[[\d, ]+\])?\s+)(?:Since|Because|As|Given that|With)\b([^,.!?\n]*),\s*(\S)/g;
 export const withoutAssumed = (answer: string, said: string) => (STEADY.test(said) ? answer
   : answer.replace(ASSUMED, (all, before, clause, next) => (STEADY.test(clause) && !/\b(that|the|this) (case|company)\b/i.test(clause) ? before + next.toUpperCase() : all)));
+
+// "Switch back to a stronger jar", to someone who never said they changed jars: the case's
+// company did. Only the "back" is wrong, so only that goes. Left alone in what is said of the case.
+const UNDID = /\b(back|return\w*|revert\w*|used to|switched|changed|previous\w*|before)\b/i;
+export const withoutUndoing = (part: string, said: string) => (UNDID.test(said) ? part : part
+  .replace(/\b(switch|go|mov|chang)(e|ing|)\s+back\s+to\b/gi, '$1$2 to')
+  .replace(/\b(R|r)e(?:turn|vert)(ing)? to (?=(?:a|an|the|thicker|stronger|better|cheaper)\b)/g, (_, r, ing) => (r === 'R' ? 'Us' : 'us') + (ing ? 'ing ' : 'e ')));
 
 // Whose each cited source is and where its original lives. Looked up when an answer is
 // read, not stored with it, so a link added to a source later still shows.
