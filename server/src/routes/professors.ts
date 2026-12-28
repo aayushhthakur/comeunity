@@ -4,6 +4,7 @@ import type { DB } from '../db';
 import { studentId } from '../auth';
 import { copyToLibrary } from '../lake/copy';
 import { sourceAlignment } from '../lake/ingest';
+import { expertiseOf } from '../professorSignUp';
 
 // How a student finds professors, subscribes to them and reads what they shared. What a
 // professor has is counted for everyone and listed only to a subscriber.
@@ -23,7 +24,7 @@ export function professorsRoutes(db: DB) {
     WHERE s.user_id = ? AND s.lake = 'professor' AND s.review_status != 'rejected' AND t.relevance >= ?
     GROUP BY k.id ORDER BY COUNT(*) DESC, k.name LIMIT ?`).pluck();
   const withTopics = (p: any) => ({
-    ...p, subscribed: Boolean(p.subscribed), topics: topics.all(p.id, config.lake.alignmentThreshold, config.professor.topicsShown) as string[],
+    ...p, subscribed: Boolean(p.subscribed), expertise: expertiseOf(db, p.id), topics: topics.all(p.id, config.lake.alignmentThreshold, config.professor.topicsShown) as string[],
   });
 
   const professors = (userId: number) => (db.prepare(`${PROFESSORS} ORDER BY u.name, u.id`).all({ userId }) as any[]).map(withTopics);

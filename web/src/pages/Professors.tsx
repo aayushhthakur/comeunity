@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { professorName } from '@/lib/professor';
 
 interface Tag { skillId: string; relevance: number }
-interface Professor { id: number; name: string; materials: number; subscribed: boolean; topics: string[] }
+interface Professor { id: number; name: string; materials: number; subscribed: boolean; expertise: string[]; topics: string[] }
 interface Material {
   id: number; title: string; description: string | null; type: string; url: string | null; addedAt: string;
   createdBy: string; reviewStatus: string; inLibrary: boolean; tags: Tag[];
@@ -80,7 +80,8 @@ export default function ProfessorsPage() {
               <p className="font-mono text-xs text-ink-tertiary">
                 {p.materials ? plural(p.materials, 'material') : 'Nothing shared yet'}{p.subscribed && <span className="text-teal"> · Subscribed</span>}
               </p>
-              {p.topics.length > 0 && <p className="text-base text-ink-secondary">{p.topics.join(' · ')}</p>}
+              {p.expertise.length > 0 && <p className="break-words text-base text-ink-primary">{p.expertise.join(' · ')}</p>}
+              {p.topics.length > 0 && <p className="text-base text-ink-secondary">{p.expertise.length > 0 && 'Materials on '}{p.topics.join(' · ')}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-sm">
               {p.subscribed && <Link to={`/professors/${p.id}`} className={primary}>Open materials</Link>}
@@ -156,6 +157,7 @@ export function ProfessorMaterialsPage() {
         <div className="flex flex-wrap items-end justify-between gap-md">
           <div className="space-y-xs">
             <h1 className="font-serif text-3xl">{professorName(professor.name)}</h1>
+            {professor.expertise.length > 0 && <p className="break-words text-base text-ink-secondary">{professor.expertise.join(' · ')}</p>}
             <p className="font-mono text-xs text-ink-tertiary">{plural(professor.materials, 'material')}</p>
           </div>
           <SubscribeButton professor={professor} onChange={next => { if (!next.subscribed) navigate('/professors'); }} />

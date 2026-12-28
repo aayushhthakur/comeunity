@@ -131,9 +131,14 @@ auto-generated captions).
   by any seed or reset, or by `npm run seed:admin`. It cannot be created through sign-up.
   It sees Admin, Lake and Batch. Students do not get the Admin or Lake tab, `/admin` and
   `/lake` send them to the feed, and every `/api/admin` and `/api/lake` route answers 403 for them.
-- **Professors** are onboarded by the admin: Admin → Professors takes a name, an email and
-  a password, which the admin passes on (nothing is emailed, and a professor cannot sign
-  themselves up). The seeded demo professor is created from `PROFESSOR_EMAIL` and
+- **Professors** create an account on the sign-in screen: name, email, password and at least
+  one area of subject expertise. A 6-digit code is emailed to them, and the account exists only
+  once they enter it (`auth.professorCode` in `config.ts` has the time and try limits). This
+  proves they can read that inbox, not that they are a professor. The code goes through the
+  `SMTP_*` account in `.env`; with none set it is printed in the server's terminal, which checks
+  nothing. The admin can also add one under Admin → Professors, without the check, and passes
+  on the password. That list shows whose email is confirmed and what they teach. Students see a
+  professor's expertise in their list, and the professor can change it on their page. The seeded demo professor is created from `PROFESSOR_EMAIL` and
   `PROFESSOR_PASSWORD`. A professor sees one screen, Course material (`/professor`): attach files
   or paste text into the professor lake, and see how many students subscribe and how many an answer has cited it to.
   **Edit details** renames a material, adds a short note on what it is about (shown to

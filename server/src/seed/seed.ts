@@ -75,7 +75,7 @@ export async function resetToDemo(db: DB, opts: SeedOptions = {}) {
 }
 
 // Tables that make up a signed-up person, in insert order.
-const ACCOUNT_TABLES = ['users', 'accounts', 'app_clock', 'student_interests', 'student_goals', 'student_goal_skills', 'sessions', 'professor_subscriptions'];
+const ACCOUNT_TABLES = ['users', 'accounts', 'app_clock', 'student_interests', 'student_goals', 'student_goal_skills', 'sessions', 'professor_subscriptions', 'professor_expertise'];
 
 function keepAccounts(db: DB) {
   const mine = `user_id IN (SELECT user_id FROM accounts WHERE email IS NOT NULL)`;

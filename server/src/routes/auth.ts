@@ -1,9 +1,11 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { config } from '@comeunity/shared';
 import type { DB } from '../db';
 import { checkPassword, createAccount, createSession, endSession, loadUser, sessionToken, setSessionCookie, validateSignUp } from '../auth';
+import type { SendMail } from '../mail';
+import { confirmSignUp, resendCode, startSignUp } from '../professorSignUp';
 
-export function authRoutes(db: DB) {
+export function authRoutes(db: DB, sendMail: SendMail) {
   const router = Router();
 
   router.get('/me', (_req, res) => {
@@ -11,7 +13,8 @@ export function authRoutes(db: DB) {
     res.json({ user: res.locals.user });
   });
 
-  // Anyone can create a student account. Admins are never created here.
+  // Anyone can create a student account. A professor confirms their email first (below).
+  // Admins are never created here.
   router.post('/sign-up', (req, res) => {
     const input = validateSignUp(req.body);
     if ('error' in input) return res.status(400).json({ error: input.error });
@@ -20,6 +23,32 @@ export function authRoutes(db: DB) {
     const remember = req.body?.remember === true;
     setSessionCookie(res, createSession(db, user.id, remember), remember);
     res.status(201).json({ user });
+  });
+
+  // A professor's account in two steps: the details, which emails a code, then the code.
+  // The skills are offered as areas of expertise; a professor can also write their own.
+  router.get('/professor/areas', (_req, res) => {
+    res.json({ areas: db.prepare('SELECT name FROM skills ORDER BY name').pluck().all() });
+  });
+
+  const answer = (res: Response, result: { status: number; error: string } | object, status: number) =>
+    ('error' in result ? res.status((result as any).status).json({ error: result.error }) : res.status(status).json(result));
+
+  router.post('/professor/sign-up', async (req, res, next) => {
+    try { answer(res, await startSignUp(db, req.body, sendMail), 202); } catch (err) { next(err); }
+  });
+
+  router.post('/professor/resend', async (req, res, next) => {
+    try { answer(res, await resendCode(db, req.body?.signupId, sendMail), 202); } catch (err) { next(err); }
+  });
+
+  router.post('/professor/verify', (req, res) => {
+    const result = confirmSignUp(db, req.body?.signupId, req.body?.code);
+    if ('user' in result) {
+      const remember = req.body?.remember === true;
+      setSessionCookie(res, createSession(db, result.user.id, remember), remember);
+    }
+    answer(res, result, 201);
   });
 
   router.post('/sign-in', (req, res) => {
