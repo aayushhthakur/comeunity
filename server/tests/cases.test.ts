@@ -1,6 +1,6 @@
 import { config } from '@comeunity/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aboutBusiness, ask, asksAdvice, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
+import { aboutBusiness, ask, asksAdvice, asksWhatHappened, askHistory, askPrompt, businessOf, needsCheck, onlyWantsMore, searchesFor, statedIn, withoutAssumed, withoutBorrowed } from '../src/ask';
 import { openDb, type DB } from '../src/db';
 import { caseEssence, caseQuote, caseName, caseSubject, caseView, isCase, isInterviewerGuide } from '../src/lake/cases';
 import { ingestSource, loadSkills } from '../src/lake/ingest';
@@ -283,6 +283,16 @@ describe('an answer that brings in something no passage states', () => {
     expect(told('How can I increase the profit of my jam company?')).toBe(true);
     expect(told('How can I increase it?', [{ id: 1, question: 'Why did my profit fall?', answer: 'A' }])).toBe(false);
     expect(told('How can I increase profit?', [], 'how-to')).toBe(false);
+  });
+
+  it('reports why people in charge did something, and still coaches on results', async () => {
+    const asCase = (async () => ({ kind: 'case', searches: ['a', 'b', 'c', 'd'] })) as any;
+    const why = "Why didn't the bank's board stop the fraud?";
+    expect(await searchesFor(why, asCase)).toMatchObject({ kind: 'explain', searches: [why] });
+    for (const q of ['Otis charges more than Mitsubishi. Why does it make less money?', 'Why did the airline lose money?', 'Why did the board let profit fall?', 'Why do my managers keep leaving?', 'What should the board do about the fraud?']) {
+      expect(asksWhatHappened(q), q).toBe(false);
+      expect((await searchesFor(q, asCase)).kind).toBe('case');
+    }
   });
 
   it('puts the recommendation first when the student asks for one', () => {

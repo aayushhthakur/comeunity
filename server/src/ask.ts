@@ -102,7 +102,7 @@ The student can open the case to read the rest, so never retell it.`,
 export type Kind = keyof typeof KINDS;
 const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
 const GENERAL = 'how to increase profitability: revenue side and cost side';
-const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A "case" is about business results: profit, revenue, costs, prices, customers, competitors, growth or entering a market. Why the people in charge of a company did something, or failed to, such as a decision, a scandal or a failure of control, has an answer to report, not a problem to work through: that is "explain" ("Why did the bank's directors miss the fraud?"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes, practice or mistakes ("What did I get wrong in my practice?" is "explain").
+const KIND_CHOICE = `Also say what kind of question it is: "explain" (what something is or why), "how-to" (how to do something), "compare" (two or more things together), "example" (asks for an example), "judgement" (whether or when to do something) or "case" (a business situation, the student's own or a company's: why something happened, how to improve it or what to do about it; "How can I increase the profit of my bakery?" and "Why did the airline lose money?" are both "case"). A question that only wants a figure, a calculation, a definition or today's news is never "case", and neither is one about the student's own notes, practice or mistakes ("What did I get wrong in my practice?" is "explain").
 For a "case" question, ignore what was said about the number of searches and return exactly ${config.ask.caseSearches}, from the closest to the most general, so that a near case is found when there is no exact one:
 1. the same company or product and its problem ("bakery profit falling");
 2. the same kind of business ("food business profitability, restaurant or packaged food maker");
@@ -139,7 +139,9 @@ const ONLY_MORE = `The student asks how to do better and has not said that anyth
 // Someone who asks for a recommendation gets it first, and the thinking after it.
 const WANTS_ADVICE = /\b(recommend\w*|advi[sc]e|suggest\w*|what would you do)\b/i;
 export const asksAdvice = (question: string) => WANTS_ADVICE.test(question);
-const ADVICE_FIRST = `The student asks for a recommendation, so a part named "answer" comes before the three others: one or two sentences that say what to do, starting with the action, and why it answers the problem. It comes from the passages and is cited like the rest. If the passages are about that very company, give what they say it should do. If they are about another company, put it as a condition ("if waste is behind it, …"), because its cause may not be theirs. Do not repeat it in the other parts, and keep "thinking" to what supports it or could change it. If the passages support no recommendation, leave "answer" empty.`;
+const ADVICE_FIRST = `The student asks for a recommendation, so a part named "answer" comes before the three others: one or two sentences that say what to do, starting with the action, and why it answers the problem. It comes from the passages and is cited like the rest.
+If the question is about the company in the passages, give what they say that company should do. If it is about another business, such as the student's own, recommend first the step that would show where the problem or the gain is, then what to do depending on what it shows: "Find out what each jar costs you first. If waste is high, …; if price is the gap, …". Another company's cause may not be theirs, so never tell them to go back to, or undo, something they did not say they did.
+The recommendation is said once. "thinking" gives the reasons for it and what could change it, "lesson" says what the case was about without listing its fix again, and "checkFirst" is empty if the recommendation already says it. If the passages support no recommendation, leave "answer" empty.`;
 
 export function askPrompt(question: string, hits: RetrievalHit[], earlier: Turn[] = [], kind: Kind | null = null) {
   const advice = kind === 'case' && asksAdvice(question);
@@ -376,6 +378,13 @@ const BUSINESS = /\b(profit\w*|revenue|sales|margins?|costs?|losses|losing|custo
 const STUDY = /\b(notes?|practi[cs]\w*|class|lectures?|professor|feedback|interview\w*|mistakes?|define|definition|calculate)\b/i;
 export const aboutBusiness = (question: string) => OWN.test(question) && BUSINESS.test(question) && !STUDY.test(question);
 
+// "Why didn't the board stop it?" has an answer to report, but the quick model calls it a
+// business situation, which is coached. Telling it otherwise made it report on falling profits
+// too, so it is put right here: why, about people in charge, and nothing about results.
+const IN_CHARGE = /\b(boards?|directors?|managers?|management|executives?|chief|ceo|cfo|chair(?:man|woman|person)?|leaders?(?:hip)?|founders?|owners?|regulators?|auditors?|supervisors?|nobody|no one|anyone)\b/i;
+const RESULTS = /\b(profit\w*|money|earn\w*|revenue|sales|margins?|costs?|loss(?:es)?|customers?|market share|growth|grow\w*|prices?|pricing)\b/i;
+export const asksWhatHappened = (question: string) => /\bwhy\b/i.test(question) && IN_CHARGE.test(question) && !RESULTS.test(question) && !/\b(my|our)\b/i.test(question);
+
 export async function searchesFor(question: string, split: Chat | null, earlier: Turn[] = []): Promise<{ searches: string[]; followUp: boolean; question: string; kind: Kind | null; failed?: string }> {
   const asked = { searches: [question], followUp: false, question, kind: null };
   if (!split) return asked;
@@ -395,6 +404,7 @@ export async function searchesFor(question: string, split: Chat | null, earlier:
     const followUp = earlier.length > 0 && out.followUp === true;
     // A follow-up rewritten to stand on its own, which the writer answers.
     const rewritten = followUp && typeof out.question === 'string' && out.question.trim() ? out.question.trim().slice(0, config.ask.maxQuestionChars) : question;
+    if (kind === 'case' && asksWhatHappened(rewritten)) return { searches: [rewritten], followUp, question: rewritten, kind: 'explain' };
     return { searches: [...new Set(searches)].slice(0, kind === 'case' ? config.ask.caseSearches : config.ask.maxSearches), followUp, question: rewritten, kind };
   } catch (err) {
     const failed = (err as Error).message;
