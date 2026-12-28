@@ -5,12 +5,13 @@ import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { professorName } from '@/lib/professor';
 import BohoScene, { DriftPhoto, Sprig } from '@/components/BohoScene';
 
 interface Tag { skillId: string; relevance: number }
 interface LeadImage { url: string; alt: string; photographer: string; photographerUrl: string; photoUrl: string }
 interface Base { key: string; title: string; date: string; excerpt: string; skillIds: string[] }
-type Capture = Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] };
+type Capture = Base & { kind: 'capture'; sourceId: number; type: string; url: string | null; professor: string | null; tags: Tag[]; read: boolean; image: LeadImage | null; cards: { id: number; title: string; status: string }[] };
 type Card = Base & { kind: 'card'; cardId: number; storyPoints: number; answers: number; score: number };
 type ArenaDay = Base & { kind: 'arena'; answers: number; correct: number; score: number; xp: number };
 type Item = Capture | Card | ArenaDay;
@@ -19,6 +20,8 @@ interface Opened { id: number; title: string; body: string; url: string | null; 
 
 const STATUS_LABEL: Record<string, string> = { backlog: 'Backlog', this_sprint: 'This sprint', in_progress: 'In progress', ready_to_verify: 'Ready to verify', done: 'Done' };
 const KIND_LABEL: Record<Item['kind'], string> = { capture: 'Your capture', card: 'Sprint card passed', arena: 'Arena' };
+// Where a story came from: a professor by name, for material the student added from one.
+const origin = (item: Item) => (item.kind === 'capture' && item.professor ? `From ${professorName(item.professor)}` : KIND_LABEL[item.kind]);
 
 // The feed is laid out as a newspaper front page in the Bohemian style: a masthead set in a
 // layered landscape that parallaxes as the page scrolls, a lead story, briefs beside it and
@@ -85,7 +88,7 @@ export default function FeedPage() {
 
   const Byline = ({ item }: { item: Item }) => (
     <p className="font-body text-[13px] italic text-muted-foreground">
-      {KIND_LABEL[item.kind]} · {day(item.date)}{item.kind === 'capture' && item.read ? ' · Read' : ''}
+      {origin(item)} · {day(item.date)}{item.kind === 'capture' && item.read ? ' · Read' : ''}
     </p>
   );
 
@@ -148,7 +151,7 @@ export default function FeedPage() {
       <div className={cn(smallCaps, 'flex flex-wrap items-center justify-between gap-sm border-b pb-sm font-medium')}>
         <span>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
         <span>{feed.goal ? `Edition for: ${feed.goal.title}` : 'Your edition'}</span>
-        <span>{count('capture')} captured{practice && ` · ${count('card')} cards passed · ${count('arena')} Arena days`}</span>
+        <span>{count('capture')} saved{practice && ` · ${count('card')} cards passed · ${count('arena')} Arena days`}</span>
       </div>
 
       <header className="pt-lg">
@@ -163,7 +166,7 @@ export default function FeedPage() {
           <p className="font-body text-[16px] italic text-muted-foreground">
             {practice
               ? 'A record of what you have done: what you captured, the sprint cards you passed and your days in the Arena.'
-              : 'What you have captured, written up for you to read.'}
+              : 'What you have captured or added from a professor, written up for you to read.'}
           </p>
           {practice && (
             <p className={cn(smallCaps, 'pt-sm font-medium text-muted-foreground')}>
@@ -185,13 +188,14 @@ export default function FeedPage() {
       {!lead && (
         <div className="mx-auto max-w-xl space-y-md py-3xl">
           <p className="font-body text-[17px] italic text-muted-foreground">
-            Nothing to report yet. Send something with the extension, or {practice ? 'answer a set in the Arena' : 'upload a file to your library'}.
+            Nothing to report yet. Send something with the extension, {practice ? 'answer a set in the Arena' : 'upload a file to your library'}, or add a professor's notes.
           </p>
           <div className="flex flex-wrap gap-lg">
             {skill !== 'all'
               ? <button onClick={() => setSkill('all')} className={link}>Back to the front page</button>
               : <>
                 <button onClick={() => navigate('/library')} className={link}>Add to your library →</button>
+                <button onClick={() => navigate('/professors')} className={link}>Find a professor →</button>
                 {practice && <button onClick={() => navigate('/arena')} className={link}>Answer today's Arena set →</button>}
               </>}
           </div>
@@ -236,7 +240,7 @@ export default function FeedPage() {
               <SheetHeader className="space-y-sm border-b-[3px] border-double pb-md text-left">
                 <p className={kicker}>{section(opened.item)}</p>
                 <SheetTitle className="font-headline text-[38px] font-black leading-[1.05] tracking-tight text-foreground">{opened.item.title}</SheetTitle>
-                <SheetDescription className="font-body text-[14px] italic text-muted-foreground">{KIND_LABEL.capture} · {day(opened.item.date)}</SheetDescription>
+                <SheetDescription className="font-body text-[14px] italic text-muted-foreground">{origin(opened.item)} · {day(opened.item.date)}</SheetDescription>
                 <Relevance item={opened.item} max={4} />
               </SheetHeader>
               {opened.item.image && <Photo image={opened.item.image} />}

@@ -3,6 +3,7 @@ import type { DB } from '../db';
 import { getEmbedder, localEmbed, localEmbedder, refusedBy, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { contextOf, readable } from './chunk';
+import { COPY_OF_READABLE } from './copy';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -11,6 +12,7 @@ export interface RetrievalRequest {
   userId: number;
   // Which owners to read from. Professor material is shared with every student, but
   // only when a caller asks for it: answers and tests do, nothing that lists content does.
+  // With it, a student's library copy of a material gives way to the original.
   owners?: OwnerType[];
   // Accepted so callers can pass it now. Has no effect until Phase 8 adds tiers.
   tier?: 'free' | 'paid';
@@ -64,7 +66,7 @@ export async function retrieve(
 ): Promise<RetrievalHit[]> {
   const allowed = [
     ...(owners.includes('system') ? [`u.owner_type = 'system'`] : []),
-    ...(owners.includes('student') ? [`(u.owner_type = 'student' AND c.user_id = @userId)`] : []),
+    ...(owners.includes('student') ? [`(u.owner_type = 'student' AND c.user_id = @userId${owners.includes('professor') ? ` AND NOT ${COPY_OF_READABLE}` : ''})`] : []),
     ...(owners.includes('professor') ? [`c.lake = 'professor'`] : []),
   ];
   if (!allowed.length) return [];

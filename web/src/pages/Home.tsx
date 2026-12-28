@@ -187,7 +187,7 @@ const FIGURES = [
 
 const ROLES: { role: Role; icon: LucideIcon; name: string; line: string }[] = [
   { role: 'student', icon: UserRound, name: 'Student', line: config.features.practice ? 'Keep what you study, ask questions, and get tested on what you can actually do.' : 'Keep what you study, and ask questions about it.' },
-  { role: 'professor', icon: GraduationCap, name: 'Professor', line: 'Add your course material. Answers that use it cite it under your name.' },
+  { role: 'professor', icon: GraduationCap, name: 'Professor', line: 'Add your course material. Your subscribers can read it, and answers cite it under your name.' },
   { role: 'admin', icon: ShieldCheck, name: 'Admin', line: 'Review the core curriculum and the question bank before they reach the batch.' },
 ];
 

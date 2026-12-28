@@ -80,6 +80,8 @@ export const config = {
     // Longest title, and longest note on what a material is about, a professor can set.
     titleMaxChars: 200,
     descriptionMaxChars: 600,
+    // Skills named under a professor in the student's list, the most taught first.
+    topicsShown: 4,
   },
   backup: {
     // A small open meaning model that runs on this machine. Every passage also gets its

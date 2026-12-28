@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { config } from '@comeunity/shared';
+import { professorName } from '@/lib/professor';
 
 type Lake = 'generic' | 'professor' | 'personal';
 interface Citation { n: number; sourceId: number; title: string; lake: Lake; quote: string; passage?: string; owner?: string | null; url?: string | null; about?: string | null }
@@ -18,7 +19,7 @@ interface Answer {
 const LAKE_LABEL: Record<Lake, string> = { generic: 'Core curriculum', professor: 'Your professor', personal: 'Your notes' };
 const LAKE_TONE: Record<Lake, string> = { generic: 'border-subtle text-ink-secondary', professor: 'border-teal text-teal', personal: 'border-amber text-amber' };
 // Whose the source is: the professor by name, so their material reads apart from the student's own.
-const from = (c: Citation) => (c.lake === 'professor' && c.owner ? (/prof/i.test(c.owner) ? c.owner : `Prof. ${c.owner}`) : LAKE_LABEL[c.lake]);
+const from = (c: Citation) => (c.lake === 'professor' && c.owner ? professorName(c.owner) : LAKE_LABEL[c.lake]);
 const chip = 'rounded-sm border px-sm py-[1px] font-mono text-xs';
 
 // The answer, with each [n] marker turned into a chip that names where that claim came from.

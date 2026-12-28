@@ -13,9 +13,30 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 3. Label | Each passage is embedded with its document title, and its section if it has one | 24 Dec 2026, change 2 |
 | 4. Embed | NVIDIA's model, plus a small one on this machine as backup | 24 Dec 2026, change 4 |
 | 5. Store | SQLite: text, both vectors, skill tags, section, place in the document | 24 Dec 2026, change 2 |
-| 6. Search | The question is embedded and compared with every passage. A business situation is searched for in four widening steps | 25 Dec 2026 |
+| 6. Search | The question is embedded and compared with every passage, except a library copy of a professor's material that is already searched. A business situation is searched for in four widening steps | 28 Dec 2026 |
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
+
+## 28 December 2026: students subscribe to professors and add their materials
+
+**Why.** A professor's material reached students only through answers. Students can now find professors, read what they share and keep it.
+
+| | Before | Now |
+|---|---|---|
+| Finding a professor | Not possible | A **Professors** tab lists every professor, with how much they shared and on which skills |
+| Reading a professor's material | Never listed to students | A student who subscribes can list it and read its full text |
+| Keeping it | Not possible | **Add to library** stores a copy in the student's own library. It shows in their feed with its summary, like a capture |
+| Search | The professor's passages and the student's own | The same, but a copy is skipped while the original can be read, so one text doesn't fill two places in an answer and the professor stays named |
+
+- **Nothing is sent out to add a copy:** the passages, fingerprints and tags are copied as stored. The feed's summary is written by the AI service as for any capture, once per material: the next student who adds it gets the one already written, if it is ready.
+- **What stays:** a copy survives unsubscribing, and the professor removing the original. Ask then answers from the copy, as the student's own notes.
+- **Limit:** subscribing doesn't change Ask. Every professor's material still reaches every student's answers.
+- **Limit:** only the text of a file is kept, so a student reads text, not the slides. The original opens only if the professor set a link.
+- **Limit:** a title, note or link the professor changes later doesn't reach copies already added.
+- **Limit:** a text of 700 words or fewer has no summary (`feed.summarySkipWords`): the feed opens with its own first lines.
+- **Database:** migration `021_professor_subscriptions.sql`, two new tables.
+- **Undo:** remove the Professors tab from `web/src/App.tsx` and `/api/professors` from `app.ts`. Copies already added stay in libraries.
+- **Code:** `routes/professors.ts`, `lake/copy.ts`, `web/src/pages/Professors.tsx`.
 
 ## 26 December 2026: students can rate an answer
 

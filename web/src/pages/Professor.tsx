@@ -7,7 +7,7 @@ interface Material {
   passages: number; studentsReached: number; tags: Tag[]; aligned: boolean;
 }
 interface Attached { name: string; state: 'reading' | 'added' | 'duplicate' | 'failed'; note: string }
-interface Data { material: Material[]; skills: { id: string; name: string }[]; alignmentThreshold: number }
+interface Data { material: Material[]; subscribers: number; skills: { id: string; name: string }[]; alignmentThreshold: number }
 
 const TYPES = [{ id: 'slides', label: 'Slides or lecture notes' }, { id: 'article', label: 'Article' }, { id: 'pdf', label: 'PDF text' }, { id: 'video', label: 'Video transcript' }];
 const FILE_TYPES = config.upload.extensions.map(e => `.${e}`);
@@ -17,8 +17,8 @@ const field = 'block w-full rounded-md border border-default bg-surface px-md py
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// The professor lake. What is added here is never listed to students: it reaches
-// them through answers in Ask and questions in the Arena.
+// The professor lake. Students who subscribe can read what is added here and keep a copy in
+// their library. It also reaches every student through answers in Ask and questions in the Arena.
 export default function ProfessorPage() {
   const [data, setData] = useState<Data | null>(null);
   const [title, setTitle] = useState('');
@@ -104,7 +104,7 @@ export default function ProfessorPage() {
     }
   };
   const remove = (m: Material) => {
-    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it. This cannot be undone.`)) change(m.id, 'DELETE');
+    if (window.confirm(`Remove "${m.title}" from your lake? Answers will stop citing it, but students who added it to their library keep their copy. This cannot be undone.`)) change(m.id, 'DELETE');
   };
 
   if (!data) return error ? <p className="text-rose">{error}</p> : <p className="text-ink-tertiary">Loading your material…</p>;
@@ -115,9 +115,10 @@ export default function ProfessorPage() {
       <header className="space-y-sm border-b border-subtle pb-lg">
         <h1 className="font-serif text-3xl">Course material</h1>
         <p className="max-w-2xl text-md text-ink-secondary">
-          What you add here goes into the professor lake. Students cannot browse it. It is used to prepare answers to
-          their questions and to write test questions, so a test covers the course and not only what a student saved.
+          Students who subscribe to you can read the full text of what you add here and keep a copy in their library. It is
+          also used to prepare answers for every student, subscribed or not.
         </p>
+        <p className="font-mono text-xs text-ink-tertiary">{plural(data.subscribers, 'subscriber')}</p>
       </header>
 
       <div
@@ -230,7 +231,7 @@ export default function ProfessorPage() {
                   <input name="title" defaultValue={m.title} maxLength={config.professor.titleMaxChars} required className={field} />
                 </label>
                 <label className="block space-y-xs">
-                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title when an answer cites it)</span>
+                  <span className="text-sm text-ink-secondary">What it is about (optional, shown to students under the title)</span>
                   <textarea name="description" defaultValue={m.description ?? ''} rows={2} maxLength={config.professor.descriptionMaxChars}
                     placeholder="Notes on how corporate strategy is done, prepared for a case competition." className={field} />
                 </label>

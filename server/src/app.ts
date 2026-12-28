@@ -16,6 +16,7 @@ import { graphRoutes } from './routes/graph';
 import { lakeRoutes } from './routes/lake';
 import { libraryRoutes } from './routes/library';
 import { professorRoutes } from './routes/professor';
+import { professorsRoutes } from './routes/professors';
 import { sprintRoutes } from './routes/sprint';
 import { studentRoutes } from './routes/student';
 
@@ -45,10 +46,12 @@ export function createApp(db: DB, { openAccess = false }: { openAccess?: boolean
   }, captureRoutes(db));
 
   app.use('/api/admin', requireAdmin, adminRoutes(db));
-  // The generic lake can be browsed by the admin only. A student reaches it, and the
-  // professor lake, through answers and tests; the one lake they can browse is their own.
+  // The generic lake can be browsed by the admin only: a student reaches it through answers
+  // and tests. They can browse their own lake, and what the professors they subscribe to share.
   app.use('/api/lake', requireAdmin, lakeRoutes(db));
   app.use('/api/professor', requireProfessor, professorRoutes(db));
+  // The student's side of it: find professors, subscribe, read and add to the library.
+  app.use('/api/professors', requireStudent, professorsRoutes(db));
   app.use('/api/ask', requireStudent, askRoutes(db));
   app.use('/api/batch', requireUser, batchRoutes(db));
   app.use('/api/student', requireStudent, studentRoutes(db));
