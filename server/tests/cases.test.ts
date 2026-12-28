@@ -311,7 +311,7 @@ describe('an answer that brings in something no passage states', () => {
     expect(withoutUndoing('If waste is high, switch back to a stronger jar.', q)).toBe('If waste is high, switch to a stronger jar.');
     expect(withoutUndoing('Return to a stronger jar, or try moving back to glass.', q)).toBe('Use a stronger jar, or try moving to glass.');
     expect(withoutUndoing('Switch back to the old jar.', 'We changed jars and profit fell. What would you recommend?')).toBe('Switch back to the old jar.');
-    expect(withoutUndoing('Work out the return to investors.', q)).toBe('Work out the return to investors.');
+    for (const kept of ['Work out the return to investors.', 'Raise the return to the owner.', 'Compare the return to a safer investment.', 'Compare the return to a better investment.']) expect(withoutUndoing(kept, q)).toBe(kept);
   });
 
   it('sorts the question again after a failure, and keeps a case\'s facts apart even unsorted', async () => {

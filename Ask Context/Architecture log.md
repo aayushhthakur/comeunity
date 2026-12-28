@@ -18,6 +18,26 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 28 December 2026: Ask answers directly when asked what happened or what to recommend
+
+**Why.** Twenty questions were run again on the real library with `ask-v11`: 13 of 20 answers were good, against 12 and 10 in two runs of `ask-v9.4`, and nothing was wrongly refused (2 and 3 before). Marked by Claude, knowing the version, so the rise in good answers could be chance. Two of the weaker ones were coached when they needed an answer: why a company's board failed to act, and "what would you recommend?".
+
+| | Before | Now |
+|---|---|---|
+| "Why didn't the board stop it?" | Coached: things to look at | The code sorts it as an explanation when it asks why, names people in charge and has no word about results. It opens with the reason |
+| "What would you recommend?" | A diagnosis first | The recommendation first. For another business than the case's, a step that shows where the problem is, then what to do about it |
+| "It charges more than its rival. Why does it make less money?" | Costs and revenue, possible reasons, then the similar case | The same |
+
+**Tested with the writing model on demo and invented material only.** The board question opened with the reason 4 of 4 times (0 before), and a recommendation came first 12 of 12. The pricing question kept its shape 4 of 4. The rule sorted 18 of 20 new questions about decisions correctly (14 without it) and moved none of 24 about results. Demo exam: 47 of 62, nothing wrongly declined, all 7 that should be declined were.
+
+- **Tried and dropped:** telling the sorting model the difference in words. It then treated questions about falling profit as explanations too, and the similar case was no longer offered.
+- **Also fixed:** advice to "switch back" to something the student never said they changed. The code takes the "back" out, except in what is said about the case. A reply that writes a field's name twice can now be read; it had led to an unrelated quote as the answer.
+- **Limit:** a recommendation can be thin when the student gives few facts, and the fix is often said again further down.
+- **Limit:** "losing money" is still sometimes called a fall in profit.
+- **Limit:** the rule goes by English words. "The head of the hospital" isn't on its list.
+- **Undo:** remove the `asksWhatHappened` line in `searchesFor`, and `ADVICE_FIRST` from `askPrompt`.
+- **Code:** `asksWhatHappened`, `asksAdvice`, `withoutUndoing` in `ask.ts` (instructions `ask-v12`), `extractJSON` in `llm.ts`.
+
 ## 28 December 2026: professors create their own account
 
 **Why.** Only the admin could add a professor, and nothing checked their email or said what they teach.

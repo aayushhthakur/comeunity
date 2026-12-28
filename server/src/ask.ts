@@ -634,7 +634,7 @@ export const withoutAssumed = (answer: string, said: string) => (STEADY.test(sai
 const UNDID = /\b(back|return\w*|revert\w*|used to|switched|changed|previous\w*|before)\b/i;
 export const withoutUndoing = (part: string, said: string) => (UNDID.test(said) ? part : part
   .replace(/\b(switch|go|mov|chang)(e|ing|)\s+back\s+to\b/gi, '$1$2 to')
-  .replace(/\b(R|r)e(?:turn|vert)(ing)? to (?=(?:a|an|the|thicker|stronger|better|cheaper)\b)/g, (_, r, ing) => (r === 'R' ? 'Us' : 'us') + (ing ? 'ing ' : 'e ')));
+  .replace(/\b(R|r)e(?:turn|vert)(ing)? to (?=(?:(?:a|an|the) )?(?:thicker|stronger|better|cheaper) (?!investment))/g, (_, r, ing) => (r === 'R' ? 'Us' : 'us') + (ing ? 'ing ' : 'e ')));
 
 // Whose each cited source is and where its original lives. Looked up when an answer is
 // read, not stored with it, so a link added to a source later still shows.
