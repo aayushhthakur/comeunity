@@ -129,12 +129,14 @@ describe('labelling', () => {
     expect(rest).toEqual({ labelled: 2, waiting: 0, stopped: null });
   });
 
-  it('stops after a few failed requests in a row', async () => {
+  it('stops after a few failed requests in a row, and at once when there were too many', async () => {
     await add('personal', 'Long note', 'A sentence about nothing in particular. '.repeat(1500));
-    let calls = 0;
-    const { stopped } = await labelPassages(db, { live: async () => { calls++; throw new Error('429 Too Many Requests'); } });
-    expect(stopped).toContain('429');
-    expect(calls).toBe(config.labels.failuresInARow);
+    for (const [reply, tries] of [['the model is down', config.labels.failuresInARow], ['429 Too Many Requests', 1]] as const) {
+      let calls = 0;
+      const { stopped } = await labelPassages(db, { live: async () => { calls++; throw new Error(reply); } });
+      expect(stopped).toBe(reply);
+      expect(calls).toBe(tries);
+    }
   });
 
   it('goes with a library copy and a new cut', async () => {

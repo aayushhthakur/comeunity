@@ -101,7 +101,10 @@ export async function labelPassages(
         labelled++;
       }))();
     } catch (err) {
-      if (++failures >= config.labels.failuresInARow) stopped = (err as Error).message;
+      const why = (err as Error).message;
+      // "Too many requests" has already been tried again a few times by then: more would
+      // only keep the key refused, for Ask too.
+      if (++failures >= config.labels.failuresInARow || /\b429\b/.test(why)) stopped = why;
     }
     onBatch?.(Math.min(at + batch.length, waiting.length), waiting.length);
   }

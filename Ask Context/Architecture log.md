@@ -33,7 +33,7 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | Search | Every passage | Can be limited to an industry, a problem and a word such as "pickle". It returns nothing when nothing matches, and never something else instead |
 | Passages with no problem label | Not known | Can be searched on their own and counted |
 
-- **To label what is already stored:** cases are done when the server starts. `npm run label` sends the rest to the writing model, about one request for six passages. It saves as it goes, stops after three failed requests in a row and carries on the next time. `npm run label -- --offline` sends nothing.
+- **To label what is already stored:** cases are done when the server starts. `npm run label` sends the rest to the writing model, about one request for six passages. It saves as it goes, stops after three failed requests in a row, or at once when the service says there were too many, and carries on the next time. `npm run label -- --offline` sends nothing.
 - **Tested** with automatic tests and on a sample library made by the earlier version. The industry wordings on the real library's cases all map to at least one industry.
 - **Not tested:** the model's own labels, because the NVIDIA key is refusing requests. Check a sample by hand before Ask relies on them.
 - **Limit:** a pickle is not an industry of its own. The first step is packaged food with the word in the passage.

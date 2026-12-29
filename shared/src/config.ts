@@ -65,8 +65,8 @@ export const config = {
   labels: {
     // Passages labelled with their industries and problems in one request.
     batchSize: 6,
-    // `npm run label` stops after this many failed requests in a row, and the next run
-    // carries on from there.
+    // `npm run label` stops after this many failed requests in a row, or at once when the
+    // service says "too many requests". The next run carries on from there.
     failuresInARow: 3,
     // The most industries and problems kept for one passage.
     maxEach: 3,
