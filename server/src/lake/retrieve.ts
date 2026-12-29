@@ -5,6 +5,7 @@ import { backupEmbedder } from './backup';
 import { contextOf, readable } from './chunk';
 import { COPY_OF_READABLE, COPY_OF_SUBSCRIBED, FROM_SUBSCRIBED } from './copy';
 import { IN_USE } from './record';
+import { isProblem, mentions, within } from './topics';
 import { cosine, fromBlob } from './vector';
 
 export type OwnerType = 'student' | 'system' | 'professor';
@@ -26,6 +27,12 @@ export interface RetrievalRequest {
   goal?: { skillIds: string[] } | null;
   query?: string;
   skillId?: string;
+  // Only passages with these labels (ids from topics.ts), and nothing when there are none:
+  // the caller decides whether to look wider. An industry takes in the ones inside it.
+  // `mentions` is a word or phrase, such as a product, in the passage, its headings or title.
+  about?: { industry?: string; problem?: string; mentions?: string };
+  // Only passages with no problem label, which no `about` search for a problem can reach.
+  unlabelled?: boolean;
   limit?: number;
   embedder?: Embedder;
   // The model on this machine, used when `embedder` can't be reached. Defaults to backupEmbedder().
@@ -62,7 +69,7 @@ type TagRow = RetrievalHit['tags'][number] & { domain: string };
 export async function retrieve(
   db: DB,
   {
-    userId, owners = ['system', 'student'], subscribedOnly = false, domain, interests = [], goal = null, query, skillId,
+    userId, owners = ['system', 'student'], subscribedOnly = false, domain, interests = [], goal = null, query, skillId, about, unlabelled = false,
     limit = config.lake.searchLimit, embedder = getEmbedder(), backup = backupEmbedder(), onFallback,
     contextChars = config.ask.contextChars,
   }: RetrievalRequest,
@@ -73,13 +80,23 @@ export async function retrieve(
     ...(owners.includes('professor') ? [`(c.lake = 'professor'${subscribedOnly ? ` AND ${FROM_SUBSCRIBED}` : ''})`] : []),
   ];
   if (!allowed.length) return [];
+  const industries = about?.industry ? within(about.industry) : [];
+  if (about?.industry && !industries.length) throw new Error(`No industry called ${about.industry}`);
+  if (about?.problem && !isProblem(about.problem)) throw new Error(`No problem called ${about.problem}`);
+  const labelled = (kind: string, rest = '') => `EXISTS (SELECT 1 FROM chunk_labels l WHERE l.chunk_id = c.id AND l.kind = '${kind}'${rest})`;
+  const topical = [
+    ...(industries.length ? [labelled('industry', ' AND l.label IN (SELECT value FROM json_each(@industries))')] : []),
+    ...(about?.problem ? [labelled('problem', ' AND l.label = @problem')] : []),
+    ...(unlabelled ? [`NOT ${labelled('problem')}`] : []),
+  ].map(sql => ` AND ${sql}`).join('');
 
   const rows = db.prepare(`
     SELECT c.id AS chunkId, c.source_id AS sourceId, s.title AS sourceTitle, c.lake, c.text, c.embedding, c.embed_model AS embedModel,
            c.backup_embedding AS backupEmbedding, c.backup_model AS backupModel,
            c.section, c.start_at AS start, c.end_at AS end, c.section_start AS sectionStart, c.section_end AS sectionEnd
     FROM chunks c JOIN sources s ON s.id = c.source_id JOIN users u ON u.id = c.user_id
-    WHERE ${IN_USE} AND (${allowed.join(' OR ')})`).all({ userId }) as any[];
+    WHERE ${IN_USE} AND (${allowed.join(' OR ')})${topical}`)
+    .all({ userId, industries: JSON.stringify(industries), problem: about?.problem ?? null }) as any[];
 
   const tagStmt = db.prepare(`
     SELECT t.skill_id AS skillId, t.relevance, k.domain
@@ -93,6 +110,7 @@ export async function retrieve(
 
   const candidates = rows
     .map(r => ({ ...r, tags: tagStmt.all(r.chunkId) as TagRow[] }))
+    .filter(r => !about?.mentions || mentions(`${r.sourceTitle} ${r.section ?? ''} ${r.text}`, about.mentions))
     // A passage belongs to the domain of the skill it is most relevant to.
     .filter(r => !domain || r.tags[0]?.domain === domain)
     .filter(r => !skillId || covers(r.tags, new Set([skillId])))

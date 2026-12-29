@@ -61,6 +61,12 @@ export function caseSubject(body: string): string {
   return [b.TYPE, b.INDUSTRY].filter(Boolean).map(t => t!.split('\n')[0]).join(', ');
 }
 
+// The same two lines, apart. Empty for a document that has none.
+export function caseLines(body: string): { type: string; industry: string } {
+  const b = blocks(body);
+  return { type: b.TYPE?.split('\n')[0] ?? '', industry: b.INDUSTRY?.split('\n')[0] ?? '' };
+}
+
 const indent = (line: string) => line.length - line.trimStart().length;
 
 // The facts, split into the ones a student starts with and the ones a candidate has to find.

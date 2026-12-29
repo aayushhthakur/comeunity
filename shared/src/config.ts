@@ -62,6 +62,15 @@ export const config = {
     batchSize: 6,
     parallel: 2,
   },
+  labels: {
+    // Passages labelled with their industries and problems in one request.
+    batchSize: 6,
+    // `npm run label` stops after this many failed requests in a row, or at once when the
+    // service says "too many requests". The next run carries on from there.
+    failuresInARow: 3,
+    // The most industries and problems kept for one passage.
+    maxEach: 3,
+  },
   capture: {
     // Shorter than this is usually a failed extraction, not real content.
     minChars: 100,

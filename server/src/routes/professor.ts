@@ -5,6 +5,7 @@ import { professorId } from '../auth';
 import { getEmbedder } from '../llm';
 import { extractFile, UploadError } from '../lake/extract';
 import { ingestSource, loadSkills, removeSource, sourceAlignment } from '../lake/ingest';
+import { labelInBackground } from '../lake/label';
 import { textProblem } from '../lake/personal';
 import { retitled } from '../lake/reembed';
 import { expertiseOf, readExpertise, saveExpertise } from '../professorSignUp';
@@ -65,6 +66,7 @@ export function professorRoutes(db: DB) {
         userId, lake: 'professor', type, url: url ? url.trim() : null, title: title.trim(), text,
         reviewStatus: 'approved', createdBy: 'professor', capturedAt: new Date().toISOString(),
       }, { embedder: getEmbedder(), skills: loadSkills(db) });
+      labelInBackground(db, sourceId);
       res.status(201).json({ id: sourceId, material: material(userId) });
     } catch (err) {
       next(err);
@@ -132,6 +134,7 @@ export function professorRoutes(db: DB) {
         userId, lake: 'professor', type: file.type, url: null, title: file.title, text: file.text,
         reviewStatus: 'approved', createdBy: 'professor', capturedAt: new Date().toISOString(),
       }, { embedder: getEmbedder(), skills: loadSkills(db) });
+      labelInBackground(db, sourceId);
       res.status(201).json({
         id: sourceId, duplicate: false, imagesRead: file.imagesRead, imagesSkipped: file.imagesSkipped,
         characters: file.text.length, material: material(userId),

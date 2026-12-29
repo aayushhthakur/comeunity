@@ -222,6 +222,8 @@ its requests are logged and its rate limits are not published, so use it with de
 only. Vectors from different embedding models are not comparable: after adding or
 changing a key, run `npm run reembed` so the whole lake is embedded by one model. It
 works in place and keeps captures, uploads and progress; `seed:reset` would wipe them.
+`npm run label` labels stored passages with their industries and business problems, and can
+be stopped and run again.
 
 **Without a key** the lake runs offline: a local hashed embedder that matches
 vocabulary rather than meaning, and a keyword tagger. Results are stored in

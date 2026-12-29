@@ -5,13 +5,14 @@ import { backupEmbedder } from './backup';
 import { passageHash } from './cache';
 import { placeOf, splitDocument } from './chunk';
 import { loadSkills } from './ingest';
+import { saveLabels } from './label';
 import { localTag, type Tags } from './tag';
 import { toBlob } from './vector';
 
 interface OldChunk {
   id: number; user_id: number; lake: string; text: string; content_hash: string;
   embedding: Buffer; embed_model: string; backup_embedding: Buffer | null; backup_model: string | null;
-  start_at: number | null; end_at: number | null;
+  start_at: number | null; end_at: number | null; labelled_by: string | null;
 }
 
 // Where each stored passage sits in the document. Passages stored before positions were
@@ -37,7 +38,7 @@ function positions(body: string, chunks: { text: string; place: { start: number;
 
 // Cuts one stored document again with the current splitter, in place. The document, its
 // reads, card links and summary are untouched. No model is asked for tags: a new passage
-// takes the strongest tag of each skill from the old passages it overlaps, and a test
+// takes the strongest tag of each skill, and every label, from the old passages it overlaps, and a test
 // question moves to the new passage that shares most with its old one. An unchanged
 // passage keeps its vectors, and a document that would be cut the same way is left alone. A changed one gets the backup model's fingerprint now and
 // waits for `reembed` (or the server's catch-up) to get the main model's.
@@ -58,6 +59,8 @@ export async function recutSource(db: DB, sourceId: number, backup: Embedder | n
   };
   const tagsOf = db.prepare('SELECT skill_id AS skill, relevance FROM chunk_skill_tags WHERE chunk_id = ?');
   const oldTags = old.map(c => tagsOf.all(c.id) as { skill: string; relevance: number }[]);
+  const labelsOf = db.prepare('SELECT kind, label FROM chunk_labels WHERE chunk_id = ?');
+  const oldLabels = old.map(c => labelsOf.all(c.id) as { kind: string; label: string }[]);
   const skills = loadSkills(db);
 
   const kept = new Map(old.map(c => [c.content_hash, c]));
@@ -87,6 +90,11 @@ export async function recutSource(db: DB, sourceId: number, backup: Embedder | n
       for (const n of over) for (const t of oldTags[n]) tags[t.skill] = Math.max(tags[t.skill] ?? 0, t.relevance);
       const chosen = over.length ? tags : localTag(p.text, skills, source.skill ?? undefined);
       for (const [skill, relevance] of Object.entries(chosen)) insertTag.run(userId, lastInsertRowid, skill, relevance);
+      const labels = over.flatMap(n => oldLabels[n]);
+      saveLabels(db, Number(lastInsertRowid), {
+        industries: labels.filter(l => l.kind === 'industry').map(l => l.label),
+        problems: labels.filter(l => l.kind === 'problem').map(l => l.label),
+      }, over.length && over.every(n => old[n].labelled_by) ? old[over[0]].labelled_by : null);
       return Number(lastInsertRowid);
     });
     const move = db.prepare('UPDATE questions SET source_chunk_id = ? WHERE source_chunk_id = ?');

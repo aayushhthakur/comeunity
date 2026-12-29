@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { DB } from '../db';
 import { isCase, isInterviewerGuide } from '../lake/cases';
 import { loadSkills, releaseSource } from '../lake/ingest';
+import { labelInBackground } from '../lake/label';
 import { missingFrom, readRecord, saveRecord, type SourceRecord } from '../lake/record';
 import { getEmbedder } from '../llm';
 
@@ -67,6 +68,7 @@ export function documentRoutes(db: DB) {
         releasing.add(row.id);
         try {
           await releaseSource(db, row.id, { embedder: getEmbedder(), skills: loadSkills(db) });
+          labelInBackground(db, row.id);
         } finally {
           releasing.delete(row.id);
         }

@@ -4,6 +4,7 @@ import { localEmbedder, passageInput, type Embedder } from '../llm';
 import { backupEmbedder } from './backup';
 import { placeOf, splitDocument, type Passage } from './chunk';
 import { passageHash, type LakeCache } from './cache';
+import { ownLabels, saveLabels } from './label';
 import { tagChunks, activeTagger, LOCAL_TAGGER, type SkillRef, type Tags } from './tag';
 import type { SourceRecord } from './record';
 import { fromBlob, toBlob } from './vector';
@@ -135,6 +136,8 @@ async function preparePassages(db: DB, input: Pick<IngestInput, 'userId' | 'lake
   }
 
   onProgress?.({ stage: 'saving', done: 0, total: 1 });
+  // The model's labels come later, from labelInBackground, so they never hold up an upload.
+  const labels = ownLabels({ title: input.title, body: input.text, primarySkill: input.primarySkill ?? null });
   return (sourceId: number) => {
     const insertChunk = db.prepare(`
       INSERT INTO chunks (user_id, source_id, lake, ord, text, content_hash, embedding, embed_model, backup_embedding, backup_model,
@@ -149,6 +152,7 @@ async function preparePassages(db: DB, input: Pick<IngestInput, 'userId' | 'lake
       for (const [skillId, relevance] of Object.entries(chunk.tags)) {
         insertTag.run(input.userId, chunkId, skillId, relevance);
       }
+      saveLabels(db, Number(chunkId), labels, labels.by);
       if (cache) {
         cache[chunk.hash] = {
           embedding: chunk.vector.toString('base64'),
