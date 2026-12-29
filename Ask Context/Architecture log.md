@@ -40,6 +40,8 @@ Scores and questions that come from someone's own notes are kept out of this rep
 
 Two rules apply whichever libraries are on: an earlier answer is left out if its writer was sent a passage from a library that is now off, cited or not; and on a business situation the writer is told, beside the question, that a business described in the user's own notes is not theirs.
 
+**Also changed: embedding stops when NVIDIA says "too many requests".** The background job that sends passages without vectors used to answer a refusal by sending them one at a time, up to 16 more requests every 10 minutes, all on the key that Ask needs. It now waits for its next run. It is not known whether this caused the refusals of 28 and 29 December.
+
 - **Where the limit is enforced:** in the search itself. A passage from a library that is off never reaches the AI model.
 - **An expert's material copied to your library** counts as your notes, so it is still used when experts are off.
 - **The choice stays** on that device until it is changed. Each past answer shows what it was limited to.
