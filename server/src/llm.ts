@@ -149,6 +149,8 @@ export const isRefusal = (err: unknown) => /\b422\b/.test(String((err as Error)?
 // Asking again, or one text at a time, gets the same reply, so the call stops at once.
 export const isOutage = (err: unknown) => /DEGRADED function/i.test(String((err as Error)?.message));
 
+export const isOverLimit = (err: unknown) => /failed: 429\b/.test(String((err as Error)?.message));
+
 function nvidiaEmbedder(): Embedder {
   const model = process.env.NVIDIA_EMBED_MODEL || 'nvidia/nemotron-3.5-embed-1b';
   return {
@@ -171,7 +173,8 @@ function nvidiaEmbedder(): Embedder {
           i += batch.length;
         } catch (err) {
           if (isOutage(err)) throw new Error(`NVIDIA's embedding service is down on its side: ${(err as Error).message}`);
-          if (!together) throw err;
+          // Over the request limit, one text at a time only sends more requests to be refused.
+          if (!together || isOverLimit(err)) throw err;
           console.error(`Embedding ${batch.length} texts in one request failed, sending them one at a time: ${(err as Error).message}`);
           together = false;
         }

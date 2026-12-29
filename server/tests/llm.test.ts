@@ -117,6 +117,22 @@ describe('NVIDIA NIM', () => {
     await expect(getEmbedder().embed(texts)).rejects.toThrow(/NVIDIA \/embeddings failed: 500/);
   });
 
+  it('does not go on one text at a time when it is over the request limit', async () => {
+    noKeys();
+    vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn(async () => reply({ detail: 'Too Many Requests' }, false, 429));
+      vi.stubGlobal('fetch', fetch);
+      const refused = expect(getEmbedder().embed(['a', 'b', 'c', 'd'])).rejects.toThrow('429');
+      await vi.runAllTimersAsync();
+      await refused;
+      expect(fetch).toHaveBeenCalledTimes(1 + config.llm.busyRetries);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops at once, and says so, when NVIDIA reports its own model down', async () => {
     noKeys();
     vi.stubEnv('NVIDIA_API_KEY', 'test-nvidia');

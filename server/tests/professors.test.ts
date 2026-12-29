@@ -177,7 +177,13 @@ describe('what stays', () => {
     const question = { question: 'How are lighthouse dues charged on a vessel by net tonnage?' };
     const cited = async (who: typeof student) => ((await who('POST', '/api/ask', question)).body.citations as any[]).map(c => c.title);
     expect(await cited(student)).not.toContain('Lecture 8: Lighthouse dues');
-    // The other student is still subscribed.
+    // The other student is still subscribed, unless they switch professors off for a question.
+    const only = async (libraries: unknown) => (await other('POST', '/api/ask', { ...question, libraries })).body;
+    const limited = await only(['generic', 'personal']);
+    expect(limited.citations.every((c: any) => c.lake !== 'professor')).toBe(true);
+    expect(limited.lookedIn).toEqual(['generic', 'personal']);
+    expect((await only(['professor'])).citations.map((c: any) => c.title)).toEqual(['Lecture 8: Lighthouse dues']);
+    for (const bad of [[], ['admin'], 'professor']) expect((await other('POST', '/api/ask', { ...question, libraries: bad })).status).toBe(400);
     expect(await cited(other)).toContain('Lecture 8: Lighthouse dues');
   });
 

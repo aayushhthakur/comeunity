@@ -18,6 +18,39 @@ Scores and questions that come from someone's own notes are kept out of this rep
 | 7. Choose | The best six, at most three from one document, no section twice. Eight and two for a business situation | 25 Dec 2026 |
 | 8. Write | The writer reads the section around each passage that has one, and what a case teaches | 25 Dec 2026 |
 
+## 28 December 2026: the user chooses which libraries a question may use
+
+**Why.** The person asking should control where an answer comes from. AI only brings together what is already in the chosen libraries.
+
+| | Before | Now |
+|---|---|---|
+| Where Ask looks | Always all three libraries | The ones switched on beside the question: core curriculum, experts you subscribe to, your notes. At least one stays on |
+| Nothing found | "I don't have enough material" | The same, and it names the libraries the question was limited to |
+| Similar case | From the core curriculum | The same, and none is offered when the core curriculum is off |
+| Follow-ups | The writer sees the last answers | An earlier answer that used a library now switched off is left out, so it can't bring that library back in |
+
+**With fewer libraries on, there is less to find,** so four rules apply only then (`ask-v13`, `ask-v14`):
+
+| Rule | Why |
+|---|---|
+| The minimum match score is 0.1 lower | A note that half answered a question fell just under it |
+| Up to two places go to passages that hold a word of the question no better match has | That note then ranked 10th, and only six passages are sent |
+| An answer without a source number in it is not accepted | One came from general knowledge, with a source listed beside it |
+| When a word of the question is in none of the passages, the AI must copy the words that answer it and the code looks for them. If they aren't there, Ask says it has nothing. One extra AI call, only then, and not for a business situation | The writer put every source number at the end of a general-knowledge answer, which got past the rule above |
+
+Two rules apply whichever libraries are on: an earlier answer is left out if its writer was sent a passage from a library that is now off, cited or not; and on a business situation the writer is told, beside the question, that a business described in the user's own notes is not theirs.
+
+**Also changed: embedding stops when NVIDIA says "too many requests".** The background job that sends passages without vectors used to answer a refusal by sending them one at a time, up to 16 more requests every 10 minutes, all on the key that Ask needs. It now waits for its next run. It is not known whether this caused the refusals of 28 and 29 December.
+
+- **Where the limit is enforced:** in the search itself. A passage from a library that is off never reaches the AI model.
+- **An expert's material copied to your library** counts as your notes, so it is still used when experts are off.
+- **The choice stays** on that device until it is changed. Each past answer shows what it was limited to.
+- **General ideas** are not a library and keep their own button.
+- **Names on screen:** the app says User and Expert, while the code, routes and tables keep `student` and `professor`.
+- **Database:** migration `024_ask_libraries.sql`, one new column on `asks`.
+- **Undo:** remove the "Look in" buttons from `web/src/pages/Ask.tsx`. Without a choice, Ask uses all three.
+- **Code:** `LIBRARIES`, `nothingIn` and `recentTurns` in `ask.ts`, `routes/ask.ts`.
+
 ## 28 December 2026: Ask answers directly when asked what happened or what to recommend
 
 **Why.** Twenty questions were run again on the real library with `ask-v11`: 13 of 20 answers were good, against 12 and 10 in two runs of `ask-v9.4`, and nothing was wrongly refused (2 and 3 before). Marked by Claude, knowing the version, so the rise in good answers could be chance. Two of the weaker ones were coached when they needed an answer: why a company's board failed to act, and "what would you recommend?".

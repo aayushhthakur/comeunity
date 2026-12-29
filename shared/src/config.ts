@@ -160,6 +160,11 @@ export const config = {
     // match for an off-topic question scored 0.43 to 0.60 (0.67 for Black-Scholes, which
     // shares "pricing" and is left for the writer to decline).
     backupMinScore: 0.6,
+    // How far below those a passage may score when the user limited the question to fewer libraries.
+    limitedSlack: 0.1,
+    // Then, too, at most this many places go to passages that hold a word of the question which
+    // no better match has.
+    namedPassages: 2,
     // Without the LLM, passages are re-ranked by the words they share with the
     // question: how many are looked at, and how many words a cited sentence must share.
     offlineCandidates: 60,
